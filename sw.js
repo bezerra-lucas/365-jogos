@@ -1,7 +1,7 @@
 /* 365 Jogos — service worker (network-first com fallback offline).
-   O build troca bmy66ismz por um identificador único: cada build novo limpa o cache antigo. */
+   O build troca bmy66yta9 por um identificador único: cada build novo limpa o cache antigo. */
 'use strict';
-const BUILD = 'bmy66ismz';
+const BUILD = 'bmy66yta9';
 const GAMES = ["2027-01-02-horda-90","2027-01-01-arco-turbo","2026-12-27-piloto-multiplica"];
 const CACHE = 'j365-' + BUILD;
 const CORE = [
@@ -15,7 +15,8 @@ const CORE = [
   'favicon-32.png',
   'favicon.svg',
   'og-image.png',
-  'privacidade.html'
+  'privacidade.html',
+  'feed/'
 ].concat(GAMES.slice(0, 7).map((s) => s + '/')).concat(GAMES.slice(0, 7).map((s) => s + '/cover.png'));
 
 self.addEventListener('install', (e) => {

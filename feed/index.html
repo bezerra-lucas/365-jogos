@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07090f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>365 Jogos — feed</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23eab308'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='900' text-anchor='middle' fill='%230b0e14'%3E365%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --cur-bg: #07090f;
+    --cur-accent: #eab308;
+    --ink: #f8fafc;
+    --muted: rgba(248, 250, 252, .74);
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --bar-h: 46px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #05070c;
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  #app {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column; align-items: center;
+    height: 100vh; height: 100dvh;
+    z-index: 0;
+  }
+  /* cor ambiente: no desktop vira o fundo das laterais; no celular fica atrás do feed */
+  #app::before {
+    content: ""; position: absolute; inset: 0; z-index: 0;
+    background: var(--cur-bg);
+    transition: background-color .5s ease;
+  }
+  #app::after {
+    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background: radial-gradient(120% 90% at 50% 40%, transparent 40%, rgba(0, 0, 0, .55) 100%);
+  }
+
+  /* ---------- barra da marca (fora do vídeo: não cobre o HUD do jogo) ---------- */
+  .brand {
+    position: relative; z-index: 3; flex: none;
+    width: min(100%, 440px);
+    height: calc(var(--bar-h) + var(--safe-t));
+    padding: var(--safe-t) 14px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    background: transparent;
+  }
+  .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; -webkit-tap-highlight-color: transparent; }
+  .logo .mark {
+    width: 28px; height: 28px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: var(--cur-accent); color: #0b0e14;
+    font-weight: 900; font-size: 11.5px; letter-spacing: -.04em;
+    box-shadow: 0 4px 14px -4px var(--cur-accent);
+    transition: background-color .4s ease;
+  }
+  .logo .name { font-weight: 900; font-size: 13.5px; letter-spacing: .18em; }
+  .brand .promise { font-size: 11.5px; font-weight: 600; color: rgba(248, 250, 252, .58); letter-spacing: .01em; }
+
+  /* ---------- feed ---------- */
+  #feed {
+    position: relative; z-index: 1;
+    width: min(100%, 440px);
+    flex: 1 1 auto; min-height: 0;
+    overflow-y: auto; overflow-x: hidden;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  #feed::-webkit-scrollbar { display: none; }
+  @media (min-width: 760px) {
+    #feed { box-shadow: 0 0 0 1px rgba(255, 255, 255, .07), 0 40px 140px rgba(0, 0, 0, .65); border-radius: 2px; }
+  }
+
+  .card {
+    position: relative;
+    height: 100%;
+    scroll-snap-align: start; scroll-snap-stop: always;
+    overflow: hidden;
+    background: var(--bg, #0b0e14);
+    isolation: isolate;
+  }
+  /* o trailer entra inteiro (contain, colado no topo): nada de HUD do jogo cortado.
+     as sobras viram um fundo ambiente desfocado do próprio pôster */
+  .card::before {
+    content: ""; position: absolute; inset: -28px; z-index: -1;
+    background: var(--poster, none) center / cover no-repeat;
+    filter: blur(30px) brightness(.42) saturate(1.3);
+    transform: scale(1.12);
+  }
+  .clip {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; object-position: center top;
+    display: block; background: transparent;
+  }
+  .scrim {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(to top, rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .72) 22%, rgba(0, 0, 0, .38) 38%, rgba(0, 0, 0, 0) 56%);
+  }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px; align-self: flex-start;
+    pointer-events: none;
+    padding: 6px 11px 6px 9px; border-radius: 999px;
+    background: rgba(8, 10, 16, .55);
+    border: 1px solid rgba(255, 255, 255, .15);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    font-size: 11px; font-weight: 800; letter-spacing: .12em;
+    color: #f1f5f9; white-space: nowrap;
+  }
+  .chip i { width: 6px; height: 6px; border-radius: 99px; background: var(--accent, #eab308); box-shadow: 0 0 10px var(--accent, #eab308); }
+
+  .paused {
+    position: absolute; inset: 0; z-index: 2; display: none;
+    place-items: center; pointer-events: none;
+  }
+  .paused span {
+    width: 72px; height: 72px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: rgba(8, 10, 16, .55); border: 1px solid rgba(255, 255, 255, .18);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+  .paused svg { width: 28px; height: 28px; fill: #fff; margin-left: 3px; }
+  .card.is-paused .paused { display: grid; }
+  .card.is-paused .clip { filter: brightness(.82); }
+
+  .info {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+    padding: 0 16px calc(18px + var(--safe-b));
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+    pointer-events: none;
+  }
+  .info > * { pointer-events: none; }
+  .info > .cta { pointer-events: auto; }
+  .info h2 {
+    margin: 0; font-size: clamp(30px, 9.4vw, 40px); line-height: .98; font-weight: 900;
+    letter-spacing: -.025em; text-shadow: 0 4px 22px rgba(0, 0, 0, .55);
+  }
+  .info p {
+    margin: 0; font-size: 15px; line-height: 1.38; font-weight: 500;
+    color: var(--muted); max-width: 33ch; text-wrap: pretty;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, .6);
+  }
+  .tags { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; padding: 0; }
+  .tags li {
+    font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
+    padding: 4px 9px; border-radius: 999px;
+    background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .13);
+    color: #e2e8f0;
+  }
+  .cta {
+    display: inline-flex; align-items: center; gap: 10px;
+    height: 54px; padding: 0 24px 0 12px; border-radius: 999px; border: 0;
+    background: var(--accent, #eab308); color: #0b0e14;
+    font-weight: 900; font-size: 17.5px; letter-spacing: -.01em;
+    box-shadow: 0 14px 34px -10px var(--accent, #eab308), inset 0 -2px 0 rgba(0, 0, 0, .2);
+    transition: transform .12s ease;
+  }
+  .cta:active { transform: scale(.96); }
+  .cta .ico {
+    width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+    background: #0b0e14; color: var(--accent, #eab308);
+  }
+  .cta .ico svg { width: 13px; height: 13px; fill: currentColor; margin-left: 2px; }
+  .cta .arrow { width: 18px; height: 18px; stroke: #0b0e14; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- bolinhas de posição ---------- */
+  #dots {
+    position: absolute; z-index: 6; top: 50%; transform: translateY(-50%);
+    right: max(0px, calc(50vw - 220px));
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+    pointer-events: auto;
+  }
+  #dots button {
+    width: 44px; height: 44px; padding: 0; border: 0; background: none;
+    display: grid; place-items: center;
+  }
+  #dots button::before {
+    content: ""; display: block; width: 6px; height: 6px; border-radius: 99px;
+    background: rgba(255, 255, 255, .42);
+    box-shadow: 0 0 6px rgba(0, 0, 0, .5);
+    transition: height .22s ease, background-color .22s ease;
+  }
+  #dots button[aria-current="true"]::before { height: 24px; background: var(--cur-accent); }
+
+  /* ---------- dica de deslizar (só na primeira vez) ---------- */
+  #hint {
+    position: absolute; z-index: 5; left: 50%; top: 56%;
+    transform: translate(-50%, -50%);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    pointer-events: none; opacity: 0; transition: opacity .4s ease;
+  }
+  #hint.on { opacity: 1; }
+  #hint .pill {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 10px 16px 8px; border-radius: 18px;
+    background: rgba(8, 10, 16, .58); border: 1px solid rgba(255, 255, 255, .16);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    font-size: 12.5px; font-weight: 700; letter-spacing: .02em; color: #f1f5f9;
+  }
+  #hint svg { width: 20px; height: 20px; stroke: #fff; stroke-width: 2.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  #hint .up { animation: nudge 1.5s ease-in-out infinite; }
+  @keyframes nudge {
+    0%, 100% { transform: translateY(4px); opacity: .45; }
+    50% { transform: translateY(-4px); opacity: 1; }
+  }
+
+  /* ---------- player (jogo em tela cheia dentro do app) ---------- */
+  #player {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; flex-direction: column;
+    background: #0b0e14;
+  }
+  #player[hidden] { display: none; }
+  .pbar {
+    flex: none; display: flex; align-items: center; gap: 10px;
+    height: calc(54px + var(--safe-t)); padding: var(--safe-t) 10px 0;
+    background: var(--pbg, #0b0e14);
+    border-bottom: 1px solid rgba(255, 255, 255, .07);
+  }
+  .pbar button {
+    display: inline-flex; align-items: center; gap: 5px;
+    min-width: 44px; height: 44px; padding: 0 15px 0 11px; border-radius: 999px;
+    background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14);
+    font-size: 14px; font-weight: 800; color: #f8fafc;
+  }
+  .pbar button:active { transform: scale(.96); }
+  .pbar button svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .pbar .ptitle {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 14px; font-weight: 800; letter-spacing: .01em; color: rgba(248, 250, 252, .9);
+  }
+  #pframe { flex: 1 1 auto; width: 100%; border: 0; display: block; background: #000; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #hint .up { animation: none; }
+    #app::before, .logo .mark, #dots button::before { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="brand">
+    <a class="logo" id="logo" href="../" aria-label="365 Jogos — todos os jogos">
+      <span class="mark">365</span>
+      <span class="name">JOGOS</span>
+    </a>
+    <span class="promise">1 jogo novo por dia</span>
+  </header>
+
+  <main id="feed" aria-label="Feed de jogos em vídeo"></main>
+  <nav id="dots" aria-label="Jogos no feed"></nav>
+
+  <div id="hint" aria-hidden="true">
+    <div class="pill">
+      <svg class="up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>
+      Deslize para cima
+    </div>
+  </div>
+
+  <section id="player" hidden aria-label="Jogando">
+    <div class="pbar">
+      <button id="pback" type="button" aria-label="Voltar ao feed">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        Feed
+      </button>
+      <span class="ptitle" id="ptitle"></span>
+    </div>
+    <iframe id="pframe" title="Jogo" allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope" allowfullscreen></iframe>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // Manifesto do feed: cada trailer é gerado pelo bot que joga o build real (capture.js).
+  // No site publicado, isto vira `dist/feed/index.html` e os builds ficam em ../<slug>/.
+  var GAMES = [
+    {
+      key: 'horda-90', title: 'Horda 90s', day: 'DIA 2 · 2 JAN', accent: '#eab308', bg: '#12181a',
+      tagline: 'Sobreviva 2 minutos à horda pixelada. Suba de nível e quebre o jogo!',
+      tags: ['roguelike', 'sobrevivência', 'pixel art'],
+      trailer: 'trailers/horda-90.mp4', poster: 'trailers/horda-90.jpg',
+      href: '../2027-01-02-horda-90/index.html', slug: '2027-01-02-horda-90'
+    },
+    {
+      key: 'arco-turbo', title: 'Arco Turbo', day: 'DIA 1 · 1 JAN', accent: '#ffb703', bg: '#131722',
+      tagline: 'Mova para desviar, pare para atirar e monte uma build quebrada!',
+      tags: ['arcade', 'tiro', 'build quebrada'],
+      trailer: 'trailers/arco-turbo.mp4', poster: 'trailers/arco-turbo.jpg',
+      href: '../2027-01-01-arco-turbo/index.html', slug: '2027-01-01-arco-turbo'
+    },
+    {
+      key: 'multiplica', title: 'Multiplica', day: 'PILOTO · 27 DEZ', accent: '#ffb347', bg: '#080b1c',
+      tagline: 'Guie sua tropa pelos portais certos, multiplique os soldados e derrube a torre.',
+      tags: ['puzzle', 'matemática', 'tower defense'],
+      trailer: 'trailers/multiplica.mp4', poster: 'trailers/multiplica.jpg',
+      href: '../2026-12-27-piloto-multiplica/index.html', slug: '2026-12-27-piloto-multiplica'
+    }
+  ];
+  // O feed pode morar em /feed/ (com os jogos em ../<slug>/) ou na raiz do dist (dist/index.html + dist/<slug>/).
+  var BASE = /\/feed\/[^\/]*$/.test(location.pathname) ? '../' : '';
+  // o feed é em pt-BR: o jogo abre no mesmo idioma mesmo em aparelho configurado em inglês/espanhol
+  GAMES.forEach(function (g) { g.href = BASE + g.slug + '/index.html?lang=pt-BR'; });
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  // a marca volta pro hub do site (em /feed/ o hub é ../); na demo/raiz fica sem destino
+  $('#logo').setAttribute('href', BASE || './');
+  var feed = $('#feed'), dots = $('#dots'), hint = $('#hint'), player = $('#player');
+  var pframe = $('#pframe'), ptitle = $('#ptitle'), pback = $('#pback');
+  var cards = [], videos = [], dotBtns = [];
+  var current = -1, hintGone = false;
+
+  function el(tag, cls, attrs) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (attrs) for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+
+  // ---------- monta os cartões ----------
+  GAMES.forEach(function (g, i) {
+    var card = el('article', 'card', { 'data-i': i, 'aria-label': g.title });
+    card.style.setProperty('--bg', g.bg);
+    card.style.setProperty('--accent', g.accent);
+    card.style.setProperty('--poster', 'url("' + g.poster + '")');
+
+    var v = el('video', 'clip', {
+      muted: '', loop: '', playsinline: '', webkitPlaysinline: '',
+      preload: 'none', poster: g.poster, 'data-src': g.trailer,
+      'aria-label': 'Trailer de ' + g.title, tabindex: '-1'
+    });
+    v.muted = true; v.loop = true; v.playsInline = true;
+
+    var scrim = el('div', 'scrim');
+    var chip = el('span', 'chip');
+    chip.innerHTML = '<i></i>' + g.day;
+
+    var paused = el('div', 'paused', { 'aria-hidden': 'true' });
+    paused.innerHTML = '<span><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></span>';
+
+    var info = el('div', 'info');
+    var h2 = el('h2'); h2.textContent = g.title;
+    var p = el('p'); p.textContent = g.tagline;
+    var ul = el('ul', 'tags');
+    g.tags.forEach(function (t) { var li = el('li'); li.textContent = t; ul.appendChild(li); });
+
+    var cta = el('button', 'cta', { type: 'button', 'data-play': g.key, 'aria-label': 'Jogar ' + g.title + ' agora' });
+    cta.innerHTML = '<span class="ico"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></span>Jogar agora' +
+      '<svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
+
+    info.appendChild(chip); info.appendChild(h2); info.appendChild(p); info.appendChild(ul); info.appendChild(cta);
+    card.appendChild(v); card.appendChild(scrim); card.appendChild(paused); card.appendChild(info);
+    feed.appendChild(card);
+    cards.push(card); videos.push(v);
+
+    v.addEventListener('click', function () {
+      if (i !== current) return;
+      if (v.paused) { v.play().catch(function () {}); card.classList.remove('is-paused'); }
+      else { v.pause(); card.classList.add('is-paused'); }
+    });
+    cta.addEventListener('click', function (e) { e.stopPropagation(); openPlayer(i); });
+
+    // bolinha
+    var b = el('button', { type: 'button', 'aria-label': 'Ir para ' + g.title });
+    b.addEventListener('click', function () { goTo(i); });
+    dots.appendChild(b); dotBtns.push(b);
+  });
+
+  // ---------- ativação do cartão visível (autoplay mudo só no que está na tela) ----------
+  function load(i) {
+    var v = videos[i];
+    if (!v.getAttribute('src')) {
+      v.setAttribute('src', v.getAttribute('data-src'));
+      v.load();
+    }
+  }
+  function shrink(i) {
+    videos[i].pause();
+    cards[i].classList.remove('is-paused');
+  }
+  function grow(i) {
+    var g = GAMES[i];
+    var root = document.documentElement.style;
+    root.setProperty('--cur-bg', g.bg);
+    root.setProperty('--cur-accent', g.accent);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', g.bg);
+    dotBtns.forEach(function (b, k) { b.setAttribute('aria-current', k === i ? 'true' : 'false'); });
+  }
+  function activate(i) {
+    if (i === current) return;
+    if (i > 0) killHint();
+    if (current >= 0) shrink(current);
+    current = i;
+    grow(i);
+    var v = videos[i];
+    load(i);
+    // reinicia o trailer quando o cartão volta a ficar visível
+    try { if (v.readyState > 0 && v.currentTime > 0.05 && v.paused) v.currentTime = 0; } catch (e) {}
+    var pr = v.play();
+    // se o navegador bloquear o autoplay (ex.: player dentro de um sandbox), mostra o botão de play
+    if (pr && pr.catch) pr.catch(function () { if (i === current && v.paused) cards[i].classList.add('is-paused'); });
+    if (i + 1 < videos.length) load(i + 1); // pré-carrega o próximo
+  }
+
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting && e.intersectionRatio >= 0.6) activate(Number(e.target.getAttribute('data-i')));
+    });
+  }, { root: feed, threshold: [0.6] });
+  cards.forEach(function (c) { io.observe(c); });
+
+  function goTo(i) {
+    i = Math.max(0, Math.min(cards.length - 1, i));
+    cards[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- dica de deslizar ----------
+  function killHint() {
+    if (hintGone) return;
+    hintGone = true; hint.classList.remove('on');
+  }
+  feed.addEventListener('scroll', function () { if (feed.scrollTop > 12) killHint(); }, { passive: true });
+  if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setTimeout(function () { if (!hintGone && current === 0) hint.classList.add('on'); }, 700);
+    setTimeout(killHint, 5200);
+  }
+
+  // ---------- player ----------
+  var pushed = false, openedIdx = -1, frameOpen = false;
+  // troca o documento do iframe sem empilhar entrada no histórico: com iframe.src o botão voltar
+  // do navegador "voltava" dentro do iframe em vez de fechar o player
+  function navigateFrame(href, srcdoc) {
+    if (srcdoc) { pframe.removeAttribute('src'); pframe.srcdoc = srcdoc; return; }
+    try { pframe.removeAttribute('srcdoc'); pframe.contentWindow.location.replace(href); }
+    catch (e) { pframe.removeAttribute('srcdoc'); pframe.src = href; }
+  }
+  function openPlayer(i) {
+    var g = GAMES[i];
+    openedIdx = i;
+    player.style.setProperty('--pbg', g.bg);
+    ptitle.textContent = g.title + ' · ' + g.day;
+    frameOpen = true;
+    player.hidden = false;
+    videos[i].pause();
+    killHint();
+    // dentro de um visualizador sandbox (origem opaca) o pushState é bloqueado: o player abre do mesmo jeito
+    if (!pushed) { try { history.pushState({ player: 1 }, ''); pushed = true; } catch (e) {} }
+    // navega o iframe depois do pushState (o jogo não pode empilhar entrada própria no histórico)
+    navigateFrame(g.href, g.srcdoc);
+    pframe.title = 'Jogo ' + g.title;
+    setTimeout(function () { try { pframe.focus(); } catch (e) {} }, 60);
+  }
+  function closePlayer(fromPop) {
+    if (player.hidden) return;
+    player.hidden = true;
+    frameOpen = false;
+    navigateFrame('about:blank');
+    // se o feed rolou enquanto o jogo estava aberto, volta pro cartão que abriu o player
+    if (openedIdx >= 0 && current !== openedIdx) {
+      feed.scrollTop = cards[openedIdx].offsetTop;
+      activate(openedIdx);
+    }
+    openedIdx = -1;
+    if (current >= 0) {
+      var v = videos[current];
+      cards[current].classList.remove('is-paused');
+      var pr = v.play(); if (pr && pr.catch) pr.catch(function () {});
+    }
+    if (!fromPop && pushed) { pushed = false; try { history.back(); } catch (e) {} } else { pushed = false; }
+  }
+  pback.addEventListener('click', function () { closePlayer(false); });
+  // o foco vai pro iframe ao abrir (para o jogo responder ao teclado). O Escape lá dentro
+  // pausa/retoma enquanto está jogando; em título ou fim de jogo, volta pro feed.
+  pframe.addEventListener('load', function () {
+    try {
+      var w = pframe.contentWindow;
+      if (!w || !frameOpen) return;
+      w.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' && e.code !== 'Escape') return;
+        var st = w.__micro && w.__micro.state;
+        if (st === 'playing' || st === 'paused') return;
+        e.preventDefault(); e.stopPropagation();
+        closePlayer(false);
+      }, true);
+    } catch (err) {}
+  });
+  window.addEventListener('popstate', function () {
+    if (!player.hidden) closePlayer(true);
+    pushed = false;
+  });
+
+  // ---------- teclado (desktop) ----------
+  window.addEventListener('keydown', function (e) {
+    if (!player.hidden) { if (e.key === 'Escape') closePlayer(false); return; }
+    if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); goTo(current + 1); }
+    else if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); goTo(current - 1); }
+    else if (e.key === ' ' || e.key === 'Enter') {
+      if (current >= 0) { e.preventDefault(); openPlayer(current); }
+    }
+  });
+
+  // pausa tudo quando o app vai para segundo plano
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { videos.forEach(function (v) { v.pause(); }); }
+    else if (current >= 0 && player.hidden) { var pr = videos[current].play(); if (pr && pr.catch) pr.catch(function () {}); }
+  });
+
+  // estado para testes/QA
+  window.__feed = {
+    games: GAMES,
+    get current() { return current; },
+    goTo: goTo,
+    open: openPlayer
+  };
+})();
+</script>
+</body>
+</html>
