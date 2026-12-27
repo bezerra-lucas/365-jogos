@@ -16,7 +16,7 @@
 <meta property="og:site_name" content="365 Jogos">
 <meta property="og:title" content="Horda 90s — 365 Jogos">
 <meta property="og:description" content="Sobreviva 2 minutos à horda pixelada. Suba de nível e quebre o jogo!">
-<meta property="og:image" content="https://bezerra-lucas.github.io/365-jogos/og-image.png">
+<meta property="og:image" content="../og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <style>
 /* ============================================================
@@ -42,20 +42,21 @@ body {
   #stage { border-radius: 30px; outline: 1px solid rgba(255,255,255,.09); }
 }
 #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* botões do motor: alvo de toque 44x44 na faixa superior (top 10 + 44 = 54; o jogo reserva api.safeTop = 58) */
 #snd {
-  position: absolute; top: 10px; right: 10px; z-index: 30; width: 40px; height: 40px; border-radius: 50%;
-  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 18px; cursor: pointer;
+  position: absolute; top: 10px; right: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 20px; cursor: pointer;
   display: grid; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
 }
 #snd:active { transform: scale(.92); }
-/* pausa discreta: só no toque (celular), abaixo do selo da sala, fora da arena */
+/* pausa visível em qualquer aparelho (toque, mouse e teclado): mesmo alvo 44x44 do som, no canto oposto */
 #pause {
-  position: absolute; top: 48px; left: 10px; z-index: 30; width: 36px; height: 36px; border-radius: 50%;
-  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 14px; cursor: pointer;
+  position: absolute; top: 10px; left: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 17px; cursor: pointer;
   display: none; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
   touch-action: manipulation;
 }
-@media (pointer: coarse) { #pause.show { display: grid; } }
+#pause.show { display: grid; }
 #pause:active { transform: scale(.92); }
 #ui { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
 #ui > * { pointer-events: auto; }
@@ -116,7 +117,8 @@ body {
 }
 .lang-sw button {
   appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
-  font: inherit; font-size: 11px; font-weight: 800; letter-spacing: .09em; padding: 6px 11px; border-radius: 999px;
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .09em; padding: 0 12px; border-radius: 999px;
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
   transition: background .12s ease, color .12s ease, transform .08s ease;
 }
 .lang-sw button:hover { color: var(--ink); }
@@ -184,6 +186,12 @@ var Micro = (function () {
   }
   window.clamp = clamp; window.lerp = lerp; window.rand = rand; window.randInt = randInt;
   window.pick = pick; window.chance = chance;
+  // ponteiro grosso (toque) x fino (mouse/trackpad/caneta): escolhe o texto de controle certo.
+  // Só é "toque" quando (pointer: coarse) casa; navegador sem apontador (headless/desktop sem mouse
+  // detectado) não casa com nada e cai no padrão desktop (fine).
+  function isFinePointer() {
+    try { return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return true; }
+  }
 
   function storeGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function storeSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* sem storage */ } }
@@ -366,7 +374,10 @@ var Micro = (function () {
     burst: function (x, y, o) {
       o = o || {};
       var n = o.count == null ? 12 : o.count;
-      var colors = Array.isArray(o.color) ? o.color : [o.color || '#ffffff'];
+      // cor: aceita `color` ou o alias `colors` (array ou string); nunca fica sem cor
+      var cIn = o.color != null ? o.color : o.colors;
+      var colors = Array.isArray(cIn) ? cIn : [cIn || '#ffffff'];
+      if (!colors.length) colors = ['#ffffff'];
       var baseSpeed = o.speed == null ? 80 : o.speed;
       for (var i = 0; i < n; i++) {
         var spread = o.spread == null ? Math.PI * 2 : o.spread;
@@ -504,7 +515,8 @@ var Micro = (function () {
     if (e.repeat) return;
     keysDown[e.code] = true; keysJust[e.code] = true;
     Sfx.resume();
-    if (e.code === 'Escape') {
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.cancelable) e.preventDefault();
       if (state === 'playing') pause();
       else if (state === 'paused') resume();
       return;
@@ -563,8 +575,13 @@ var Micro = (function () {
     input: input, sfx: Sfx, fx: fx,
     rand: rand, randInt: randInt, pick: pick, chance: chance, clamp: clamp, lerp: lerp,
     storage: { get: storeGet, set: storeSet },
-    setScore: function (n) { score = Math.max(0, Math.round(n) || 0); api.score = score; },
-    addScore: function (n) { score = Math.max(0, score + Math.round(n)); api.score = score; },
+    // faixa superior (px lógicos) ocupada por #pause e #snd (44px em top:10 + 4px de folga):
+    // o HUD do jogo desenha a partir daqui (nada de HUD por baixo dos botões do motor)
+    safeTop: 58,
+    pointer: isFinePointer() ? 'fine' : 'coarse',
+    // placar só muda durante a partida: depois de win/lose o resultado e o recorde ficam congelados
+    setScore: function (n) { if (state !== 'playing') return; score = Math.max(0, Math.round(n) || 0); api.score = score; },
+    addScore: function (n) { if (state !== 'playing') return; var d = Math.round(n) || 0; if (!d) return; score = Math.max(0, score + d); api.score = score; },
     win: function (msg, vars) { if (state === 'playing') doEnd(true, msg, vars); },
     lose: function (msg, vars) { if (state === 'playing') doEnd(false, msg, vars); },
     pause: pause,
@@ -671,7 +688,9 @@ var Micro = (function () {
   function showTitle() {
     state = 'title'; api.state = 'title'; overlayShown = true;
     syncPauseBtn();
-    var howtoRaw = lookup('howto');
+    // tutorial por dispositivo: howtoFine (opcional) em mouse/teclado; howto em toque (e como padrão)
+    var howtoRaw = isFinePointer() ? lookup('howtoFine') : null;
+    if (howtoRaw == null) howtoRaw = lookup('howto');
     if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
     var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
     var day = GAME.day || window.__DAY__ || 0;
@@ -728,8 +747,8 @@ var Micro = (function () {
     prevAct = false;
     fx.clear();
     if (ui) ui.innerHTML = '';
-    if (typeof GAME.reset === 'function') GAME.reset(api);
     state = 'playing'; api.state = 'playing';
+    if (typeof GAME.reset === 'function') GAME.reset(api);
     syncPauseBtn();
     last = performance.now();
   }
@@ -1813,48 +1832,49 @@ var GAME = (function () {
   }
 
   function drawHud(c, api) {
+    var sy = api.safeTop || 0; // faixa reservada para #pause/#snd: o HUD começa em sy
     // barra de XP
-    c.fillStyle = '#070a14'; c.fillRect(0, 0, W, 10);
+    c.fillStyle = '#070a14'; c.fillRect(0, sy, W, 10);
     var xp = clamp(S.xp / S.xpNeed, 0, 1);
     if (xp > 0.005) {
-      var g = c.createLinearGradient(0, 0, 0, 10);
+      var g = c.createLinearGradient(0, sy, 0, sy + 10);
       g.addColorStop(0, '#93c5fd'); g.addColorStop(0.35, '#3b82f6'); g.addColorStop(1, '#1d4ed8');
-      c.fillStyle = g; c.fillRect(0, 0, W * xp, 10);
-      c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, 1, W * xp, 2);
+      c.fillStyle = g; c.fillRect(0, sy, W * xp, 10);
+      c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, sy + 1, W * xp, 2);
     }
-    c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(0, 10, W, 2);
+    c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(0, sy + 10, W, 2);
 
     // selo de nível
     c.textAlign = 'left'; c.textBaseline = 'middle';
     var lt = api.t('hudLevel', { n: S.level });
     c.font = '900 15px ui-rounded, system-ui, sans-serif';
     var lw = Math.max(70, c.measureText(lt).width + 26);
-    rr(c, 12, 19, lw, 27, 10); c.fillStyle = 'rgba(8,11,22,0.76)'; c.fill();
+    rr(c, 12, sy + 17, lw, 27, 10); c.fillStyle = 'rgba(8,11,22,0.76)'; c.fill();
     c.strokeStyle = '#eab308'; c.lineWidth = 1.8; c.stroke();
-    c.fillStyle = '#fde047'; c.fillText(lt, 12 + 13, 33.5);
+    c.fillStyle = '#fde047'; c.fillText(lt, 12 + 13, sy + 30.5);
 
     // cronômetro
     var rem = Math.max(0, WIN_TIME - S.t), secs = Math.ceil(rem);
     var ts = Math.floor(secs / 60) + ':' + (secs % 60 < 10 ? '0' : '') + (secs % 60);
     c.textAlign = 'center';
     var low = rem <= 10;
-    outText(c, ts, CX, 32, '900 28px ui-rounded, system-ui, sans-serif', low ? '#f87171' : '#fde047', 6);
+    outText(c, ts, CX, sy + 30, '900 28px ui-rounded, system-ui, sans-serif', low ? '#f87171' : '#fde047', 6);
 
     // moedas
     var gt = String(S.gold);
     c.font = '900 17px ui-rounded, system-ui, sans-serif';
     var gw = c.measureText(gt).width;
-    api.spr('coin', 424 - gw - 12, 32, { s: 2 });
+    api.spr('coin', 424 - gw - 12, sy + 30, { s: 2 });
     c.textAlign = 'right';
-    outText(c, gt, 424, 33, '900 17px ui-rounded, system-ui, sans-serif', '#fde047', 4);
+    outText(c, gt, 424, sy + 31, '900 17px ui-rounded, system-ui, sans-serif', '#fde047', 4);
 
     // barra do chefe
     var boss = null;
     for (var i = 0; i < S.enemies.length; i++) { var e = S.enemies[i]; if (!e.dead && e.type === 'boss') { boss = e; break; } }
     if (boss) {
       c.textAlign = 'center';
-      outText(c, api.t('bossName'), CX, 52, '900 12px ui-rounded, system-ui, sans-serif', '#fca5a5', 4);
-      var bx = 84, bw = 312, by = 60, bh = 13;
+      outText(c, api.t('bossName'), CX, sy + 50, '900 12px ui-rounded, system-ui, sans-serif', '#fca5a5', 4);
+      var bx = 84, bw = 312, by = sy + 58, bh = 13;
       rr(c, bx - 2, by - 2, bw + 4, bh + 4, 6); c.fillStyle = 'rgba(6,8,16,0.9)'; c.fill();
       var frac = clamp(boss.hp / boss.maxHp, 0, 1);
       if (frac > 0) {
@@ -2024,6 +2044,11 @@ var GAME = (function () {
         '⚔️ Suas armas atacam sozinhas: fuja dos monstros e junte gemas.',
         '💎 A cada nível escolha 1 de 3 poderes. Derrube o chefe antes do fim!'
       ],
+      howtoFine: [
+        '🖱️ Clique e arraste com o mouse para andar (ou setas/WASD).',
+        '⚔️ Suas armas atacam sozinhas: fuja dos monstros e junte gemas.',
+        '💎 A cada nível escolha 1 de 3 poderes. Derrube o chefe antes do fim!'
+      ],
       scoreLabel: 'pts',
       winTitle: 'HORDA DIZIMADA!',
       loseTitle: 'DEVORADO!',
@@ -2060,6 +2085,11 @@ var GAME = (function () {
         '⚔️ Your weapons attack on their own: dodge monsters and grab gems.',
         '💎 Each level pick 1 of 3 powers. Take down the boss before time runs out!'
       ],
+      howtoFine: [
+        '🖱️ Click and drag with the mouse to move (or arrow keys/WASD).',
+        '⚔️ Your weapons attack on their own: dodge monsters and grab gems.',
+        '💎 Each level pick 1 of 3 powers. Take down the boss before time runs out!'
+      ],
       scoreLabel: 'pts',
       winTitle: 'HORDE SLAIN!',
       loseTitle: 'DEVOURED!',
@@ -2093,6 +2123,11 @@ var GAME = (function () {
       tagline: '¡Sobrevive 2 minutos a la horda pixelada. Sube de nivel y rompe el juego!',
       howto: [
         '🕹️ Arrastra el dedo en cualquier lugar para moverte (o flechas/WASD).',
+        '⚔️ Tus armas atacan solas: esquiva monstruos y junta gemas.',
+        '💎 En cada nivel elige 1 de 3 poderes. ¡Derriba al jefe antes del final!'
+      ],
+      howtoFine: [
+        '🖱️ Haz clic y arrastra con el ratón para moverte (o flechas/WASD).',
         '⚔️ Tus armas atacan solas: esquiva monstruos y junta gemas.',
         '💎 En cada nivel elige 1 de 3 poderes. ¡Derriba al jefe antes del final!'
       ],
