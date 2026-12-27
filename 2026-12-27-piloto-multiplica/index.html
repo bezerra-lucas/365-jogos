@@ -16,7 +16,7 @@
 <meta property="og:site_name" content="365 Jogos">
 <meta property="og:title" content="Multiplica — 365 Jogos">
 <meta property="og:description" content="Guie sua tropa pelos portais certos, multiplique os soldados e derrube a torre.">
-<meta property="og:image" content="../og-image.png">
+<meta property="og:image" content="https://bezerra-lucas.github.io/365-jogos/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <style>
 /* ============================================================
@@ -165,9 +165,39 @@ var Micro = (function () {
     if (!msg) return '';
     if (typeof msg === 'string') {
       if (hasI18n() && lookup(msg) != null) return { key: msg, vars: vars || null };
+      // rede de segurança: jogo passou o texto JÁ traduzido (api.t('winMsg', {...})) em vez da chave —
+      // recupera chave + variáveis para o overlay continuar traduzindo na troca de idioma ao vivo
+      var rec = hasI18n() ? recoverMsg(msg, vars) : null;
+      if (rec) return rec;
       return { raw: msg, vars: vars || null };
     }
     return msg;
+  }
+  function recoverMsg(str, vars) {
+    var dict = GAME && GAME.i18n, langs = Object.keys(dict), seen = {}, i, k, p;
+    for (i = 0; i < langs.length; i++) {
+      var d = dict[langs[i]];
+      if (!d || typeof d !== 'object') continue;
+      for (k in d) {
+        if (seen[k] || typeof d[k] !== 'string') continue;
+        seen[k] = 1;
+        var tpl = d[k];
+        if (tpl.indexOf('{') < 0) { if (tpl === str) return { key: k, vars: vars || null }; continue; }
+        var parts = tpl.split(/\{(\w+)\}/), names = [], re = '';
+        for (p = 0; p < parts.length; p++) {
+          if (p % 2 === 0) re += parts[p].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          else { names.push(parts[p]); re += '(.+?)'; }
+        }
+        var m = new RegExp('^' + re + '$').exec(str);
+        if (m) {
+          var v = {};
+          for (p = 0; p < names.length; p++) v[names[p]] = m[p + 1];
+          if (vars) for (k in vars) v[k] = vars[k];
+          return { key: k, vars: v };
+        }
+      }
+    }
+    return null;
   }
   function fmtMsg(m) { return m.key ? t(m.key, m.vars) : subst(m.raw || '', m.vars); }
   var prevAct = false;
