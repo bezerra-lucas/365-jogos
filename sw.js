@@ -15,7 +15,8 @@ const CORE = [
   'favicon-32.png',
   'favicon.svg',
   'og-image.png',
-  'privacidade.html'
+  'privacidade.html',
+  'feed/'
 ].concat(GAMES.slice(0, 7).map((s) => s + '/')).concat(GAMES.slice(0, 7).map((s) => s + '/cover.png'));
 
 self.addEventListener('install', (e) => {

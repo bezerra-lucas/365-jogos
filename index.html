@@ -71,6 +71,13 @@
   .day { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--a); }
   .info h2 { margin: 4px 0 4px; font-size: 19px; font-weight: 900; letter-spacing: -0.01em; }
   .info p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .feed-cta {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; min-height: 46px; padding: 0 22px;
+    border-radius: 999px; background: var(--accent); color: #0a0c16; font-weight: 900; font-size: 15px; letter-spacing: -0.01em;
+    box-shadow: 0 12px 32px -12px var(--accent); transition: transform .14s ease, box-shadow .14s ease; -webkit-tap-highlight-color: transparent;
+  }
+  .feed-cta:hover { transform: translateY(-2px); box-shadow: 0 16px 36px -12px var(--accent); }
+  .feed-cta:active { transform: scale(.97); }
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 44px; }
   .lang-sw {
     position: absolute; top: 14px; right: 16px; z-index: 5; display: flex; gap: 2px; padding: 3px; border-radius: 999px;
@@ -100,6 +107,7 @@
     <h1 data-i18n-html="h1">365 <span>Jogos.</span></h1>
     <p data-i18n="heroP">Um micro-jogo completo por dia. Simples, bonito e viciante — começo, meio e fim em 1 a 3 minutos.</p>
     <div class="stats">Estreia em <b>1º de janeiro de 2027</b> · 4 jogos já no ar</div>
+    <a class="feed-cta" href="feed/" data-i18n="feedCta">▶ Modo feed: deslize e jogue</a>
   </header>
   <main class="grid">
     <a class="card" href="2027-01-03-punbola/" data-slug="2027-01-03-punbola" style="--a:#ffd23f">
@@ -165,6 +173,7 @@
       heroP: 'Um micro-jogo completo por dia. Simples, bonito e viciante — começo, meio e fim em 1 a 3 minutos.',
       credit: 'Feito por Lucas Bezerra com Caio ⚡',
       privacy: 'Política de Privacidade',
+      feedCta: '▶ Modo feed: deslize e jogue',
       langAria: 'Idioma',
       go: '▶ Jogar',
       dayLabel: 'Dia {n} · {date}',
@@ -187,6 +196,7 @@
       heroP: 'One complete micro-game a day. Simple, beautiful and addictive — a beginning, middle and end in 1 to 3 minutes.',
       credit: 'Made by Lucas Bezerra with Caio ⚡',
       privacy: 'Privacy Policy',
+      feedCta: '▶ Feed mode: swipe and play',
       langAria: 'Language',
       go: '▶ Play',
       dayLabel: 'Day {n} · {date}',
@@ -209,6 +219,7 @@
       heroP: 'Un microjuego completo al día. Simple, bonito y adictivo: principio, nudo y final en 1 a 3 minutos.',
       credit: 'Hecho por Lucas Bezerra con Caio ⚡',
       privacy: 'Política de Privacidad',
+      feedCta: '▶ Modo feed: desliza y juega',
       langAria: 'Idioma',
       go: '▶ Jugar',
       dayLabel: 'Día {n} · {date}',
