@@ -956,8 +956,8 @@ var GAME = (function () {
   var LEFT = 12, RIGHT = 468, CEIL = 76, DANGER_Y = 632;
   var COL0 = 16, COLW = 56, ROW0 = 100, ROWH = 38, BR_W = 52, BR_H = 34;
   var PIVOT_X = 240, PIVOT_Y = 716, HERO_Y = 712, PED_Y = 742;
-  var BALL_R = 7, BALL_SPEED = 820, CAP = 40, MAX_ANGLE = 78 * D2R;
-  var START_BALLS = [3,8,10,14];
+  var BALL_R = 7, BALL_SPEED = 640, CAP = 40, MAX_ANGLE = 78 * D2R;
+  var START_BALLS = [3,6,8,11];
   var CORE_C = 3, CORE_X = 184, CORE_TOP_R = 2, CORE_W = 108, CORE_H = 72, CORE_HP = 80;
   var RAYS = [26, 41, 56, 71], RING_BALLS = 8;
   var FLOOR_SCORE = [10, 20, 30, 50];
@@ -969,6 +969,7 @@ var GAME = (function () {
   var ENTER_DUR = 0.35, ENTER_DROP = 40, DESC_DUR = 0.14, DESC_DROP = 38;
   var CLEAR_DUR = 0.7, PICK_DUR = 0.3, DIE_DUR = 0.45, WIN_DUR = 0.55, STOMP_DUR = 0.1;
   var MAX_FLOATS = 24;
+  var GAIN_MERGE_T = 0.28, DMG_FLOAT_GAP = 0.12; // P2 QA: ganho de bolas juntado por rajada; "-N" limitado por tijolo
 
   // ---- i18n (SPEC §11, literal) ----
   var META = {
@@ -976,6 +977,7 @@ var GAME = (function () {
     title: 'PunBola',
     tagline: 'Mire, solte a rajada e encha o anel de bolas até derrubar o Golem de Cristal.',
     howto: ['👆 Arraste para mirar e solte para disparar o anel de bolas.', '🧱 Quebre todos os tijolos antes que a formação cruze a linha vermelha.', '🃏 Escolha 1 de 3 melhorias a cada andar e derrote o Golem de Cristal no 4º.'],
+    howtoFine: ['🖱️ Clique e arraste com o mouse para mirar e solte para disparar o anel de bolas.', '🧱 Quebre todos os tijolos antes que a formação cruze a linha vermelha.', '🃏 Escolha 1 de 3 melhorias a cada andar e derrote o Golem de Cristal no 4º.'],
     scoreLabel: 'pontos', winTitle: 'GOLEM DESTRUÍDO!', loseTitle: 'A FORMAÇÃO PASSOU DA LINHA!', winEmoji: '🏆', loseEmoji: '💀',
     winMsg: 'Chefe derrotado com {balls} bolas no anel! (+{bonus} de bônus)',
     loseMsg: 'Você caiu no Andar {floor}/4 — mire nos cantos para quicar mais!',
@@ -983,7 +985,7 @@ var GAME = (function () {
     hintAim: 'Arraste para mirar — solte para disparar', dangerLabel: 'PERIGO',
     floor1Name: 'PORTÃO DE MUSGO', floor2Name: 'PONTE QUEBRADA', floor3Name: 'SALA DO RELÓGIO', floor4Name: 'GOLEM DE CRISTAL',
     stageClear: 'ANDAR LIMPO!', bossAppear: 'GOLEM DE CRISTAL', bossFury: 'FÚRIA!', bossDown: 'NÚCLEO DESTRUÍDO!',
-    fltBall: '+1 bola', fltCrystal: '+3 bolas!', fltCrit: 'CRÍTICO ×3!', fltBank: 'RICOCHETE +{n}', fltChain: 'EM CADEIA!',
+    fltBall: '+1 bola', fltBalls: '+{n} bolas', fltCrystal: '+{n} bolas!', fltCrit: 'CRÍTICO ×3!', fltBank: 'RICOCHETE +{n}', fltChain: 'EM CADEIA!',
     draftTitle: 'ESCOLHA UMA MELHORIA', cardNew: 'NOVO!', cardLevel: 'NV {n}', cardMax: 'MÁX',
     rarityCommon: 'COMUM', rarityRare: 'RARO', rarityEpic: 'ÉPICO',
     cardSteelName: 'Bola de Aço', cardSteelDesc: '+1 de dano por bola',
@@ -998,6 +1000,7 @@ var GAME = (function () {
     title: 'PunBola',
     tagline: 'Aim, release the volley and fill your ball ring until the Crystal Golem falls.',
     howto: ['👆 Drag to aim and release to fire your ring of balls.', '🧱 Break every brick before the formation crosses the red line.', '🃏 Pick 1 of 3 upgrades on each floor and beat the Crystal Golem on floor 4.'],
+    howtoFine: ['🖱️ Click and drag with the mouse to aim and release to fire your ring of balls.', '🧱 Break every brick before the formation crosses the red line.', '🃏 Pick 1 of 3 upgrades on each floor and beat the Crystal Golem on floor 4.'],
     scoreLabel: 'points', winTitle: 'GOLEM DESTROYED!', loseTitle: 'THE FORMATION CROSSED THE LINE!', winEmoji: '🏆', loseEmoji: '💀',
     winMsg: 'Boss defeated with {balls} balls in your ring! (+{bonus} bonus)',
     loseMsg: 'You fell on Floor {floor}/4 — aim for the corners to bounce more!',
@@ -1005,7 +1008,7 @@ var GAME = (function () {
     hintAim: 'Drag to aim — release to shoot', dangerLabel: 'DANGER',
     floor1Name: 'MOSS GATE', floor2Name: 'BROKEN BRIDGE', floor3Name: 'CLOCK ROOM', floor4Name: 'CRYSTAL GOLEM',
     stageClear: 'FLOOR CLEAR!', bossAppear: 'CRYSTAL GOLEM', bossFury: 'ENRAGED!', bossDown: 'CORE DESTROYED!',
-    fltBall: '+1 ball', fltCrystal: '+3 balls!', fltCrit: 'CRIT ×3!', fltBank: 'BANK +{n}', fltChain: 'CHAIN!',
+    fltBall: '+1 ball', fltBalls: '+{n} balls', fltCrystal: '+{n} balls!', fltCrit: 'CRIT ×3!', fltBank: 'BANK +{n}', fltChain: 'CHAIN!',
     draftTitle: 'CHOOSE ONE UPGRADE', cardNew: 'NEW!', cardLevel: 'LV {n}', cardMax: 'MAX',
     rarityCommon: 'COMMON', rarityRare: 'RARE', rarityEpic: 'EPIC',
     cardSteelName: 'Steel Ball', cardSteelDesc: '+1 damage per ball',
@@ -1020,6 +1023,7 @@ var GAME = (function () {
     title: 'PunBola',
     tagline: 'Apunta, suelta la ráfaga y llena tu anillo de bolas hasta derribar al Golem de Cristal.',
     howto: ['👆 Arrastra para apuntar y suelta para disparar tu anillo de bolas.', '🧱 Rompe todos los ladrillos antes de que la formación cruce la línea roja.', '🃏 Elige 1 de 3 mejoras en cada piso y vence al Golem de Cristal en el piso 4.'],
+    howtoFine: ['🖱️ Haz clic y arrastra con el ratón para apuntar y suelta para disparar.', '🧱 Rompe todos los ladrillos antes de que la formación cruce la línea roja.', '🃏 Elige 1 de 3 mejoras en cada piso y vence al Golem de Cristal en el piso 4.'],
     scoreLabel: 'puntos', winTitle: '¡GOLEM DESTRUIDO!', loseTitle: '¡LA FORMACIÓN CRUZÓ LA LÍNEA!', winEmoji: '🏆', loseEmoji: '💀',
     winMsg: '¡Jefe derrotado con {balls} bolas en el anillo! (+{bonus} de bonus)',
     loseMsg: 'Caíste en el Piso {floor}/4 — ¡apunta a las esquinas para rebotar más!',
@@ -1027,7 +1031,7 @@ var GAME = (function () {
     hintAim: 'Arrastra para apuntar — suelta para disparar', dangerLabel: 'PELIGRO',
     floor1Name: 'PORTÓN DE MUSGO', floor2Name: 'PUENTE ROTO', floor3Name: 'SALA DEL RELOJ', floor4Name: 'GOLEM DE CRISTAL',
     stageClear: '¡PISO LIMPIO!', bossAppear: 'GOLEM DE CRISTAL', bossFury: '¡FURIA!', bossDown: '¡NÚCLEO DESTRUIDO!',
-    fltBall: '+1 bola', fltCrystal: '¡+3 bolas!', fltCrit: '¡CRÍTICO ×3!', fltBank: 'CARAMBOLA +{n}', fltChain: '¡EN CADENA!',
+    fltBall: '+1 bola', fltBalls: '+{n} bolas', fltCrystal: '¡+{n} bolas!', fltCrit: '¡CRÍTICO ×3!', fltBank: 'CARAMBOLA +{n}', fltChain: '¡EN CADENA!',
     draftTitle: 'ELIGE UNA MEJORA', cardNew: '¡NUEVO!', cardLevel: 'NV {n}', cardMax: 'MÁX',
     rarityCommon: 'COMÚN', rarityRare: 'RARO', rarityEpic: 'ÉPICO',
     cardSteelName: 'Bola de Acero', cardSteelDesc: '+1 de daño por bola',
@@ -1064,10 +1068,10 @@ var GAME = (function () {
 
   // ---- formações (SPEC §4): linhas do topo (FORM_START) para baixo; 8 colunas ----
   var FORMS = [
-    { rows: ['22111122', '23222232', '12211221', '11C..C11'] },
-    { rows: ['44....44', '4.4444.4', '4.5665.4', '4C4444C4', '44444444', '..4444..'] },
-    { rows: ['4.4..4.4', '44.55.44', '45688654', '44588544', '4C4664C4', '44455444', '4.4444.4'] },
-    { rows: ['.5....5.', '.4.BB.4.', '44.BB.44', '45577554', '4C4554C4', '44444444', '4.4444.4'] }
+    { rows: ['22111122', '23222232', '23322332', '22C..C22'] },
+    { rows: ['44....44', '4.4444.4', '4.5665.4', '4C4444C4', '44444444', '..5555..'] },
+    { rows: ['4.4..4.4', '44.55.44', '45688654', '44588544', '4C4664C4', '44455444', '5.5555.5'] },
+    { rows: ['.5....5.', '.4.BB.4.', '44.BB.44', '45577554', '4C4554C4', '44444444', '5.5555.5'] }
   ];
   var FORM_START = [3,0,0,1];
 
@@ -1095,7 +1099,7 @@ var GAME = (function () {
       dieT: 0, dieList: [], winT: 0, winGuards: [],
       draftT: 0, draftChosen: -1, draftPickT: 0, hover: -1, cards: [],
       banner: null, bossShow: 0, hpShow: 1,
-      floats: [],
+      floats: [], gainAcc: 0, gainX: 0, gainY: 0, gainT: -9, gainCrys: false,
       lastTick: -9, lastWallSnd: -9, lastHitSnd: -9, lastBreakSnd: -9, lastChainFloat: -9,
       dustAcc: 0, gen: 0
     };
@@ -1224,6 +1228,7 @@ var GAME = (function () {
     S.launchLeft = 0; S.launchN = 0; S.descendT = 0;
     S.banner = null; S.draftChosen = -1; S.cards = []; S.winGuards = []; S.dieList = [];
     S.floats.length = 0; S.hpShow = 1; S.dustAcc = 0; S.lastTick = -9; S.lastChainFloat = -9;
+    S.gainAcc = 0; S.gainX = 0; S.gainY = 0; S.gainT = -9; S.gainCrys = false;
     chainDepth = 0;
     buildFormation(idx, api);
     if (!S.silent) {
@@ -1335,7 +1340,7 @@ var GAME = (function () {
     if (got > 0) { S.hudPulse = 1; S.ringPop = Math.max(S.ringPop, 0.7); }
     return got;
   }
-  function hitFx(t, res, api) {
+  function hitFx(t, res, api, lethal) {
     var cx = t.x + t.w * 0.5, cy = t.y + t.h * 0.5;
     if (res.crit) {
       api.fx.burst(cx, cy, { count: 8, color: GOLD_HEX, speed: 150, life: 0.4, size: 3, shape: 'spark' });
@@ -1349,7 +1354,34 @@ var GAME = (function () {
       api.sfx.tone(1000, 0.05, { type: 'triangle', vol: 0.07 });
       addFloat(cx + (res.crit ? 26 : 0), cy - (res.crit ? 40 : 6), api.t('fltBank', { n: res.bank }), '#67e8f9', 16, api, 0.85);
     }
-    addFloat(cx + api.rand(-8, 8), cy + 2, '-' + res.dmg, res.crit ? '#fde047' : '#ffffff', res.crit ? 24 : 19, api);
+    // "-N": crítico sempre aparece; acerto comum some por tijolo (DMG_FLOAT_GAP) e não aparece quando o tijolo quebra
+    if (res.crit) addFloat(cx + api.rand(-8, 8), cy + 2, '-' + res.dmg, '#fde047', 24, api);
+    else if (!lethal) dmgFloat(t, res.dmg, '#ffffff', 19, api);
+  }
+  // número de dano comum, no máximo 1 por tijolo a cada DMG_FLOAT_GAP (evita a faixa de "-1" empilhados)
+  function dmgFloat(t, dmg, color, size, api) {
+    var now = api.time;
+    if (t.fDmgT != null && now - t.fDmgT < DMG_FLOAT_GAP) return;
+    t.fDmgT = now;
+    addFloat(t.x + t.w * 0.5 + api.rand(-8, 8), t.y + t.h * 0.5 + 2, '-' + dmg, color, size, api);
+  }
+  // ganho de bolas juntado por rajada: 1 bola = "+1 bola"; várias = "+N bolas"; com cristal = "+N bolas!" ciano
+  function gainFloat(got, cx, cy, crystal, api) {
+    if (got <= 0) return;
+    S.gainAcc += got;
+    S.gainX = cx; S.gainY = cy - 16; S.gainT = api.time;
+    if (crystal) S.gainCrys = true;
+  }
+  function flushGain(api) {
+    if (S.gainAcc <= 0) return;
+    var n = S.gainAcc, text, color;
+    if (S.gainCrys) { text = api.t('fltCrystal', { n: n }); color = '#67e8f9'; }
+    else if (n === 1) { text = api.t('fltBall'); color = '#ffd23f'; }
+    else { text = api.t('fltBalls', { n: n }); color = '#ffd23f'; }
+    var size = n <= 1 ? 18 : n <= 3 ? 19 : n <= 6 ? 21 : 24;
+    var jx = api.rand(-10, 10);
+    S.gainAcc = 0; S.gainCrys = false;
+    addFloat(S.gainX + jx, S.gainY, text, color, size, api, 0.95);
   }
 
   function onBallHit(b, t, nx, ny, api) {
@@ -1373,7 +1405,7 @@ var GAME = (function () {
     t.flash = 0.06;
     hitSfx(api);
     api.fx.shake(1.2);
-    hitFx(t, res, api);
+    hitFx(t, res, api, t.hp - res.dmg <= 0);
     t.hp -= res.dmg;
     if (t.hp <= 0) onTileDestroyed(t, { crit: res.crit, byBall: true }, api);
   }
@@ -1382,8 +1414,8 @@ var GAME = (function () {
     hitSfx(api);
     api.fx.shake(crit ? 3 : 1.5);
     R_DMG.dmg = dmg; R_DMG.crit = crit; R_DMG.bank = bank;
-    hitFx(t, R_DMG, api);
     t.hp -= dmg;
+    hitFx(t, R_DMG, api, t.hp <= 0);
     if (t.hp <= 0) { onCoreDown(t, api); return; }
     if (!t.fury && t.hp <= t.maxHp / 2) triggerFury(t, api);
   }
@@ -1401,7 +1433,7 @@ var GAME = (function () {
       api.sfx.tone(1108, 0.09, { type: 'triangle', vol: 0.11, delay: 0.07 });
       api.sfx.tone(1318, 0.14, { type: 'triangle', vol: 0.12, delay: 0.14 });
       got = addBalls(3 + S.upg.magnet, api);
-      if (got > 0) addFloat(cx, cy - 16, api.t('fltCrystal'), '#67e8f9', 18, api, 0.9);
+      if (got > 0) gainFloat(got, cx, cy, true, api);
     } else {
       api.fx.burst(cx, cy, { count: 10, color: TIER_HEX[t.tier], speed: 190, life: 0.55, size: 5, gravity: 200, shape: 'square' });
       api.fx.burst(cx, cy, { count: 4, color: ['#ffffff', '#f8fafc'], speed: 140, life: 0.35, size: 2.5, shape: 'spark' });
@@ -1409,7 +1441,7 @@ var GAME = (function () {
       api.fx.shake(2);
       breakSfx(api);
       got = addBalls(1 + S.upg.magnet, api);
-      if (got > 0) addFloat(cx, cy - 16, api.t('fltBall'), '#ffd23f', 18, api, 0.85);
+      if (got > 0) gainFloat(got, cx, cy, false, api);
     }
     if (!t.exploded && S.upg.crack > 0) {
       t.exploded = true;
@@ -1452,7 +1484,7 @@ var GAME = (function () {
         o2.nudge = 0.08; o2.ndx = (o2.x + o2.w * 0.5 - cx) / 40; o2.ndy = (o2.y + o2.h * 0.5 - cy) / 40;
         o2.hp -= dmg;
         if (o2.hp <= 0) onTileDestroyed(o2, { chain: true }, api);
-        else addFloat(o2.x + o2.w * 0.5, o2.y + o2.h * 0.5, '-' + dmg, '#fb923c', 17, api, 0.75);
+        else dmgFloat(o2, dmg, '#fb923c', 17, api);
       }
     }
     chainDepth--;
@@ -1486,6 +1518,7 @@ var GAME = (function () {
   }
   function onCoreDown(t, api) {
     if (S.phase === 'win' || S.phase === 'end' || S.phase === 'dying') return;
+    flushGain(api);
     t.alive = false;
     S.phase = 'win'; S.winT = 0; S.launchLeft = 0; S.fireQueued = false; S.drag = false;
     api.addScore(500);
@@ -1521,6 +1554,7 @@ var GAME = (function () {
     }
   }
   function startDying(api) {
+    flushGain(api);
     S.phase = 'dying'; S.dieT = 0; S.drag = false; S.fireQueued = false; S.launchLeft = 0; S.lockFinger = true;
     var arr = [], i;
     for (i = 0; i < S.tiles.length; i++) if (S.tiles[i].alive) arr.push(S.tiles[i]);
@@ -1533,6 +1567,7 @@ var GAME = (function () {
     api.sfx.tone(90, 0.4, { type: 'sawtooth', vol: 0.14, slide: 0.5 });
   }
   function startClear(api) {
+    flushGain(api);
     S.phase = 'clear'; S.clearT = 0; S.cascadeT = 0; S.fireQueued = false; S.launchLeft = 0; S.drag = false; S.lockFinger = true;
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (var i = 0; i < S.tiles.length; i++) {
@@ -1699,6 +1734,7 @@ var GAME = (function () {
     if (S.hpShow < 0) S.hpShow = 0;
     S.bossShow = Math.min(1, S.bossShow + dt * 2.5);
     if (S.banner) { S.banner.t += dt; if (S.banner.t >= S.banner.dur) S.banner = null; }
+    if (S.gainAcc > 0 && api.time - S.gainT >= GAIN_MERGE_T) flushGain(api);
     if (S.core) S.hpShow += (Math.max(0, S.core.hp / S.core.maxHp) - S.hpShow) * Math.min(1, dt * 6);
     for (var i = 0; i < S.tiles.length; i++) {
       var tl = S.tiles[i];
