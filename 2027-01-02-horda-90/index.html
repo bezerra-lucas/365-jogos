@@ -1053,7 +1053,7 @@ var GAME = (function () {
 
   // ------------------------------------------------------------ dano e morte
   function hurt(e, dmg, o, api) {
-    if (e.dead) return false;
+    if (e.dead || S.ended) return false;
     o = o || {};
     if (o.key) {
       if (S.t - (e.cd[o.key] || -99) < (o.cd || 0.3)) return false;
@@ -1080,7 +1080,7 @@ var GAME = (function () {
   }
 
   function killEnemy(e, api) {
-    if (e.dead) return;
+    if (e.dead || S.ended) return;
     e.dead = true;
     S.kills++;
     api.addScore(e.pts);
