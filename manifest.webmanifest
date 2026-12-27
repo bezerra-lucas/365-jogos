@@ -1,0 +1,21 @@
+{
+  "name": "365 Jogos — um jogo por dia",
+  "short_name": "365 Jogos",
+  "description": "Um micro-jogo completo por dia em 2027. Simples, bonito e viciante: começo, meio e fim em 1 a 3 minutos.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#070912",
+  "theme_color": "#070912",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

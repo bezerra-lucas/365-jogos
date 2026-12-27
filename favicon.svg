@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#3a46b0"/><stop offset=".55" stop-color="#1b2160"/><stop offset="1" stop-color="#0a0e25"/></radialGradient>
+    <linearGradient id="warm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#ffb347"/><stop offset="1" stop-color="#ff6a2b"/></linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <text x="32" y="42" text-anchor="middle" font-family="Noto Sans, Liberation Sans, Arial, sans-serif" font-weight="900" font-size="27" letter-spacing="-1" fill="url(#warm)">365</text>
+</svg>
