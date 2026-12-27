@@ -1,7 +1,7 @@
 /* 365 Jogos — service worker (network-first com fallback offline).
-   O build troca bmy5ump0w por um identificador único: cada build novo limpa o cache antigo. */
+   O build troca bmy66ismz por um identificador único: cada build novo limpa o cache antigo. */
 'use strict';
-const BUILD = 'bmy5ump0w';
+const BUILD = 'bmy66ismz';
 const GAMES = ["2027-01-02-horda-90","2027-01-01-arco-turbo","2026-12-27-piloto-multiplica"];
 const CACHE = 'j365-' + BUILD;
 const CORE = [
