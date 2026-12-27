@@ -1399,6 +1399,7 @@ var GAME = (function () {
   }
 
   function updatePickups(dt, api) {
+    if (S.ended) return;
     var hero = S.hero, mr = 64 * (1 + 0.35 * S.pass.magnet);
     for (var i = S.pickups.length - 1; i >= 0; i--) {
       var p = S.pickups[i];
