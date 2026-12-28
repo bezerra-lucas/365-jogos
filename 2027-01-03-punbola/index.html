@@ -2011,7 +2011,7 @@ var GAME = (function () {
       floor: 0, lvl: 1, boss: false, hpMul: 1, rows: 3, floorScore: 10, nameIdx: 0, cardSeed: 0,
       phase: 'enter', enterT: 0, silent: false,
       tiles: [], core: null, lowest: 0, formR: 0, descents: 0, turnLimit: 0,
-      balls: 0, arr: [], away: 0, shots: 0,
+      balls: 0, arr: [], away: 0, shots: 0, brickGainAcc: 0,
       angle: 0, drag: false, lockFinger: false, dragDist: 0, downAt: 0, fireQueued: false,
       prevHeld: true, prevDigits: [false, false, false], skipConfirm: 1,
       ringRot: 0, ringPop: 0, hudPulse: 0, castT: 0, stompT: 0,
@@ -2131,7 +2131,7 @@ var GAME = (function () {
     S.ringPop = 0.7; S.hudPulse = 0; S.ringRot = 0; S.castT = 0; S.stompT = 0;
     S.launchLeft = 0; S.launchN = 0; S.descendT = 0;
     S.banner = null; S.draftChosen = -1; S.cards = []; S.winGuards = []; S.dieList = [];
-    S.floats.length = 0; S.hpShow = 1; S.dustAcc = 0; S.lastTick = -9; S.lastChainFloat = -9;
+    S.floats.length = 0; S.brickGainAcc = 0; S.hpShow = 1; S.dustAcc = 0; S.lastTick = -9; S.lastChainFloat = -9;
     S.clearT = 0; S.cascadeT = 0; S.winT = 0; S.dieT = 0; S.draftT = 0; S.draftPickT = 0; S.hover = -1;
     S.bossShow = P.boss ? 0 : 1;
     chainDepth = 0;
@@ -2312,7 +2312,13 @@ var GAME = (function () {
       if (opt && opt.chain) api.fx.burst(cx, cy, { count: 5, color: ORANGE_HEX, speed: 150, life: 0.4, size: 4 });
       api.fx.shake(2);
       breakSfx(api);
-      got = addBalls(1 + S.upg.magnet, api);
+      // Ganho base do tijolo: 1 bola a cada 2 tijolos (acumulador por andar).
+      // O Ímã continua somando +1 bola por tijolo na hora, como diz a carta.
+      S.brickGainAcc = (S.brickGainAcc || 0) + 1;
+      var gainN = 0;
+      if (S.brickGainAcc >= 2) { S.brickGainAcc -= 2; gainN++; }
+      gainN += S.upg.magnet;
+      got = gainN > 0 ? addBalls(gainN, api) : 0;
       if (got > 0) addFloat(cx, cy - 16, api.t('fltBall'), '#ffd23f', 18, api, 0.85);
     }
     if (!t.exploded && S.upg.crack > 0) {
