@@ -811,7 +811,7 @@ var Micro = (function () {
     endReason = state;
     endMsg = normMsg(msg, vars);
     syncPauseBtn();
-    newBest = score > best;
+    newBest = won && score > best;
     if (newBest) { best = score; api.best = best; storeSet('caio365.' + api.id + '.best', best); }
     overlayShown = false;
     var delay = GAME.outroDelay == null ? 0.55 : GAME.outroDelay;
@@ -965,7 +965,7 @@ var GAME = (function () {
   var CRIT_CH = [0, 0.20, 0.35];
   var CRIT_PCT = [0, 20, 35];
   var CRACK_DMG = [0, 2, 3];
-  var MAX_BALL_T = 2.4, MAX_WALLS = 5, MAGNET_SPEED = 1600, ABSORB_D = 16, LAUNCH_OFF = 10;
+  var MAX_BALL_T = 2.4, MAX_WALLS = 3, MAGNET_SPEED = 1600, ABSORB_D = 16, LAUNCH_OFF = 10;
   var ENTER_DUR = 0.35, ENTER_DROP = 40, DESC_DUR = 0.14, DESC_DROP = 38;
   var CLEAR_DUR = 0.7, PICK_DUR = 0.3, DIE_DUR = 0.45, WIN_DUR = 0.55, STOMP_DUR = 0.1;
   var MAX_FLOATS = 24;
