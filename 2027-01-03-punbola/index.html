@@ -1956,9 +1956,9 @@ var GAME = (function () {
   // Saturam só parâmetros de jogabilidade: 8 linhas (grade do topo), 6 cristais, 4 pares de buracos e 40 bolas (CAP do anel).
   function floorParams(level) {
     var D = (typeof Endless !== 'undefined') ? Endless.diff(level) : 1 + 0.35 * (level - 1);
-    var rows = Math.min(8, 3 + Math.floor((level - 1) / 2));        // satura — permitido: a grade tem 8 linhas; hpMul/coreMul seguem sem teto
+    var rows = Math.min(8, 3 + Math.floor((level - 1) / 3));        // satura — permitido: a grade tem 8 linhas; hpMul/coreMul seguem sem teto
     var boss = level % 5 === 0;
-    var r0 = (rows >= 8 || boss) ? 0 : 1;                            // o núcleo ocupa as linhas 2..3 → a formação começa na linha 0
+    var r0 = 0;                                                      // a formação nasce sempre na linha 0: +1 turno de folga nos andares curtos (o núcleo ocupa as linhas 2..3)
     var crystals = Math.min(6, 1 + Math.floor((level - 1) / 3));     // satura — permitido: até 6 cristais; hpMul/coreMul/D seguem sem teto
     var holes = Math.min(4, Math.floor((level - 1) / 4));            // satura — permitido: até 4 pares de buracos; hpMul/coreMul/D seguem sem teto
     return {
