@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>365 Jogos — um jogo por dia</title>
-<meta name="description" content="Um micro-jogo completo por dia em 2027. Simples, bonito e viciante: começo, meio e fim em 1 a 3 minutos.">
+<meta name="description" content="Um jogo novo por dia em 2027. Simples, bonito e viciante: cada andar é gerado na hora e fica mais difícil, sem fim.">
 <meta name="theme-color" content="#070912">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
@@ -18,13 +18,13 @@
 <meta property="og:site_name" content="365 Jogos">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="365 Jogos — um jogo por dia">
-<meta property="og:description" content="Um micro-jogo completo por dia em 2027. Simples, bonito e viciante: começo, meio e fim em 1 a 3 minutos.">
+<meta property="og:description" content="Um jogo novo por dia em 2027. Simples, bonito e viciante: cada andar é gerado na hora e fica mais difícil, sem fim.">
 <meta property="og:image" content="https://bezerra-lucas.github.io/365-jogos/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="365 Jogos — um jogo por dia">
-<meta name="twitter:description" content="Um micro-jogo completo por dia em 2027. Simples, bonito e viciante: começo, meio e fim em 1 a 3 minutos.">
+<meta name="twitter:description" content="Um jogo novo por dia em 2027. Simples, bonito e viciante: cada andar é gerado na hora e fica mais difícil, sem fim.">
 <meta name="twitter:image" content="https://bezerra-lucas.github.io/365-jogos/og-image.png">
 <style>
   :root { --bg:#070912; --panel:#0f1426; --ink:#f3f5ff; --muted:#9aa3c7; --accent:#ffb347; }
@@ -92,6 +92,100 @@
   .lang-sw button:hover { color: var(--ink); }
   .lang-sw button:active { transform: scale(.93); }
   .lang-sw button.on { background: var(--accent); color: #10121e; }
+
+  /* ---------- Conta 365 ---------- */
+  @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.96) } to { opacity: 1; transform: none } }
+  .account {
+    display: flex; align-items: center; gap: 12px; margin: 0 0 4px; padding: 10px 12px;
+    background: rgba(15,20,38,.78); border: 1px solid rgba(255,255,255,.08); border-radius: 22px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .acc-ava {
+    width: 46px; height: 46px; flex: none; border-radius: 15px; display: flex; align-items: center; justify-content: center;
+    font-size: 26px; line-height: 1; background: rgba(255,179,71,.14); border: 1px solid rgba(255,179,71,.3);
+  }
+  .acc-id { min-width: 0; flex: 1 1 0%; }
+  .acc-name { font-weight: 900; font-size: 16px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acc-name .tag { color: var(--muted); font-weight: 800; font-size: 11px; margin-left: 6px; letter-spacing: .06em; }
+  .acc-sub { color: var(--muted); font-size: 12px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acc-nums { display: flex; gap: 16px; flex: none; }
+  .acc-num { text-align: center; min-width: 44px; }
+  .acc-num b { display: block; font-size: 18px; font-weight: 900; color: var(--accent); line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .acc-num span { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .acc-btn {
+    flex: none; appearance: none; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: var(--ink);
+    font: inherit; font-weight: 800; font-size: 13px; padding: 0 14px; min-height: 44px; border-radius: 999px; cursor: pointer;
+    transition: background .12s ease, transform .08s ease;
+  }
+  .acc-btn:hover { background: rgba(255,255,255,.13); }
+  .acc-btn:active { transform: scale(.96); }
+  .chips {
+    position: absolute; top: 8px; left: 8px; right: 8px; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 6px; pointer-events: none;
+  }
+  .chips:empty { display: none; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 900; line-height: 1; padding: 6px 8px; border-radius: 999px;
+    background: rgba(7,9,18,.82); color: #fff; border: 1px solid rgba(255,255,255,.16); white-space: nowrap;
+    font-variant-numeric: tabular-nums; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  }
+  .chip.lvl { color: var(--a, #ffb347); border-color: color-mix(in srgb, var(--a, #ffb347) 60%, transparent); }
+  .chip.new { background: var(--a); color: #0a0c16; border-color: transparent; }
+  .chip.pts { color: #ffd98a; }
+
+  .acc-modal {
+    position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px;
+    background: rgba(4,6,14,.74); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fadeIn .18s ease both;
+  }
+  .acc-modal[hidden] { display: none; }
+  .acc-card {
+    position: relative; width: 100%; max-width: 420px; max-height: calc(100dvh - 32px); overflow: auto;
+    background: var(--panel); border: 1px solid rgba(255,255,255,.1); border-radius: 24px; padding: 20px 18px 18px;
+    box-shadow: 0 24px 60px -12px rgba(0,0,0,.7); animation: pop .26s cubic-bezier(.2,.9,.3,1.2) both;
+  }
+  .acc-x {
+    position: absolute; top: 10px; right: 10px; width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer;
+    background: rgba(255,255,255,.08); color: var(--ink); font-size: 16px; line-height: 1;
+  }
+  .acc-x:hover { background: rgba(255,255,255,.16); }
+  .acc-card h3 { margin: 0 0 6px; font-size: 24px; font-weight: 900; letter-spacing: -0.02em; padding-right: 44px; }
+  .acc-hint { margin: 0 0 6px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+  .acc-lbl { display: block; margin: 14px 0 6px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .acc-in, .acc-code {
+    width: 100%; background: #0a0e1e; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; color: var(--ink);
+    font: inherit; font-size: 16px; padding: 11px 12px; outline: none; -webkit-appearance: none;
+  }
+  .acc-in:focus, .acc-code:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,179,71,.18); }
+  .acc-hint + .acc-code { margin-top: 8px; }
+  .acc-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; resize: none; word-break: break-all; }
+  .acc-avas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .acc-av {
+    appearance: none; height: 46px; border-radius: 14px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.05);
+    font-size: 24px; line-height: 1; cursor: pointer; transition: transform .1s ease, border-color .1s ease, background .1s ease;
+  }
+  .acc-av:hover { background: rgba(255,255,255,.1); }
+  .acc-av:active { transform: scale(.94); }
+  .acc-av.on { border-color: var(--accent); background: rgba(255,179,71,.16); box-shadow: inset 0 0 0 2px rgba(255,179,71,.25); }
+  .acc-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .acc-primary, .acc-ghost, .acc-danger {
+    appearance: none; font: inherit; font-weight: 800; font-size: 14px; min-height: 46px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+    flex: 1 1 auto; transition: transform .08s ease, filter .12s ease, background .12s ease;
+  }
+  .acc-primary { background: var(--accent); color: #10121e; border: 0; }
+  .acc-ghost { background: rgba(255,255,255,.08); color: var(--ink); border: 1px solid rgba(255,255,255,.14); }
+  .acc-ghost:hover { background: rgba(255,255,255,.14); }
+  .acc-primary:hover { filter: brightness(1.06); }
+  .acc-primary:active, .acc-ghost:active, .acc-danger:active { transform: scale(.97); }
+  .acc-danger { background: transparent; color: #ff8a94; border: 1px solid rgba(255,122,134,.42); width: 100%; flex: 1 1 100%; }
+  .acc-danger.armed { background: #ff3d4e; color: #fff; border-color: #ff3d4e; }
+  .acc-msg { min-height: 18px; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--accent); }
+  .acc-msg.err { color: #ff8a94; }
+  .acc-sep { border: 0; border-top: 1px solid rgba(255,255,255,.08); margin: 16px 0 2px; }
+  @media (max-width: 620px) {
+    .account { flex-wrap: wrap; row-gap: 8px; }
+    .acc-nums { order: 5; flex: 1 1 100%; justify-content: space-around; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.07); gap: 8px; }
+  }
   @media (max-width: 520px) { .lang-sw { top: 10px; right: 10px; } }
 </style>
 </head>
@@ -105,25 +199,60 @@
   <header class="hero">
     <div class="kicker" data-i18n="kicker">2027 · UM JOGO POR DIA</div>
     <h1 data-i18n-html="h1">365 <span>Jogos.</span></h1>
-    <p data-i18n="heroP">Um micro-jogo completo por dia. Simples, bonito e viciante — começo, meio e fim em 1 a 3 minutos.</p>
-    <div class="stats">Estreia em <b>1º de janeiro de 2027</b> · 3 jogos já no ar</div>
+    <p data-i18n="heroP">Um jogo novo por dia. Simples, bonito e viciante — cada andar é gerado na hora e fica mais difícil, sem fim.</p>
+    <div class="stats">Estreia em <b>1º de janeiro de 2027</b> · 8 jogos já no ar</div>
     <a class="feed-cta" href="feed/" data-i18n="feedCta">▶ Modo feed: deslize e jogue</a>
   </header>
+  <section class="account" id="accBar" aria-label="Conta 365">
+    <div class="acc-ava" id="accAva" aria-hidden="true">🎮</div>
+    <div class="acc-id">
+      <div class="acc-name" id="accName">Conta 365</div>
+      <div class="acc-sub" id="accSub"></div>
+    </div>
+    <div class="acc-nums" id="accNums"></div>
+    <button class="acc-btn" type="button" id="accOpen">Conta</button>
+  </section>
   <main class="grid">
+    <a class="card" href="2027-01-04-buraco-voraz/" data-slug="2027-01-04-buraco-voraz" style="--a:#ff2d95">
+      <div class="cover">
+        <img src="2027-01-04-buraco-voraz/cover.png" alt="Capa de Buraco Voraz" loading="lazy" width="480" height="800">
+        <span class="chips" data-chips></span>
+        <span class="go">▶ Jogar</span>
+      </div>
+      <div class="info">
+        <div class="day">Dia 4 · 4 de jan</div>
+        <h2>Buraco Voraz</h2>
+        <p>Arraste o buraco, engula a praça inteira e devore o Buraco Zero. Cada andar é uma praça nova, mais difícil, até o infinito.</p>
+      </div>
+    </a>
+    <a class="card" href="2027-01-03-punbola/" data-slug="2027-01-03-punbola" style="--a:#ffd23f">
+      <div class="cover">
+        <img src="2027-01-03-punbola/cover.png" alt="Capa de PunBola" loading="lazy" width="480" height="800">
+        <span class="chips" data-chips></span>
+        <span class="go">▶ Jogar</span>
+      </div>
+      <div class="info">
+        <div class="day">Dia 3 · 3 de jan</div>
+        <h2>PunBola</h2>
+        <p>Mire, solte a rajada e encha o anel de bolas. A cada andar a formação cresce e fica mais dura — até onde você aguenta?</p>
+      </div>
+    </a>
     <a class="card" href="2027-01-02-horda-90/" data-slug="2027-01-02-horda-90" style="--a:#eab308">
       <div class="cover">
         <img src="2027-01-02-horda-90/cover.png" alt="Capa de Horda 90s" loading="lazy" width="480" height="800">
+        <span class="chips" data-chips></span>
         <span class="go">▶ Jogar</span>
       </div>
       <div class="info">
         <div class="day">Dia 2 · 2 de jan</div>
         <h2>Horda 90s</h2>
-        <p>Sobreviva 2 minutos à horda pixelada. Suba de nível e quebre o jogo!</p>
+        <p>Sobreviva à horda pixelada andar após andar. Fica mais difícil até o infinito — até onde você aguenta?</p>
       </div>
     </a>
     <a class="card" href="2027-01-01-arco-turbo/" data-slug="2027-01-01-arco-turbo" style="--a:#ffb703">
       <div class="cover">
         <img src="2027-01-01-arco-turbo/cover.png" alt="Capa de Arco Turbo" loading="lazy" width="480" height="800">
+        <span class="chips" data-chips></span>
         <span class="go">▶ Jogar</span>
       </div>
       <div class="info">
@@ -132,21 +261,350 @@
         <p>Mova para desviar, pare para atirar e monte uma build quebrada!</p>
       </div>
     </a>
-    <a class="card" href="2026-12-27-piloto-multiplica/" data-slug="2026-12-27-piloto-multiplica" style="--a:#ffb347">
+    <a class="card" href="lab-03-nevoa/" data-slug="lab-03-nevoa" style="--a:#bcd6e8">
       <div class="cover">
-        <img src="2026-12-27-piloto-multiplica/cover.png" alt="Capa de Multiplica" loading="lazy" width="480" height="800">
+        <img src="lab-03-nevoa/cover.png" alt="Capa de Névoa" loading="lazy" width="480" height="800">
+        <span class="chips" data-chips></span>
         <span class="go">▶ Jogar</span>
       </div>
       <div class="info">
-        <div class="day">Piloto · 27 de dez</div>
+        <div class="day">Laboratório · estilo novo todo dia</div>
+        <h2>Névoa</h2>
+        <p>Ritmo de digitação no limbo, em andares infinitos: digite o nome de cada criatura antes que a névoa a traga até você — e cada andar vem mais rápido.</p>
+      </div>
+    </a>
+    <a class="card" href="lab-02-mira/" data-slug="lab-02-mira" style="--a:#ffc93c">
+      <div class="cover">
+        <img src="lab-02-mira/cover.png" alt="Capa de Mira" loading="lazy" width="480" height="800">
+        <span class="chips" data-chips></span>
+        <span class="go">▶ Jogar</span>
+      </div>
+      <div class="info">
+        <div class="day">Laboratório · estilo novo todo dia</div>
+        <h2>Mira</h2>
+        <p>Puzzle de física com um botão só, em andares infinitos: segure para mirar, solte para atirar.</p>
+      </div>
+    </a>
+    <a class="card" href="lab-01-furtivo/" data-slug="lab-01-furtivo" style="--a:#8bac0f">
+      <div class="cover">
+        <img src="lab-01-furtivo/cover.png" alt="Capa de Furtivo" loading="lazy" width="480" height="800">
+        <span class="chips" data-chips></span>
+        <span class="go">▶ Jogar</span>
+      </div>
+      <div class="info">
+        <div class="day">Laboratório · estilo novo todo dia</div>
+        <h2>Furtivo</h2>
+        <p>Stealth de bolso: roube as joias do andar e saia sem ser visto. Os andares não têm fim.</p>
+      </div>
+    </a>
+    <a class="card" href="2026-12-27-piloto-multiplica/" data-slug="2026-12-27-piloto-multiplica" style="--a:#ffb347">
+      <div class="cover">
+        <img src="2026-12-27-piloto-multiplica/cover.png" alt="Capa de Multiplica" loading="lazy" width="480" height="800">
+        <span class="chips" data-chips></span>
+        <span class="go">▶ Jogar</span>
+      </div>
+      <div class="info">
+        <div class="day">Laboratório · estilo novo todo dia</div>
         <h2>Multiplica</h2>
-        <p>Guie sua tropa pelos portais certos, multiplique os soldados e derrube a torre.</p>
+        <p>Guie sua tropa pelos portais, multiplique os soldados e derrube a torre. Os andares não têm fim.</p>
       </div>
     </a>
   </main>
   <footer><span data-i18n="credit">Feito por Lucas Bezerra com Caio ⚡</span> · <a href="privacidade.html" data-i18n="privacy" style="text-decoration:underline;text-underline-offset:3px">Política de Privacidade</a></footer>
 </div>
-<script>window.__HUB__ = {"todayIdx":-4,"total":365,"games":[{"slug":"2027-01-02-horda-90","day":2,"accent":"#eab308","dateISO":"2027-01-02","title":{"pt-BR":"Horda 90s","en":"Horde 90s","es":"Horda 90s"},"tagline":{"pt-BR":"Sobreviva 2 minutos à horda pixelada. Suba de nível e quebre o jogo!","en":"Survive 2 minutes of the pixel horde. Level up and break the game!","es":"¡Sobrevive 2 minutos a la horda pixelada. Sube de nivel y rompe el juego!"}},{"slug":"2027-01-01-arco-turbo","day":1,"accent":"#ffb703","dateISO":"2027-01-01","title":{"pt-BR":"Arco Turbo","en":"Turbo Bow","es":"Arco Turbo"},"tagline":{"pt-BR":"Mova para desviar, pare para atirar e monte uma build quebrada!","en":"Move to dodge, stop to shoot, and stack an OP build!","es":"¡Muévete para esquivar, frena para disparar y arma tu build!"}},{"slug":"2026-12-27-piloto-multiplica","day":0,"accent":"#ffb347","dateISO":"2026-12-27","title":{"pt-BR":"Multiplica","en":"Multiplica","es":"Multiplica"},"tagline":{"pt-BR":"Guie sua tropa pelos portais certos, multiplique os soldados e derrube a torre.","en":"Guie sua tropa pelos portais certos, multiplique os soldados e derrube a torre.","es":"Guie sua tropa pelos portais certos, multiplique os soldados e derrube a torre."}}]};</script>
+<div class="acc-modal" id="accModal" hidden>
+  <div class="acc-card" role="dialog" aria-modal="true" aria-labelledby="accTitle">
+    <button class="acc-x" type="button" id="accClose" aria-label="Fechar">✕</button>
+    <h3 id="accTitle" data-acc="title">Conta 365</h3>
+    <p class="acc-hint" data-acc="hint">Seu progresso fica guardado neste aparelho. Use o código para levar para outro.</p>
+    <label class="acc-lbl" for="accNameIn" data-acc="nameLbl">Nome</label>
+    <input id="accNameIn" class="acc-in" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Como você quer ser chamado?" data-acc-ph="namePh">
+    <div class="acc-lbl" data-acc="avaLbl">Avatar</div>
+    <div class="acc-avas" id="accAvas" role="group" aria-label="Avatar"></div>
+    <div class="acc-row">
+      <button class="acc-primary" type="button" id="accSave" data-acc="save">Salvar</button>
+    </div>
+    <hr class="acc-sep">
+    <label class="acc-lbl" for="accCode" data-acc="codeLbl">Código da conta</label>
+    <p class="acc-hint" data-acc="codeHint">Copie para levar o progresso a outro aparelho, ou cole aqui um código de outro aparelho para importar.</p>
+    <textarea id="accCode" class="acc-code" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Código da conta"></textarea>
+    <div class="acc-row">
+      <button class="acc-primary" type="button" id="accCopy" data-acc="copy">Copiar código</button>
+      <button class="acc-ghost" type="button" id="accImport" data-acc="imp">Importar código</button>
+    </div>
+    <div class="acc-msg" id="accMsg" role="status" aria-live="polite"></div>
+    <hr class="acc-sep">
+    <div class="acc-row">
+      <button class="acc-danger" type="button" id="accReset" data-acc="reset">Apagar progresso</button>
+    </div>
+  </div>
+</div>
+<script>window.__HUB__ = {"todayIdx":-4,"total":365,"games":[{"slug":"2027-01-04-buraco-voraz","day":4,"accent":"#ff2d95","dateISO":"2027-01-04","lab":false,"title":{"pt-BR":"Buraco Voraz","en":"Ravenous Hole","es":"Agujero Voraz"},"tagline":{"pt-BR":"Arraste o buraco, engula a praça inteira e devore o Buraco Zero. Cada andar é uma praça nova, mais difícil, até o infinito.","en":"Drag the hole, swallow the whole square and devour the Zero Hole. Every floor is a brand-new square, harder than the last, forever.","es":"Arrastra el agujero, engúllate la plaza entera y devora al Agujero Cero. Cada piso es una plaza nueva, más difícil, hasta el infinito."}},{"slug":"2027-01-03-punbola","day":3,"accent":"#ffd23f","dateISO":"2027-01-03","lab":false,"title":{"pt-BR":"PunBola","en":"PunBola","es":"PunBola"},"tagline":{"pt-BR":"Mire, solte a rajada e encha o anel de bolas. A cada andar a formação cresce e fica mais dura — até onde você aguenta?","en":"Aim, release the volley and fill your ball ring. Each floor the formation grows bigger and tougher — how far can you go?","es":"Apunta, suelta la ráfaga y llena tu anillo de bolas. En cada piso la formación crece más y se vuelve más dura — ¿hasta dónde aguantas?"}},{"slug":"2027-01-02-horda-90","day":2,"accent":"#eab308","dateISO":"2027-01-02","lab":false,"title":{"pt-BR":"Horda 90s","en":"Horde 90s","es":"Horda 90s"},"tagline":{"pt-BR":"Sobreviva à horda pixelada andar após andar. Fica mais difícil até o infinito — até onde você aguenta?","en":"Survive the pixel horde floor after floor. It gets harder forever — how far can you go?","es":"¡Sobrevive a la horda pixelada piso tras piso. Se pone más difícil hasta el infinito: ¿hasta dónde aguantas?"}},{"slug":"2027-01-01-arco-turbo","day":1,"accent":"#ffb703","dateISO":"2027-01-01","lab":false,"title":{"pt-BR":"Arco Turbo","en":"Turbo Bow","es":"Arco Turbo"},"tagline":{"pt-BR":"Mova para desviar, pare para atirar e monte uma build quebrada!","en":"Move to dodge, stop to shoot, and stack an OP build!","es":"¡Muévete para esquivar, frena para disparar y arma tu build!"}},{"slug":"lab-03-nevoa","day":0,"accent":"#bcd6e8","dateISO":"","lab":true,"title":{"pt-BR":"Névoa","en":"Mist","es":"Neblina"},"tagline":{"pt-BR":"Ritmo de digitação no limbo, em andares infinitos: digite o nome de cada criatura antes que a névoa a traga até você — e cada andar vem mais rápido.","en":"Typing rhythm in the limbo, floor after floor: type each creature’s name before the fog brings it to you — and every floor comes faster.","es":"Ritmo de escritura en el limbo, piso tras piso: escribe el nombre de cada criatura antes de que la niebla la traiga hasta ti — y cada piso llega más rápido."}},{"slug":"lab-02-mira","day":0,"accent":"#ffc93c","dateISO":"","lab":true,"title":{"pt-BR":"Mira","en":"Mira","es":"Mira"},"tagline":{"pt-BR":"Puzzle de física com um botão só, em andares infinitos: segure para mirar, solte para atirar.","en":"One-button physics puzzle with endless floors: hold to aim, release to fire.","es":"Puzle de física con un solo botón y pisos infinitos: mantén para apuntar, suelta para disparar."}},{"slug":"lab-01-furtivo","day":0,"accent":"#8bac0f","dateISO":"","lab":true,"title":{"pt-BR":"Furtivo","en":"Sneaky","es":"Furtivo"},"tagline":{"pt-BR":"Stealth de bolso: roube as joias do andar e saia sem ser visto. Os andares não têm fim.","en":"Pocket stealth: steal the gems and get out unseen. The floors never end.","es":"Sigilo de bolsillo: roba las joyas del piso y sal sin ser visto. Los pisos no tienen fin."}},{"slug":"2026-12-27-piloto-multiplica","day":0,"accent":"#ffb347","dateISO":"2026-12-27","lab":true,"title":{"pt-BR":"Multiplica","en":"Multiplica","es":"Multiplica"},"tagline":{"pt-BR":"Guie sua tropa pelos portais, multiplique os soldados e derrube a torre. Os andares não têm fim.","en":"Guie sua tropa pelos portais, multiplique os soldados e derrube a torre. Os andares não têm fim.","es":"Guie sua tropa pelos portais, multiplique os soldados e derrube a torre. Os andares não têm fim."}}]};</script>
+<script>
+/* 365 Jogos — núcleo da progressão endless + Conta 365.
+   Sem dependências. Roda no navegador (global Endless / Acc) e no Node (module.exports) pros testes. */
+var Endless = (function () {
+  'use strict';
+
+  /* hash(a,b) -> uint32. Determinístico, sem estado. Mesmo (runSeed, andar) = mesmo andar em qualquer aparelho. */
+  function hash(a, b) {
+    var h = ((a >>> 0) ^ Math.imul(((b >>> 0) + 0x9e3779b9) | 0, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  /* rng(seed) -> gerador determinístico (mulberry32). Só ele pode sortear dentro de buildLevel. */
+  function rng(seed) {
+    var a = seed >>> 0;
+    function next() {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    var r = {
+      next: next,
+      /* inteiro em [0, n) */
+      int: function (n) { n = Math.floor(n); return n <= 1 ? 0 : Math.floor(next() * n); },
+      /* float em [a, b) */
+      range: function (lo, hi) { return lo + (hi - lo) * next(); },
+      /* inteiro em [a, b], inclusive nas duas pontas */
+      intRange: function (lo, hi) { lo = Math.ceil(lo); hi = Math.floor(hi); return hi <= lo ? lo : lo + Math.floor(next() * (hi - lo + 1)); },
+      pick: function (arr) { return arr[r.int(arr.length)]; },
+      /* embaralha uma cópia (Fisher-Yates), não mexe no original */
+      shuffle: function (arr) {
+        var out = arr.slice();
+        for (var i = out.length - 1; i > 0; i--) { var j = r.int(i + 1); var t = out[i]; out[i] = out[j]; out[j] = t; }
+        return out;
+      },
+      chance: function (p) { return next() < p; }
+    };
+    return r;
+  }
+
+  /* Dificuldade global D(andar). D(1) = 1, estritamente crescente, sem teto.
+     D(l) = 1 + 0.35(l-1) + 0.06(l-1)^1.35  (refs: l=5 -> 3.26, 10 -> 4.26, 20 -> 12.3, 100 -> 75.3, 1000 -> 1649) */
+  function diff(level) {
+    var l = Math.floor(Number(level)) || 1;
+    if (l < 1) l = 1;
+    var x = l - 1;
+    if (x <= 0) return 1;
+    return 1 + 0.35 * x + 0.06 * Math.pow(x, 1.35);
+  }
+
+  /* Padrões/peças desbloqueiam em degraus triangulares: 1, 2, 4, 7, 11, 16, 22, ... */
+  function unlockAt(i) { i = Math.max(0, Math.floor(i) || 0); return 1 + (i * (i + 1)) / 2; }
+
+  /* Quantos padrões estão liberados no andar: 0..n */
+  function unlocked(level, n) {
+    var l = Math.floor(Number(level)) || 1, c = 0;
+    for (var i = 0; i < n; i++) if (l >= unlockAt(i)) c++;
+    return c;
+  }
+
+  return { hash: hash, rng: rng, diff: diff, unlockAt: unlockAt, unlocked: unlocked };
+})();
+
+/* Conta 365 — primeiro local (localStorage), com código de exportar/importar pra levar o progresso entre aparelhos.
+   Chaves: caio365.account.v1  e  caio365.progress.v1.<accId> */
+var Acc = (function () {
+  'use strict';
+  var ACCOUNT_KEY = 'caio365.account.v1';
+  var PROG_PREFIX = 'caio365.progress.v1.';
+  var AVATARS = ['🎮', '👾', '🕹️', '🚀', '🦊', '🐙', '⭐', '🔥', '🧩', '🌀'];
+  var CODE_PREFIX = 'C365.';
+  var NAME_MAX = 24;
+  var listeners = [];
+
+  function now() { return Date.now(); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function num(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+
+  function randId() {
+    var s = '';
+    for (var i = 0; i < 8; i++) s += Math.floor(Math.random() * 36).toString(36);
+    return s;
+  }
+
+  function b64enc(str) {
+    var bytes = unescape(encodeURIComponent(str));
+    return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64dec(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+
+  function sanitizeName(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX); }
+
+  function blankAccount() {
+    return { id: randId(), name: '', avatar: AVATARS[0], createdAt: now() };
+  }
+
+  function load() {
+    var raw = lsGet(ACCOUNT_KEY), a = null;
+    try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
+    if (!isObj(a) || typeof a.id !== 'string' || !a.id) { a = blankAccount(); lsSet(ACCOUNT_KEY, JSON.stringify(a)); return a; }
+    a.name = sanitizeName(a.name);
+    if (AVATARS.indexOf(a.avatar) < 0) a.avatar = AVATARS[0];
+    if (!a.createdAt) a.createdAt = now();
+    return a;
+  }
+
+  function save(acc) { lsSet(ACCOUNT_KEY, JSON.stringify(acc)); return acc; }
+
+  function readProgress(accId) {
+    var raw = lsGet(PROG_PREFIX + accId), p = null;
+    try { p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    return isObj(p) ? p : {};
+  }
+
+  function progress() { return readProgress(load().id); }
+
+  function blankEntry() { return { level: 0, score: 0, runs: 0, totalLevels: 0, totalScore: 0, firstAt: 0, lastAt: 0 }; }
+
+  function normEntry(e) {
+    var o = blankEntry();
+    if (!isObj(e)) return o;
+    o.level = num(e.level); o.score = num(e.score); o.runs = num(e.runs);
+    o.totalLevels = num(e.totalLevels); o.totalScore = num(e.totalScore);
+    o.firstAt = num(e.firstAt); o.lastAt = num(e.lastAt);
+    return o;
+  }
+
+  /* Recorde antigo do motor (caio365.<slug>.best) vira o score da conta quando o progresso ainda está vazio. */
+  function legacyEntry(slug) {
+    var best = num(lsGet('caio365.' + slug + '.best'));
+    if (!best) return null;
+    var e = blankEntry(); e.score = best; e.firstAt = e.lastAt = now();
+    return e;
+  }
+
+  function notify(slug) {
+    var prog = progress();
+    for (var i = 0; i < listeners.length; i++) { try { listeners[i](prog, slug || ''); } catch (e) {} }
+    try {
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'caio365:progress', slug: slug || '' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  /* Progresso de um jogo (migra o recorde antigo na primeira leitura). */
+  function progressFor(slug) {
+    var acc = load(), all = readProgress(acc.id);
+    if (all[slug]) { all[slug] = normEntry(all[slug]); return all[slug]; }
+    var mig = legacyEntry(slug);
+    if (mig) { all[slug] = mig; lsSet(PROG_PREFIX + acc.id, JSON.stringify(all)); return mig; }
+    return null;
+  }
+
+  /* Grava o resultado. level e score são recordes (ficam o maior); run/levels/points são incrementos. */
+  function record(slug, p) {
+    if (!slug) return null;
+    p = p || {};
+    var acc = load(), all = readProgress(acc.id);
+    var cur = all[slug] ? normEntry(all[slug]) : (legacyEntry(slug) || blankEntry());
+    if (p.level != null) cur.level = Math.max(cur.level, num(p.level));
+    if (p.score != null) cur.score = Math.max(cur.score, num(p.score));
+    if (p.run) cur.runs += 1;
+    if (p.levels) cur.totalLevels += num(p.levels);
+    if (p.points) cur.totalScore += num(p.points);
+    cur.lastAt = now(); if (!cur.firstAt) cur.firstAt = cur.lastAt;
+    all[slug] = cur;
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify(slug);
+    return cur;
+  }
+
+  function setName(name) { var a = load(); a.name = sanitizeName(name); save(a); notify(''); return a; }
+  function setAvatar(av) { var a = load(); if (AVATARS.indexOf(av) >= 0) { a.avatar = av; save(a); notify(''); } return a; }
+  function resetAccount() { var a = load(); a.name = ''; a.avatar = AVATARS[0]; save(a); notify(''); return a; }
+
+  function clearProgress() {
+    var acc = load();
+    lsDel(PROG_PREFIX + acc.id);
+    // recordes antigos do motor (caio365.<slug>.best) também saem, senão voltariam na próxima migração
+    try {
+      var kill = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && /^caio365\.(.+)\.best$/.test(k)) kill.push(k);
+      }
+      for (var j = 0; j < kill.length; j++) lsDel(kill[j]);
+    } catch (e) {}
+    notify('');
+  }
+
+  function totals(prog) {
+    prog = prog || progress();
+    var t = { games: 0, runs: 0, levels: 0, best: 0, points: 0 };
+    for (var slug in prog) {
+      if (!Object.prototype.hasOwnProperty.call(prog, slug)) continue;
+      var e = normEntry(prog[slug]);
+      if (!e.runs && !e.level && !e.score && !e.totalLevels) continue;
+      t.games++; t.runs += e.runs; t.levels += e.totalLevels; t.points += e.totalScore;
+      if (e.level > t.best) t.best = e.level;
+    }
+    return t;
+  }
+
+  function tag(acc) { acc = acc || load(); return '#' + acc.id.slice(0, 4).toUpperCase(); }
+
+  function exportCode() {
+    var a = load(), prog = progress(), clean = {};
+    for (var slug in prog) { if (Object.prototype.hasOwnProperty.call(prog, slug)) clean[slug] = normEntry(prog[slug]); }
+    return CODE_PREFIX + b64enc(JSON.stringify({ v: 1, name: a.name, avatar: a.avatar, progress: clean }));
+  }
+
+  /* Importa um código: junta com o progresso atual ficando o maior valor em cada campo (pode repetir sem inflar). */
+  function importCode(code) {
+    code = String(code == null ? '' : code).replace(/\s+/g, '');
+    if (code.indexOf(CODE_PREFIX) !== 0) return { ok: false, err: 'prefix' };
+    var p;
+    try { p = JSON.parse(b64dec(code.slice(CODE_PREFIX.length))); } catch (e) { return { ok: false, err: 'decode' }; }
+    if (!isObj(p) || !isObj(p.progress)) return { ok: false, err: 'format' };
+    var acc = load();
+    if (!acc.name && typeof p.name === 'string') acc.name = sanitizeName(p.name);
+    if ((!acc.avatar || acc.avatar === AVATARS[0]) && AVATARS.indexOf(p.avatar) >= 0) acc.avatar = p.avatar;
+    save(acc);
+    var all = readProgress(acc.id), n = 0;
+    for (var slug in p.progress) {
+      if (!Object.prototype.hasOwnProperty.call(p.progress, slug)) continue;
+      var e = normEntry(p.progress[slug]), cur = all[slug] ? normEntry(all[slug]) : blankEntry();
+      cur.level = Math.max(cur.level, e.level);
+      cur.score = Math.max(cur.score, e.score);
+      cur.runs = Math.max(cur.runs, e.runs);
+      cur.totalLevels = Math.max(cur.totalLevels, e.totalLevels);
+      cur.totalScore = Math.max(cur.totalScore, e.totalScore);
+      cur.firstAt = cur.firstAt && e.firstAt ? Math.min(cur.firstAt, e.firstAt) : (cur.firstAt || e.firstAt);
+      cur.lastAt = Math.max(cur.lastAt, e.lastAt);
+      all[slug] = cur; n++;
+    }
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify('');
+    return { ok: true, games: n };
+  }
+
+  function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+
+  return {
+    ACCOUNT_KEY: ACCOUNT_KEY, PROG_PREFIX: PROG_PREFIX, AVATARS: AVATARS, CODE_PREFIX: CODE_PREFIX, NAME_MAX: NAME_MAX,
+    load: load, setName: setName, setAvatar: setAvatar, resetAccount: resetAccount, tag: tag,
+    progress: progress, progressFor: progressFor, record: record, clearProgress: clearProgress, totals: totals,
+    exportCode: exportCode, importCode: importCode, onChange: onChange
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { Endless: Endless, Acc: Acc };
+
+</script>
 <script>
 /* i18n do hub: PT / EN / ES (localStorage 'caio365.lang' > ?lang= > navegador) */
 (function () {
@@ -156,10 +614,10 @@
     'pt-BR': {
       htmlLang: 'pt-BR', locale: 'pt_BR',
       title: '365 Jogos — um jogo por dia',
-      desc: 'Um micro-jogo completo por dia em 2027. Simples, bonito e viciante: começo, meio e fim em 1 a 3 minutos.',
+      desc: 'Um jogo novo por dia em 2027. Simples, bonito e viciante: cada andar é gerado na hora e fica mais difícil, sem fim.',
       kicker: '2027 · UM JOGO POR DIA',
       h1: '365 <span>Jogos.</span>',
-      heroP: 'Um micro-jogo completo por dia. Simples, bonito e viciante — começo, meio e fim em 1 a 3 minutos.',
+      heroP: 'Um jogo novo por dia. Simples, bonito e viciante — cada andar é gerado na hora e fica mais difícil, sem fim.',
       credit: 'Feito por Lucas Bezerra com Caio ⚡',
       privacy: 'Política de Privacidade',
       feedCta: '▶ Modo feed: deslize e jogue',
@@ -167,6 +625,7 @@
       go: '▶ Jogar',
       dayLabel: 'Dia {n} · {date}',
       pilot: 'Piloto · {date}',
+      lab: 'Laboratório · estilo novo todo dia',
       alt: 'Capa de {title}',
       before: 'Estreia em <b>1º de janeiro de 2027</b> · {games}',
       beforeOne: '1 jogo piloto já no ar',
@@ -179,10 +638,10 @@
     en: {
       htmlLang: 'en', locale: 'en_US',
       title: '365 Games — one game a day',
-      desc: 'One complete micro-game a day in 2027. Simple, beautiful and addictive: a beginning, middle and end in 1 to 3 minutes.',
+      desc: 'A new game every day in 2027. Simple, beautiful and addictive: every level is generated on the fly and gets harder, without end.',
       kicker: '2027 · ONE GAME A DAY',
       h1: '365 <span>Games.</span>',
-      heroP: 'One complete micro-game a day. Simple, beautiful and addictive — a beginning, middle and end in 1 to 3 minutes.',
+      heroP: 'A new game every day. Simple, beautiful and addictive — every level is generated on the fly and gets harder, without end.',
       credit: 'Made by Lucas Bezerra with Caio ⚡',
       privacy: 'Privacy Policy',
       feedCta: '▶ Feed mode: swipe and play',
@@ -190,6 +649,7 @@
       go: '▶ Play',
       dayLabel: 'Day {n} · {date}',
       pilot: 'Pilot · {date}',
+      lab: 'Lab · a new art style',
       alt: 'Cover of {title}',
       before: 'Premieres on <b>January 1, 2027</b> · {games}',
       beforeOne: '1 pilot game already live',
@@ -202,10 +662,10 @@
     es: {
       htmlLang: 'es', locale: 'es_ES',
       title: '365 Juegos — un juego al día',
-      desc: 'Un microjuego completo al día en 2027. Simple, bonito y adictivo: principio, nudo y final en 1 a 3 minutos.',
+      desc: 'Un juego nuevo al día en 2027. Simple, bonito y adictivo: cada nivel se genera al momento y se vuelve más difícil, sin fin.',
       kicker: '2027 · UN JUEGO POR DÍA',
       h1: '365 <span>Juegos.</span>',
-      heroP: 'Un microjuego completo al día. Simple, bonito y adictivo: principio, nudo y final en 1 a 3 minutos.',
+      heroP: 'Un juego nuevo al día. Simple, bonito y adictivo — cada nivel se genera al momento y se vuelve más difícil, sin fin.',
       credit: 'Hecho por Lucas Bezerra con Caio ⚡',
       privacy: 'Política de Privacidad',
       feedCta: '▶ Modo feed: desliza y juega',
@@ -213,6 +673,7 @@
       go: '▶ Jugar',
       dayLabel: 'Día {n} · {date}',
       pilot: 'Piloto · {date}',
+      lab: 'Laboratorio · estilo nuevo',
       alt: 'Portada de {title}',
       before: 'Estreno el <b>1 de enero de 2027</b> · {games}',
       beforeOne: '1 juego piloto ya disponible',
@@ -247,6 +708,7 @@
   }
   function apply(lang) {
     var t = T[lang] || T.en, i;
+    window.__hubLang = lang;
     document.documentElement.lang = t.htmlLang;
     document.title = t.title;
     setMeta('meta[name="description"]', t.desc);
@@ -270,7 +732,7 @@
       var tag = (g.tagline && (g.tagline[lang] || g.tagline.en || g.tagline['pt-BR'])) || '';
       var go = c.querySelector('.go'); if (go) go.textContent = t.go;
       var day = c.querySelector('.day');
-      if (day) { var dl = dateFmt(lang, g.dateISO); day.textContent = g.day >= 1 ? fmt(t.dayLabel, { n: g.day, date: dl }) : fmt(t.pilot, { date: dl }); }
+      if (day) { var dl = dateFmt(lang, g.dateISO); day.textContent = g.day >= 1 ? fmt(t.dayLabel, { n: g.day, date: dl }) : (g.lab ? t.lab : fmt(t.pilot, { date: dl })); }
       var h2 = c.querySelector('h2'); if (h2) h2.textContent = title;
       var p = c.querySelector('.info p'); if (p) p.textContent = tag;
       var img = c.querySelector('.cover img'); if (img) img.alt = fmt(t.alt, { title: title });
@@ -285,6 +747,7 @@
         bs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
       }
     }
+    if (window.__hubAccount) window.__hubAccount.lang(lang);
   }
   var sw = document.getElementById('langSw');
   if (sw) sw.addEventListener('click', function (e) {
@@ -306,6 +769,238 @@
       navigator.serviceWorker.register('sw.js').catch(function () {});
     });
   }
+})();
+</script>
+<script>
+/* Conta 365: barra da conta, totais, chips de progresso nos cards, modal (nome, avatar, código C365.…, importar, apagar) */
+(function () {
+  if (typeof Acc === 'undefined') return;
+  var A = {
+    'pt-BR': {
+      barLabel: 'Conta 365', guest: 'Sem nome', btn: 'Conta',
+      subNone: 'Jogue para começar seu progresso', runsOne: '1 partida', runsMany: '{runs} partidas',
+      subOne: '1 partida · melhor Andar {n}', subMany: '{runs} partidas · melhor Andar {n}',
+      runs: 'partidas', levels: 'andares', games: 'jogos', levelOne: 'andar', gameOne: 'jogo', runsSingle: 'partida',
+      chipNew: 'Novo', chipLvl: '\u{1F3C1} Andar {n}', chipPts: '\u{1F3C6} {n}',
+      title: 'Conta 365', close: 'Fechar',
+      hint: 'Seu progresso fica guardado neste aparelho. Use o código para levar para outro.',
+      nameLbl: 'Nome', namePh: 'Como você quer ser chamado?',
+      avaLbl: 'Avatar', avaSaved: 'Avatar atualizado ✓',
+      save: 'Salvar', nameSaved: 'Nome atualizado ✓',
+      codeLbl: 'Código da conta', codeHint: 'Copie para levar o progresso a outro aparelho, ou cole aqui um código de outro aparelho para importar.',
+      copy: 'Copiar código', copied: 'Código copiado ✓', copyFail: 'Selecione o código e copie',
+      imp: 'Importar código', impOk: 'Progresso importado: {n} jogo{s}.',
+      impErrPrefix: 'Código inválido: ele precisa começar com C365.',
+      impErrDecode: 'Código inválido: não consegui ler o código.',
+      impErrFormat: 'Código inválido: formato inesperado.',
+      reset: 'Apagar progresso', resetConfirm: 'Toque de novo para apagar tudo', resetDone: 'Progresso apagado.'
+    },
+    en: {
+      barLabel: '365 Account', guest: 'Unnamed', btn: 'Account',
+      subNone: 'Play something to start your progress', runsOne: '1 run', runsMany: '{runs} runs',
+      subOne: '1 run · best: Level {n}', subMany: '{runs} runs · best: Level {n}',
+      runs: 'runs', levels: 'levels', games: 'games', levelOne: 'level', gameOne: 'game', runsSingle: 'run',
+      chipNew: 'New', chipLvl: '\u{1F3C1} Level {n}', chipPts: '\u{1F3C6} {n}',
+      title: '365 Account', close: 'Close',
+      hint: 'Your progress is saved on this device. Use the code to move it to another one.',
+      nameLbl: 'Name', namePh: 'What should we call you?',
+      avaLbl: 'Avatar', avaSaved: 'Avatar updated ✓',
+      save: 'Save', nameSaved: 'Name updated ✓',
+      codeLbl: 'Account code', codeHint: 'Copy it to take your progress to another device, or paste a code from another device here to import.',
+      copy: 'Copy code', copied: 'Code copied ✓', copyFail: 'Select the code and copy it',
+      imp: 'Import code', impOk: 'Progress imported: {n} game{s}.',
+      impErrPrefix: 'Invalid code: it must start with C365.',
+      impErrDecode: "Invalid code: couldn't read it.",
+      impErrFormat: 'Invalid code: unexpected format.',
+      reset: 'Erase progress', resetConfirm: 'Tap again to erase everything', resetDone: 'Progress erased.'
+    },
+    es: {
+      barLabel: 'Cuenta 365', guest: 'Sin nombre', btn: 'Cuenta',
+      subNone: 'Juega para empezar tu progreso', runsOne: '1 partida', runsMany: '{runs} partidas',
+      subOne: '1 partida · mejor Nivel {n}', subMany: '{runs} partidas · mejor Nivel {n}',
+      runs: 'partidas', levels: 'niveles', games: 'juegos', levelOne: 'nivel', gameOne: 'juego', runsSingle: 'partida',
+      chipNew: 'Nuevo', chipLvl: '\u{1F3C1} Nivel {n}', chipPts: '\u{1F3C6} {n}',
+      title: 'Cuenta 365', close: 'Cerrar',
+      hint: 'Tu progreso se guarda en este dispositivo. Usa el código para llevarlo a otro.',
+      nameLbl: 'Nombre', namePh: '¿Cómo quieres llamarte?',
+      avaLbl: 'Avatar', avaSaved: 'Avatar actualizado ✓',
+      save: 'Guardar', nameSaved: 'Nombre actualizado ✓',
+      codeLbl: 'Código de la cuenta', codeHint: 'Cópialo para llevar el progreso a otro dispositivo, o pega aquí un código de otro dispositivo para importar.',
+      copy: 'Copiar código', copied: 'Código copiado ✓', copyFail: 'Selecciona el código y cópialo',
+      imp: 'Importar código', impOk: 'Progreso importado: {n} juego{s}.',
+      impErrPrefix: 'Código inválido: debe empezar con C365.',
+      impErrDecode: 'Código inválido: no pude leerlo.',
+      impErrFormat: 'Código inválido: formato inesperado.',
+      reset: 'Borrar progreso', resetConfirm: 'Toca otra vez para borrar todo', resetDone: 'Progreso borrado.'
+    }
+  };
+  var armTimer = 0;
+  function $(id) { return document.getElementById(id); }
+  function L() { var l = window.__hubLang || 'pt-BR'; return A[l] ? l : 'en'; }
+  function t(k, v) {
+    var s = A[L()][k]; if (s == null) s = A.en[k] != null ? A.en[k] : k;
+    if (!v) return s;
+    return String(s).replace(/\{(\w+)\}/g, function (m, key) { return v[key] != null ? String(v[key]) : m; });
+  }
+  function nfmt(n) {
+    n = Number(n) || 0;
+    try { return new Intl.NumberFormat(L(), n >= 1000000 ? { notation: 'compact', maximumFractionDigits: 1 } : {}).format(n); } catch (e) {}
+    return String(n);
+  }
+
+  function refreshStrings() {
+    var i, n = document.querySelectorAll('[data-acc]');
+    for (i = 0; i < n.length; i++) n[i].textContent = t(n[i].getAttribute('data-acc'));
+    var p = document.querySelectorAll('[data-acc-ph]');
+    for (i = 0; i < p.length; i++) p[i].setAttribute('placeholder', t(p[i].getAttribute('data-acc-ph')));
+    var x = $('accClose'); if (x) x.setAttribute('aria-label', t('close'));
+    var g = $('accAvas'); if (g) g.setAttribute('aria-label', t('avaLbl'));
+  }
+
+  function render() {
+    var acc = Acc.load();
+    // migra recordes antigos (caio365.<slug>.best) antes de somar, para o hub já mostrar o que existia
+    var allCards = document.querySelectorAll('.card[data-slug]');
+    for (var m = 0; m < allCards.length; m++) Acc.progressFor(allCards[m].getAttribute('data-slug'));
+    var prog = Acc.progress() || {}, tot = Acc.totals(prog);
+    $('accAva').textContent = acc.avatar || '🎮';
+    var nm = $('accName'); nm.innerHTML = '';
+    nm.appendChild(document.createTextNode(acc.name || t('guest')));
+    var tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = Acc.tag(acc); nm.appendChild(tag);
+    var sub;
+    if (tot.runs > 0) {
+      if (tot.best > 0) sub = tot.runs === 1 ? t('subOne', { n: tot.best }) : t('subMany', { runs: tot.runs, n: tot.best });
+      else sub = tot.runs === 1 ? t('runsOne') : t('runsMany', { runs: tot.runs });
+    } else sub = t('subNone');
+    $('accSub').textContent = sub;
+    var ns = $('accNums'); ns.innerHTML = '';
+    var pairs = [[tot.runs, tot.runs === 1 ? t('runsSingle') : t('runs')], [tot.levels, tot.levels === 1 ? t('levelOne') : t('levels')], [tot.games, tot.games === 1 ? t('gameOne') : t('games')]];
+    for (var i = 0; i < pairs.length; i++) {
+      var d = document.createElement('div'); d.className = 'acc-num';
+      var b = document.createElement('b'); b.textContent = nfmt(pairs[i][0]);
+      var sp = document.createElement('span'); sp.textContent = pairs[i][1];
+      d.appendChild(b); d.appendChild(sp); ns.appendChild(d);
+    }
+    $('accOpen').textContent = t('btn');
+    $('accBar').setAttribute('aria-label', t('barLabel'));
+
+    var cards = document.querySelectorAll('.card[data-slug]');
+    for (i = 0; i < cards.length; i++) {
+      var card = cards[i], slug = card.getAttribute('data-slug'), box = card.querySelector('[data-chips]');
+      if (!box) continue;
+      var e = prog[slug] || null;
+      box.innerHTML = '';
+      if (e && (e.level > 0 || e.runs > 0 || e.score > 0)) {
+        var a = document.createElement('span');
+        if (e.level > 0) { a.className = 'chip lvl'; a.textContent = t('chipLvl', { n: e.level }); }
+        else { a.className = 'chip new'; a.textContent = t('chipNew'); }
+        box.appendChild(a);
+        if (e.score > 0) { var c2 = document.createElement('span'); c2.className = 'chip pts'; c2.textContent = t('chipPts', { n: nfmt(e.score) }); box.appendChild(c2); }
+      } else {
+        var nw = document.createElement('span'); nw.className = 'chip new'; nw.textContent = t('chipNew'); box.appendChild(nw);
+      }
+    }
+    refreshStrings();
+    disarm();
+  }
+
+  function setMsg(s, err) { var m = $('accMsg'); m.textContent = s || ''; m.className = 'acc-msg' + (err ? ' err' : ''); }
+  function disarm() {
+    if (armTimer) { clearTimeout(armTimer); armTimer = 0; }
+    var b = $('accReset');
+    if (b) { b.classList.remove('armed'); b.textContent = t('reset'); }
+  }
+  function renderAvas(cur) {
+    var box = $('accAvas'); box.innerHTML = '';
+    Acc.AVATARS.forEach(function (av) {
+      var b = document.createElement('button'); b.type = 'button';
+      b.className = 'acc-av' + (av === cur ? ' on' : ''); b.textContent = av;
+      b.setAttribute('aria-pressed', av === cur ? 'true' : 'false');
+      b.setAttribute('aria-label', t('avaLbl') + ' ' + av);
+      b.addEventListener('click', function () { Acc.setAvatar(av); renderAvas(av); setMsg(t('avaSaved'), false); });
+      box.appendChild(b);
+    });
+  }
+  function openModal() {
+    var acc = Acc.load();
+    $('accNameIn').value = acc.name || '';
+    $('accCode').value = Acc.exportCode();
+    renderAvas(acc.avatar);
+    setMsg('');
+    disarm();
+    $('accModal').hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(function () { try { $('accNameIn').focus(); $('accNameIn').select(); } catch (e) {} }, 60);
+  }
+  function closeModal() { $('accModal').hidden = true; document.body.style.overflow = ''; }
+  function saveName() {
+    Acc.setName($('accNameIn').value);
+    var saved = Acc.load().name || '';
+    $('accNameIn').value = saved;
+    $('accCode').value = Acc.exportCode();
+    setMsg(t('nameSaved'), false);
+  }
+  function fallbackCopy(ta) {
+    try { ta.focus(); ta.select(); var ok = document.execCommand('copy'); try { ta.setSelectionRange(0, 0); ta.blur(); } catch (e2) {} return !!ok; } catch (e) { return false; }
+  }
+  function copyCode() {
+    var ta = $('accCode'), code = Acc.exportCode(); ta.value = code;
+    function done(ok) { setMsg(ok ? t('copied') : t('copyFail'), !ok); }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(function () { done(true); }, function () { done(fallbackCopy(ta)); });
+      } else done(fallbackCopy(ta));
+    } catch (e) { done(fallbackCopy(ta)); }
+  }
+  function doImport() {
+    var res = Acc.importCode($('accCode').value);
+    if (res && res.ok) {
+      var acc = Acc.load();
+      $('accCode').value = Acc.exportCode();
+      $('accNameIn').value = acc.name || '';
+      renderAvas(acc.avatar);
+      setMsg(t('impOk', { n: res.games, s: res.games === 1 ? '' : 's' }), false);
+      render();
+      setMsg(t('impOk', { n: res.games, s: res.games === 1 ? '' : 's' }), false);
+    } else {
+      var k = res && res.err === 'prefix' ? 'impErrPrefix' : res && res.err === 'decode' ? 'impErrDecode' : 'impErrFormat';
+      setMsg(t(k), true);
+    }
+  }
+  function onReset() {
+    var b = $('accReset');
+    if (!armTimer) {
+      setMsg('', false);
+      b.classList.add('armed'); b.textContent = t('resetConfirm');
+      armTimer = setTimeout(disarm, 4000);
+      return;
+    }
+    clearTimeout(armTimer); armTimer = 0;
+    b.classList.remove('armed'); b.textContent = t('reset');
+    Acc.clearProgress();
+    $('accCode').value = Acc.exportCode();
+    render();
+    setMsg(t('resetDone'), false);
+  }
+
+  function init() {
+    if (!$('accBar')) return;
+    render();
+    $('accOpen').addEventListener('click', openModal);
+    $('accClose').addEventListener('click', closeModal);
+    $('accModal').addEventListener('click', function (e) { if (e.target === $('accModal')) closeModal(); });
+    document.addEventListener('keydown', function (e) { if ((e.key === 'Escape' || e.key === 'Esc') && !$('accModal').hidden) closeModal(); });
+    $('accSave').addEventListener('click', saveName);
+    $('accNameIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
+    $('accCopy').addEventListener('click', copyCode);
+    $('accImport').addEventListener('click', doImport);
+    $('accReset').addEventListener('click', onReset);
+    if (Acc.onChange) Acc.onChange(function () { render(); });
+    window.addEventListener('storage', function (e) { if (!e || !e.key || e.key.indexOf('caio365.') === 0) render(); });
+    window.addEventListener('message', function (e) { if (e && e.data && e.data.type === 'caio365:progress') render(); });
+  }
+  window.__hubAccount = { lang: function () { render(); }, render: render, open: openModal, close: closeModal };
+  init();
 })();
 </script>
 </body>

@@ -1,0 +1,2425 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Névoa — 365 Jogos</title>
+<meta name="description" content="Ritmo de digitação no limbo, em andares infinitos: digite o nome de cada criatura antes que a névoa a traga até você — e cada andar vem mais rápido.">
+<meta name="theme-color" content="#070d16">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Névoa">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="365 Jogos">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://bezerra-lucas.github.io/365-jogos/lab-03-nevoa/">
+<meta property="og:title" content="Névoa — 365 Jogos">
+<meta property="og:description" content="Ritmo de digitação no limbo, em andares infinitos: digite o nome de cada criatura antes que a névoa a traga até você — e cada andar vem mais rápido.">
+<meta property="og:image" content="https://bezerra-lucas.github.io/365-jogos/lab-03-nevoa/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Névoa — 365 Jogos: card com a capa do jogo num celular">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Névoa — 365 Jogos">
+<meta name="twitter:description" content="Ritmo de digitação no limbo, em andares infinitos: digite o nome de cada criatura antes que a névoa a traga até você — e cada andar vem mais rápido.">
+<meta name="twitter:image" content="https://bezerra-lucas.github.io/365-jogos/lab-03-nevoa/og.png">
+<style>
+/* ============================================================
+   365 Jogos — estilo base do micro-jogo (engine)
+   ============================================================ */
+:root { --accent: #ffb347; --bg: #070a16; --ink: #f5f7ff; --muted: #a9b0cc; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #05060c; overflow: hidden; overscroll-behavior: none; }
+body {
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  user-select: none; -webkit-user-select: none;
+}
+#app {
+  position: fixed; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(1200px 800px at 50% 0%, #151b36 0%, #070912 55%, #04050a 100%);
+}
+#stage {
+  position: relative; height: min(100dvh, calc(100vw * 5 / 3)); aspect-ratio: 3 / 5;
+  overflow: hidden; background: var(--bg); box-shadow: 0 30px 80px rgba(0,0,0,.6);
+}
+@media (min-width: 560px) and (min-height: 860px) {
+  #stage { border-radius: 30px; outline: 1px solid rgba(255,255,255,.09); }
+}
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* botões do motor: alvo de toque 44x44 na faixa superior (top 10 + 44 = 54; o jogo reserva api.safeTop = 58) */
+#snd {
+  position: absolute; top: 10px; right: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 20px; cursor: pointer;
+  display: grid; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
+}
+#snd:active { transform: scale(.92); }
+/* pausa visível em qualquer aparelho (toque, mouse e teclado): mesmo alvo 44x44 do som, no canto oposto */
+#pause {
+  position: absolute; top: 10px; left: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 17px; cursor: pointer;
+  display: none; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
+  touch-action: manipulation;
+}
+#pause.show { display: grid; }
+#pause:active { transform: scale(.92); }
+#ui { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+
+.ov {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 28px 24px; text-align: center; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, rgba(18,22,46,.80) 0%, rgba(6,8,16,.95) 100%);
+  backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  animation: fadeIn .22s ease both;
+}
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.95) } to { opacity: 1; transform: none } }
+.ov .card { display: flex; flex-direction: column; align-items: center; max-width: 390px; animation: pop .38s cubic-bezier(.2,.9,.3,1.25) both; }
+.eyebrow {
+  font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent); padding: 6px 12px; border-radius: 999px; margin-bottom: 14px;
+}
+.ov h1 { margin: 0 0 10px; font-size: clamp(36px, 10vw, 50px); line-height: .98; font-weight: 900; letter-spacing: -.03em; text-wrap: balance; }
+.tagline { margin: 0 0 18px; font-size: 16px; line-height: 1.35; color: var(--muted); text-wrap: balance; }
+.howto { list-style: none; margin: 0 0 24px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.howto li {
+  font-size: 14px; font-weight: 700; color: var(--ink); background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.09); padding: 8px 14px; border-radius: 12px;
+}
+.btn {
+  appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 900; font-size: 21px; color: #10121e;
+  background: var(--accent); padding: 15px 36px; border-radius: 999px; touch-action: manipulation;
+  box-shadow: 0 8px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 14px 30px color-mix(in srgb, var(--accent) 35%, transparent);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.btn:active { transform: translateY(5px); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 6px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.best { margin-top: 16px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.best b { color: var(--ink); }
+.top-link {
+  position: absolute; top: 12px; left: 12px; z-index: 2; color: var(--muted); text-decoration: none;
+  font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 999px; background: rgba(255,255,255,.06);
+}
+.top-link:hover { color: #fff; }
+
+.ov.end .big { font-size: 58px; line-height: 1; margin-bottom: 10px; filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)); }
+.ov.end h2 { margin: 0 0 8px; font-size: clamp(30px, 8.4vw, 42px); font-weight: 900; letter-spacing: -.02em; line-height: 1.02; }
+.ov.end .msg { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.4; max-width: 310px; }
+.score { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.score .num { font-size: 68px; font-weight: 900; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.score .lbl { font-size: 14px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
+.ov.end .best { margin: 0 0 22px; }
+.ov.end .best.new { color: var(--accent); font-weight: 900; font-size: 15px; animation: pulse .7s ease infinite alternate; }
+@keyframes pulse { from { transform: scale(1) } to { transform: scale(1.1) } }
+.link { margin-top: 14px; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 700; padding: 6px 10px; }
+.link:hover { color: #fff; }
+.ov.paused h2 { margin: 0 0 18px; font-size: 32px; font-weight: 900; }
+.lang-sw {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3;
+  display: flex; gap: 2px; padding: 3px; border-radius: 999px;
+  background: rgba(10,12,24,.62); border: 1px solid rgba(255,255,255,.10);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.lang-sw button {
+  appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .09em; padding: 0 12px; border-radius: 999px;
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  transition: background .12s ease, color .12s ease, transform .08s ease;
+}
+.lang-sw button:hover { color: var(--ink); }
+.lang-sw button:active { transform: scale(.93); }
+.lang-sw button.on { background: var(--accent); color: #10121e; }
+
+/* modo endless: "ANDAR N" em destaque na tela de fim */
+.ov.end .lvl-lbl { font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.ov.end .lvl-big {
+  font-size: clamp(64px, 19vw, 92px); font-weight: 900; line-height: .92; letter-spacing: -.04em; color: var(--accent);
+  text-shadow: 0 0 34px color-mix(in srgb, var(--accent) 55%, transparent); font-variant-numeric: tabular-nums; margin: 2px 0 10px;
+}
+.ov.end.endless .big { font-size: 40px; margin-bottom: 4px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
+
+:root{--accent:#bcd6e8;--bg:#070d16}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <button id="snd" type="button" aria-label="Ligar ou desligar o som" aria-pressed="true">🔊</button>
+    <button id="pause" type="button" aria-label="Pausar">⏸</button>
+    <div id="ui"></div>
+  </div>
+</div>
+<script>window.__DAY__ = 0;</script>
+<script>window.__SLUG__ = "lab-03-nevoa";</script>
+<script>window.__ASSETS__ = {};</script>
+<script>
+/* 365 Jogos — núcleo da progressão endless + Conta 365.
+   Sem dependências. Roda no navegador (global Endless / Acc) e no Node (module.exports) pros testes. */
+var Endless = (function () {
+  'use strict';
+
+  /* hash(a,b) -> uint32. Determinístico, sem estado. Mesmo (runSeed, andar) = mesmo andar em qualquer aparelho. */
+  function hash(a, b) {
+    var h = ((a >>> 0) ^ Math.imul(((b >>> 0) + 0x9e3779b9) | 0, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  /* rng(seed) -> gerador determinístico (mulberry32). Só ele pode sortear dentro de buildLevel. */
+  function rng(seed) {
+    var a = seed >>> 0;
+    function next() {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    var r = {
+      next: next,
+      /* inteiro em [0, n) */
+      int: function (n) { n = Math.floor(n); return n <= 1 ? 0 : Math.floor(next() * n); },
+      /* float em [a, b) */
+      range: function (lo, hi) { return lo + (hi - lo) * next(); },
+      /* inteiro em [a, b], inclusive nas duas pontas */
+      intRange: function (lo, hi) { lo = Math.ceil(lo); hi = Math.floor(hi); return hi <= lo ? lo : lo + Math.floor(next() * (hi - lo + 1)); },
+      pick: function (arr) { return arr[r.int(arr.length)]; },
+      /* embaralha uma cópia (Fisher-Yates), não mexe no original */
+      shuffle: function (arr) {
+        var out = arr.slice();
+        for (var i = out.length - 1; i > 0; i--) { var j = r.int(i + 1); var t = out[i]; out[i] = out[j]; out[j] = t; }
+        return out;
+      },
+      chance: function (p) { return next() < p; }
+    };
+    return r;
+  }
+
+  /* Dificuldade global D(andar). D(1) = 1, estritamente crescente, sem teto.
+     D(l) = 1 + 0.35(l-1) + 0.06(l-1)^1.35  (refs: l=5 -> 3.26, 10 -> 4.26, 20 -> 12.3, 100 -> 75.3, 1000 -> 1649) */
+  function diff(level) {
+    var l = Math.floor(Number(level)) || 1;
+    if (l < 1) l = 1;
+    var x = l - 1;
+    if (x <= 0) return 1;
+    return 1 + 0.35 * x + 0.06 * Math.pow(x, 1.35);
+  }
+
+  /* Padrões/peças desbloqueiam em degraus triangulares: 1, 2, 4, 7, 11, 16, 22, ... */
+  function unlockAt(i) { i = Math.max(0, Math.floor(i) || 0); return 1 + (i * (i + 1)) / 2; }
+
+  /* Quantos padrões estão liberados no andar: 0..n */
+  function unlocked(level, n) {
+    var l = Math.floor(Number(level)) || 1, c = 0;
+    for (var i = 0; i < n; i++) if (l >= unlockAt(i)) c++;
+    return c;
+  }
+
+  return { hash: hash, rng: rng, diff: diff, unlockAt: unlockAt, unlocked: unlocked };
+})();
+
+/* Conta 365 — primeiro local (localStorage), com código de exportar/importar pra levar o progresso entre aparelhos.
+   Chaves: caio365.account.v1  e  caio365.progress.v1.<accId> */
+var Acc = (function () {
+  'use strict';
+  var ACCOUNT_KEY = 'caio365.account.v1';
+  var PROG_PREFIX = 'caio365.progress.v1.';
+  var AVATARS = ['🎮', '👾', '🕹️', '🚀', '🦊', '🐙', '⭐', '🔥', '🧩', '🌀'];
+  var CODE_PREFIX = 'C365.';
+  var NAME_MAX = 24;
+  var listeners = [];
+
+  function now() { return Date.now(); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function num(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+
+  function randId() {
+    var s = '';
+    for (var i = 0; i < 8; i++) s += Math.floor(Math.random() * 36).toString(36);
+    return s;
+  }
+
+  function b64enc(str) {
+    var bytes = unescape(encodeURIComponent(str));
+    return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64dec(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+
+  function sanitizeName(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX); }
+
+  function blankAccount() {
+    return { id: randId(), name: '', avatar: AVATARS[0], createdAt: now() };
+  }
+
+  function load() {
+    var raw = lsGet(ACCOUNT_KEY), a = null;
+    try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
+    if (!isObj(a) || typeof a.id !== 'string' || !a.id) { a = blankAccount(); lsSet(ACCOUNT_KEY, JSON.stringify(a)); return a; }
+    a.name = sanitizeName(a.name);
+    if (AVATARS.indexOf(a.avatar) < 0) a.avatar = AVATARS[0];
+    if (!a.createdAt) a.createdAt = now();
+    return a;
+  }
+
+  function save(acc) { lsSet(ACCOUNT_KEY, JSON.stringify(acc)); return acc; }
+
+  function readProgress(accId) {
+    var raw = lsGet(PROG_PREFIX + accId), p = null;
+    try { p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    return isObj(p) ? p : {};
+  }
+
+  function progress() { return readProgress(load().id); }
+
+  function blankEntry() { return { level: 0, score: 0, runs: 0, totalLevels: 0, totalScore: 0, firstAt: 0, lastAt: 0 }; }
+
+  function normEntry(e) {
+    var o = blankEntry();
+    if (!isObj(e)) return o;
+    o.level = num(e.level); o.score = num(e.score); o.runs = num(e.runs);
+    o.totalLevels = num(e.totalLevels); o.totalScore = num(e.totalScore);
+    o.firstAt = num(e.firstAt); o.lastAt = num(e.lastAt);
+    return o;
+  }
+
+  /* Recorde antigo do motor (caio365.<slug>.best) vira o score da conta quando o progresso ainda está vazio. */
+  function legacyEntry(slug) {
+    var best = num(lsGet('caio365.' + slug + '.best'));
+    if (!best) return null;
+    var e = blankEntry(); e.score = best; e.firstAt = e.lastAt = now();
+    return e;
+  }
+
+  function notify(slug) {
+    var prog = progress();
+    for (var i = 0; i < listeners.length; i++) { try { listeners[i](prog, slug || ''); } catch (e) {} }
+    try {
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'caio365:progress', slug: slug || '' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  /* Progresso de um jogo (migra o recorde antigo na primeira leitura). */
+  function progressFor(slug) {
+    var acc = load(), all = readProgress(acc.id);
+    if (all[slug]) { all[slug] = normEntry(all[slug]); return all[slug]; }
+    var mig = legacyEntry(slug);
+    if (mig) { all[slug] = mig; lsSet(PROG_PREFIX + acc.id, JSON.stringify(all)); return mig; }
+    return null;
+  }
+
+  /* Grava o resultado. level e score são recordes (ficam o maior); run/levels/points são incrementos. */
+  function record(slug, p) {
+    if (!slug) return null;
+    p = p || {};
+    var acc = load(), all = readProgress(acc.id);
+    var cur = all[slug] ? normEntry(all[slug]) : (legacyEntry(slug) || blankEntry());
+    if (p.level != null) cur.level = Math.max(cur.level, num(p.level));
+    if (p.score != null) cur.score = Math.max(cur.score, num(p.score));
+    if (p.run) cur.runs += 1;
+    if (p.levels) cur.totalLevels += num(p.levels);
+    if (p.points) cur.totalScore += num(p.points);
+    cur.lastAt = now(); if (!cur.firstAt) cur.firstAt = cur.lastAt;
+    all[slug] = cur;
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify(slug);
+    return cur;
+  }
+
+  function setName(name) { var a = load(); a.name = sanitizeName(name); save(a); notify(''); return a; }
+  function setAvatar(av) { var a = load(); if (AVATARS.indexOf(av) >= 0) { a.avatar = av; save(a); notify(''); } return a; }
+  function resetAccount() { var a = load(); a.name = ''; a.avatar = AVATARS[0]; save(a); notify(''); return a; }
+
+  function clearProgress() {
+    var acc = load();
+    lsDel(PROG_PREFIX + acc.id);
+    // recordes antigos do motor (caio365.<slug>.best) também saem, senão voltariam na próxima migração
+    try {
+      var kill = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && /^caio365\.(.+)\.best$/.test(k)) kill.push(k);
+      }
+      for (var j = 0; j < kill.length; j++) lsDel(kill[j]);
+    } catch (e) {}
+    notify('');
+  }
+
+  function totals(prog) {
+    prog = prog || progress();
+    var t = { games: 0, runs: 0, levels: 0, best: 0, points: 0 };
+    for (var slug in prog) {
+      if (!Object.prototype.hasOwnProperty.call(prog, slug)) continue;
+      var e = normEntry(prog[slug]);
+      if (!e.runs && !e.level && !e.score && !e.totalLevels) continue;
+      t.games++; t.runs += e.runs; t.levels += e.totalLevels; t.points += e.totalScore;
+      if (e.level > t.best) t.best = e.level;
+    }
+    return t;
+  }
+
+  function tag(acc) { acc = acc || load(); return '#' + acc.id.slice(0, 4).toUpperCase(); }
+
+  function exportCode() {
+    var a = load(), prog = progress(), clean = {};
+    for (var slug in prog) { if (Object.prototype.hasOwnProperty.call(prog, slug)) clean[slug] = normEntry(prog[slug]); }
+    return CODE_PREFIX + b64enc(JSON.stringify({ v: 1, name: a.name, avatar: a.avatar, progress: clean }));
+  }
+
+  /* Importa um código: junta com o progresso atual ficando o maior valor em cada campo (pode repetir sem inflar). */
+  function importCode(code) {
+    code = String(code == null ? '' : code).replace(/\s+/g, '');
+    if (code.indexOf(CODE_PREFIX) !== 0) return { ok: false, err: 'prefix' };
+    var p;
+    try { p = JSON.parse(b64dec(code.slice(CODE_PREFIX.length))); } catch (e) { return { ok: false, err: 'decode' }; }
+    if (!isObj(p) || !isObj(p.progress)) return { ok: false, err: 'format' };
+    var acc = load();
+    if (!acc.name && typeof p.name === 'string') acc.name = sanitizeName(p.name);
+    if ((!acc.avatar || acc.avatar === AVATARS[0]) && AVATARS.indexOf(p.avatar) >= 0) acc.avatar = p.avatar;
+    save(acc);
+    var all = readProgress(acc.id), n = 0;
+    for (var slug in p.progress) {
+      if (!Object.prototype.hasOwnProperty.call(p.progress, slug)) continue;
+      var e = normEntry(p.progress[slug]), cur = all[slug] ? normEntry(all[slug]) : blankEntry();
+      cur.level = Math.max(cur.level, e.level);
+      cur.score = Math.max(cur.score, e.score);
+      cur.runs = Math.max(cur.runs, e.runs);
+      cur.totalLevels = Math.max(cur.totalLevels, e.totalLevels);
+      cur.totalScore = Math.max(cur.totalScore, e.totalScore);
+      cur.firstAt = cur.firstAt && e.firstAt ? Math.min(cur.firstAt, e.firstAt) : (cur.firstAt || e.firstAt);
+      cur.lastAt = Math.max(cur.lastAt, e.lastAt);
+      all[slug] = cur; n++;
+    }
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify('');
+    return { ok: true, games: n };
+  }
+
+  function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+
+  return {
+    ACCOUNT_KEY: ACCOUNT_KEY, PROG_PREFIX: PROG_PREFIX, AVATARS: AVATARS, CODE_PREFIX: CODE_PREFIX, NAME_MAX: NAME_MAX,
+    load: load, setName: setName, setAvatar: setAvatar, resetAccount: resetAccount, tag: tag,
+    progress: progress, progressFor: progressFor, record: record, clearProgress: clearProgress, totals: totals,
+    exportCode: exportCode, importCode: importCode, onChange: onChange
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { Endless: Endless, Acc: Acc };
+
+/* ============================================================
+   Micro engine — 365 Jogos (Caio)
+   Um mini-motor para micro-jogos hiper-casuais de 1 a 3 minutos.
+   O jogo define `const GAME = { ... }` e o shell chama Micro.boot(GAME).
+   O motor cuida de: canvas responsivo (480×800 lógicos), loop, input
+   (toque/mouse/teclado), áudio sintetizado (WebAudio), partículas,
+   screen shake, flash, recorde (localStorage), telas de título/fim/pausa.
+   ============================================================ */
+var Micro = (function () {
+  'use strict';
+
+  var W = 480, H = 800;
+  var GAME = null;
+  var canvas, ctx, ui, sndBtn, pauseBtn;
+  var dpr = 1;
+  var state = 'title';            // title | playing | paused | won | lost
+  var elapsed = 0, last = 0, frameNo = 0;
+  var score = 0, best = 0, newBest = false;
+  var endReason = '', endMsg = '', endAt = 0, overlayShown = false;
+  // modo endless (GAME.endless + GAME.buildLevel): andar sem teto, semente por (runSeed, andar), Conta 365
+  var isEndless = false, lvl = 1, runSeed = 0, lvlSeed = 0, lvlRng = null, lvlD = 1;
+  var lvlBest = 0, lvlBestStart = 0, scoreBestStart = 0, levelsCleared = 0;
+  var bannerT = 0, bannerTitle = '', bannerSub = '', BANNER_DUR = 0.9, runCounter = 0;
+  // endMsg normalizado: { key, vars } (texto do jogo, traduzido na hora de mostrar) ou { raw, vars }
+  function normMsg(msg, vars) {
+    if (!msg) return '';
+    if (typeof msg === 'string') {
+      if (hasI18n() && lookup(msg) != null) return { key: msg, vars: vars || null };
+      // rede de segurança: jogo passou o texto JÁ traduzido (api.t('winMsg', {...})) em vez da chave —
+      // recupera chave + variáveis para o overlay continuar traduzindo na troca de idioma ao vivo
+      var rec = hasI18n() ? recoverMsg(msg, vars) : null;
+      if (rec) return rec;
+      return { raw: msg, vars: vars || null };
+    }
+    return msg;
+  }
+  function recoverMsg(str, vars) {
+    var dict = GAME && GAME.i18n, langs = Object.keys(dict), seen = {}, i, k, p;
+    for (i = 0; i < langs.length; i++) {
+      var d = dict[langs[i]];
+      if (!d || typeof d !== 'object') continue;
+      for (k in d) {
+        if (seen[k] || typeof d[k] !== 'string') continue;
+        seen[k] = 1;
+        var tpl = d[k];
+        if (tpl.indexOf('{') < 0) { if (tpl === str) return { key: k, vars: vars || null }; continue; }
+        var parts = tpl.split(/\{(\w+)\}/), names = [], re = '';
+        for (p = 0; p < parts.length; p++) {
+          if (p % 2 === 0) re += parts[p].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          else { names.push(parts[p]); re += '(.+?)'; }
+        }
+        var m = new RegExp('^' + re + '$').exec(str);
+        if (m) {
+          var v = {};
+          for (p = 0; p < names.length; p++) v[names[p]] = m[p + 1];
+          if (vars) for (k in vars) v[k] = vars[k];
+          return { key: k, vars: v };
+        }
+      }
+    }
+    return null;
+  }
+  function fmtMsg(m) { return m.key ? t(m.key, m.vars) : subst(m.raw || '', m.vars); }
+  var prevAct = false;
+
+  // ---------- helpers ----------
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function rand(a, b) { if (b === undefined) { b = a; a = 0; } return a + Math.random() * (b - a); }
+  function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function chance(p) { return Math.random() < p; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  window.clamp = clamp; window.lerp = lerp; window.rand = rand; window.randInt = randInt;
+  window.pick = pick; window.chance = chance;
+  // ponteiro grosso (toque) x fino (mouse/trackpad/caneta): escolhe o texto de controle certo.
+  // Só é "toque" quando (pointer: coarse) casa; navegador sem apontador (headless/desktop sem mouse
+  // detectado) não casa com nada e cai no padrão desktop (fine).
+  function isFinePointer() {
+    try { return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return true; }
+  }
+
+  function storeGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function storeSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* sem storage */ } }
+
+  // ---------- i18n ----------
+  var LANGS = ['pt-BR', 'en', 'es'];
+  var LANG_LABEL = { 'pt-BR': 'PT', en: 'EN', es: 'ES' };
+  var UI = {
+    'pt-BR': {
+      play: '▶ Jogar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jogar de novo',
+      newBest: '★ NOVO RECORDE!', best: '🏆 Recorde:', noBest: '🎯 Sem recorde ainda',
+      dayOf: 'Dia {n} de 365', allGames: '← todos os jogos', seeAll: 'Ver todos os jogos',
+      winTitle: 'Você conseguiu!', loseTitle: 'Fim de jogo', winMsg: 'Missão cumprida!', loseMsg: 'Não foi dessa vez.',
+      scoreLabel: 'pontos', lang: 'Idioma', sound: 'Ligar ou desligar o som',
+      siteName: '365 Jogos', pause: 'Pausar',
+      lvl: 'ANDAR {n}', lvlBest: '🏆 Recorde: Andar {n}', lvlNone: '🎯 Sem recorde ainda',
+      lvlReached: 'Andar {n}', lvlNext: 'Próximo: Andar {n}', lvlRec: 'Recorde: Andar {n} · {pts} pts',
+      lvlShort: 'Andar {n}'
+    },
+    en: {
+      play: '▶ Play', paused: 'Paused', resume: '▶ Resume', again: '↻ Play again',
+      newBest: '★ NEW BEST!', best: '🏆 Best:', noBest: '🎯 No best yet',
+      dayOf: 'Day {n} of 365', allGames: '← all games', seeAll: 'See all games',
+      winTitle: 'You did it!', loseTitle: 'Game over', winMsg: 'Mission accomplished!', loseMsg: 'Not this time.',
+      scoreLabel: 'points', lang: 'Language', sound: 'Turn sound on or off',
+      siteName: '365 Games', pause: 'Pause',
+      lvl: 'LEVEL {n}', lvlBest: '🏆 Best: Level {n}', lvlNone: '🎯 No best yet',
+      lvlReached: 'Level {n}', lvlNext: 'Next: Level {n}', lvlRec: 'Best: Level {n} · {pts} pts',
+      lvlShort: 'Level {n}'
+    },
+    es: {
+      play: '▶ Jugar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jugar de nuevo',
+      newBest: '★ ¡NUEVO RÉCORD!', best: '🏆 Récord:', noBest: '🎯 Aún sin récord',
+      dayOf: 'Día {n} de 365', allGames: '← todos los juegos', seeAll: 'Ver todos los juegos',
+      winTitle: '¡Lo lograste!', loseTitle: 'Fin del juego', winMsg: '¡Misión cumplida!', loseMsg: 'No fue esta vez.',
+      scoreLabel: 'puntos', lang: 'Idioma', sound: 'Activar o desactivar el sonido',
+      siteName: '365 Juegos', pause: 'Pausar',
+      lvl: 'NIVEL {n}', lvlBest: '🏆 Récord: Nivel {n}', lvlNone: '🎯 Aún sin récord',
+      lvlReached: 'Nivel {n}', lvlNext: 'Siguiente: Nivel {n}', lvlRec: 'Récord: Nivel {n} · {pts} pts',
+      lvlShort: 'Nivel {n}'
+    }
+  };
+  function normLang(s) {
+    s = String(s || '').toLowerCase();
+    if (s.indexOf('pt') === 0) return 'pt-BR';
+    if (s.indexOf('es') === 0) return 'es';
+    if (s === 'en' || s.indexOf('en-') === 0 || s.indexOf('en_') === 0) return 'en';
+    return '';
+  }
+  function detectLang() {
+    try {
+      var m = /[?&]lang=([^&#]*)/.exec(window.location.search || '');
+      if (m) {
+        var q = normLang(decodeURIComponent(m[1].replace(/\+/g, ' ')));
+        if (q) return q;
+      }
+    } catch (e) {}
+    var st = normLang(storeGet('caio365.lang', ''));
+    if (st) return st;
+    var nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    return normLang(nav) || 'en';
+  }
+  function hasI18n() {
+    return !!(GAME && GAME.i18n && typeof GAME.i18n === 'object' && !Array.isArray(GAME.i18n) && Object.keys(GAME.i18n).length);
+  }
+  // valor traduzido do jogo: GAME.i18n[lang] → en → pt-BR → campo direto de GAME (jogos legados)
+  function lookup(key) {
+    var dict = GAME && GAME.i18n, v;
+    if (dict && typeof dict === 'object') {
+      var l = dict[api.lang], en = dict.en, pt = dict['pt-BR'];
+      if (l && l[key] != null) v = l[key];
+      else if (en && en[key] != null) v = en[key];
+      else if (pt && pt[key] != null) v = pt[key];
+    }
+    if (v == null && GAME && GAME[key] != null) v = GAME[key];
+    return v;
+  }
+  function subst(s, vars) {
+    if (typeof s !== 'string' || !vars) return s;
+    return s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? String(vars[k]) : m; });
+  }
+  function t(key, vars) {
+    var v = lookup(key);
+    if (v == null) v = key;
+    return subst(v, vars);
+  }
+  // texto do shell (botões, pausa, fim) no idioma atual
+  function tr(key, vars) {
+    var d = UI[api.lang], p = UI['pt-BR'];
+    var s = d && d[key] != null ? d[key] : p[key];
+    return subst(s, vars);
+  }
+  function langSwitchHtml() {
+    if (!hasI18n()) return '';
+    var b = '';
+    for (var i = 0; i < LANGS.length; i++) {
+      var l = LANGS[i], on = l === api.lang;
+      b += '<button type="button" data-lang="' + l + '"' + (on ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + LANG_LABEL[l] + '</button>';
+    }
+    return '<div class="lang-sw" role="group" aria-label="' + esc(tr('lang')) + '">' + b + '</div>';
+  }
+  function applyDocLang() {
+    try {
+      document.documentElement.lang = api.lang;
+      var tt = lookup('title');
+      if (tt) {
+        document.title = tt + ' — ' + tr('siteName');
+        var md = document.querySelector('meta[name="description"]');
+        var tg = lookup('tagline');
+        if (md && tg) md.setAttribute('content', tg);
+      }
+      if (sndBtn) sndBtn.setAttribute('aria-label', tr('sound'));
+      if (pauseBtn) pauseBtn.setAttribute('aria-label', tr('pause'));
+    } catch (e) {}
+  }
+
+  // ---------- áudio sintetizado ----------
+  var Sfx = {
+    ctx: null, master: null, on: true,
+    init: function () {
+      if (this.ctx) return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.85;
+        this.master.connect(this.ctx.destination);
+      } catch (e) { this.ctx = null; }
+    },
+    resume: function () {
+      this.init();
+      if (this.ctx && this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) {} }
+    },
+    tone: function (freq, dur, opt) {
+      if (!this.on) return; this.resume(); if (!this.ctx) return;
+      opt = opt || {};
+      var c = this.ctx, t0 = c.currentTime + (opt.delay || 0);
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = opt.type || 'square';
+      o.frequency.setValueAtTime(freq, t0);
+      if (opt.slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * opt.slide), t0 + dur);
+      var vol = opt.vol == null ? 0.12 : opt.vol;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(this.master);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    },
+    noise: function (dur, opt) {
+      if (!this.on) return; this.resume(); if (!this.ctx) return;
+      opt = opt || {};
+      var c = this.ctx, t0 = c.currentTime + (opt.delay || 0);
+      var len = Math.max(1, Math.floor(c.sampleRate * dur));
+      var buf = c.createBuffer(1, len, c.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var src = c.createBufferSource(); src.buffer = buf;
+      var f = c.createBiquadFilter(); f.type = opt.filterType || 'lowpass'; f.frequency.value = opt.filter || 1200;
+      var g = c.createGain();
+      var vol = opt.vol == null ? 0.15 : opt.vol;
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(f); f.connect(g); g.connect(this.master);
+      src.start(t0); src.stop(t0 + dur + 0.03);
+    },
+    // sons prontos
+    click: function () { this.tone(560, 0.06, { type: 'triangle', vol: 0.1 }); },
+    pick: function () { this.tone(880, 0.07, { type: 'triangle', vol: 0.13 }); this.tone(1320, 0.11, { type: 'triangle', vol: 0.11, delay: 0.055 }); },
+    jump: function () { this.tone(300, 0.12, { type: 'square', vol: 0.09, slide: 2.4 }); },
+    hit: function () { this.noise(0.22, { vol: 0.22, filter: 700 }); this.tone(150, 0.22, { type: 'sawtooth', vol: 0.14, slide: 0.4 }); },
+    win: function () {
+      var n = [523, 659, 784, 1047];
+      for (var i = 0; i < n.length; i++) this.tone(n[i], 0.2, { type: 'triangle', vol: 0.14, delay: i * 0.09 });
+      this.tone(1319, 0.4, { type: 'triangle', vol: 0.12, delay: 0.38 });
+    },
+    levelUp: function () {
+      this.tone(659, 0.1, { type: 'triangle', vol: 0.13 });
+      this.tone(988, 0.16, { type: 'triangle', vol: 0.13, delay: 0.08 });
+      this.tone(1319, 0.14, { type: 'triangle', vol: 0.09, delay: 0.16 });
+    },
+    lose: function () {
+      var n = [392, 330, 262, 196];
+      for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, { type: 'sawtooth', vol: 0.08, delay: i * 0.1 });
+    }
+  };
+
+  // ---------- partículas / efeitos ----------
+  var particles = [], floats = [];
+  var fx = {
+    shakeAmt: 0, flashColor: '#fff', flashAlpha: 0,
+    shake: function (a) { this.shakeAmt = Math.max(this.shakeAmt, a); },
+    flash: function (color, alpha) { this.flashColor = color || '#fff'; this.flashAlpha = Math.max(this.flashAlpha, alpha == null ? 0.5 : alpha); },
+    burst: function (x, y, o) {
+      o = o || {};
+      var n = o.count == null ? 12 : o.count;
+      // cor: aceita `color` ou o alias `colors` (array ou string); nunca fica sem cor
+      var cIn = o.color != null ? o.color : o.colors;
+      var colors = Array.isArray(cIn) ? cIn : [cIn || '#ffffff'];
+      if (!colors.length) colors = ['#ffffff'];
+      var baseSpeed = o.speed == null ? 80 : o.speed;
+      for (var i = 0; i < n; i++) {
+        var spread = o.spread == null ? Math.PI * 2 : o.spread;
+        var ang = o.angle != null ? o.angle + rand(-spread / 2, spread / 2) : rand(0, Math.PI * 2);
+        var sp = rand(o.speedMin == null ? baseSpeed : o.speedMin, o.speedMax == null ? baseSpeed * 1.6 : o.speedMax);
+        var life = rand(o.lifeMin == null ? (o.life == null ? 0.5 : o.life) * 0.6 : o.lifeMin, o.lifeMax == null ? (o.life == null ? 0.5 : o.life) * 1.2 : o.lifeMax);
+        particles.push({
+          x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+          life: life, maxLife: life, size: o.size == null ? 4 : o.size,
+          color: pick(colors), grav: o.gravity == null ? 0 : o.gravity, drag: o.drag == null ? 0.97 : o.drag,
+          shape: o.shape || 'circle', rot: rand(0, 6.28), vr: rand(-8, 8)
+        });
+      }
+      if (particles.length > 700) particles.splice(0, particles.length - 700);
+    },
+    float: function (x, y, text, opt) {
+      opt = opt || {};
+      floats.push({
+        x: x, y: y, text: String(text), color: opt.color || '#ffffff', size: opt.size || 24,
+        life: opt.life || 0.8, maxLife: opt.life || 0.8, vy: opt.vy == null ? -70 : opt.vy
+      });
+    },
+    clear: function () { particles.length = 0; floats.length = 0; this.shakeAmt = 0; this.flashAlpha = 0; }
+  };
+
+  function updateFx(dt) {
+    fx.shakeAmt *= Math.exp(-9 * dt);
+    if (fx.shakeAmt < 0.15) fx.shakeAmt = 0;
+    fx.flashAlpha = Math.max(0, fx.flashAlpha - dt * 2.2);
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.vy += p.grav * dt;
+      var drag = Math.pow(p.drag, dt * 60);
+      p.vx *= drag; p.vy *= drag;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    }
+    for (var j = floats.length - 1; j >= 0; j--) {
+      var f = floats[j];
+      f.life -= dt;
+      if (f.life <= 0) { floats.splice(j, 1); continue; }
+      f.y += f.vy * dt;
+      f.vy *= Math.pow(0.9, dt * 60);
+    }
+  }
+
+  function drawFx(c) {
+    var i, p, f, a;
+    for (i = 0; i < particles.length; i++) {
+      p = particles[i];
+      a = clamp(p.life / p.maxLife, 0, 1);
+      c.globalAlpha = a;
+      c.fillStyle = p.color;
+      if (p.shape === 'square') {
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillRect(-p.size / 2, -p.size / 2, p.size, p.size); c.restore();
+      } else if (p.shape === 'spark') {
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillRect(-p.size * 1.4, -p.size * 0.25, p.size * 2.8, p.size * 0.5); c.restore();
+      } else {
+        c.beginPath(); c.arc(p.x, p.y, Math.max(0.5, p.size * (0.4 + 0.6 * a)), 0, 6.2832); c.fill();
+      }
+    }
+    c.globalAlpha = 1;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (i = 0; i < floats.length; i++) {
+      f = floats[i];
+      a = Math.min(1, f.life / (f.maxLife * 0.45));
+      var pop = 1 + Math.max(0, (f.life - f.maxLife + 0.12) / 0.12) * 0.5;
+      c.globalAlpha = a;
+      c.font = '900 ' + Math.round(f.size * pop) + 'px ui-rounded, system-ui, sans-serif';
+      c.lineWidth = Math.max(3, f.size * 0.18); c.strokeStyle = 'rgba(5,8,20,0.85)'; c.lineJoin = 'round';
+      c.strokeText(f.text, f.x, f.y);
+      c.fillStyle = f.color; c.fillText(f.text, f.x, f.y);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // ---------- input ----------
+  var keysDown = Object.create(null);
+  var keysJust = Object.create(null);
+  var ptr = { held: false, id: null, x: W / 2, y: H / 2, sx: W / 2, sy: H / 2, downJust: false, upJust: false, swipe: null };
+  var input = {
+    held: false, pressed: false, confirm: false, released: false, tap: null,
+    down: { left: false, right: false, up: false, down: false },
+    dirPressed: { left: false, right: false, up: false, down: false },
+    pointer: { x: W / 2, y: H / 2, px: W / 2, py: H / 2, dx: 0, dy: 0, held: false, startX: W / 2, startY: H / 2 },
+    swipe: null, keys: keysDown
+  };
+  var DIR_KEYS = {
+    left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
+    up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS']
+  };
+  var ACTION_KEYS = ['Space', 'Enter', 'NumpadEnter'];
+  var GAME_CODES = { Space: 1, Enter: 1, NumpadEnter: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1 };
+
+  function mapPointer(e) {
+    var r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / Math.max(1, r.width) * W, y: (e.clientY - r.top) / Math.max(1, r.height) * H };
+  }
+  function onPointerDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    Sfx.resume();
+    var p = mapPointer(e);
+    ptr.held = true; ptr.id = e.pointerId;
+    ptr.x = p.x; ptr.y = p.y; ptr.sx = p.x; ptr.sy = p.y;
+    ptr.downJust = true;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    if (e.cancelable) e.preventDefault();
+  }
+  function onPointerMove(e) {
+    if (ptr.held) {
+      if (e.pointerId !== ptr.id) return;
+      var p = mapPointer(e);
+      ptr.x = p.x; ptr.y = p.y;
+      return;
+    }
+    // hover sem clique (mouse/caneta): atualiza a posição do ponteiro para menus e cartas
+    if (e.pointerType === 'touch') return;
+    var q = mapPointer(e);
+    ptr.x = clamp(q.x, 0, W); ptr.y = clamp(q.y, 0, H);
+    ptr.sx = ptr.x; ptr.sy = ptr.y;
+  }
+  function onPointerUp(e) {
+    if (!ptr.held || (e.pointerId !== undefined && ptr.id !== null && e.pointerId !== ptr.id)) return;
+    ptr.held = false; ptr.id = null; ptr.upJust = true;
+    var dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy;
+    if (Math.abs(dx) > 28 || Math.abs(dy) > 28) {
+      ptr.swipe = { x: dx > 28 ? 1 : dx < -28 ? -1 : 0, y: dy > 28 ? 1 : dy < -28 ? -1 : 0 };
+    }
+  }
+  function onKeyDown(e) {
+    if (GAME_CODES[e.code] && e.cancelable) e.preventDefault();
+    if (e.repeat) return;
+    keysDown[e.code] = true; keysJust[e.code] = true;
+    Sfx.resume();
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.cancelable) e.preventDefault();
+      if (state === 'playing') pause();
+      else if (state === 'paused') resume();
+      return;
+    }
+    if (ACTION_KEYS.indexOf(e.code) >= 0) {
+      if (state === 'title') { e.preventDefault(); startRun(); }
+      else if ((state === 'won' || state === 'lost') && overlayShown) { e.preventDefault(); startRun(); }
+      else if (state === 'paused' && overlayShown) { e.preventDefault(); resume(); }
+    }
+  }
+  function onKeyUp(e) { keysDown[e.code] = false; }
+
+  function beginFrame() {
+    var k = keysDown;
+    var pdown = ptr.held;
+    var actNow = pdown || !!k.Space || !!k.ArrowUp || !!k.KeyW || !!k.Enter || !!k.NumpadEnter;
+    input.held = pdown || !!k.Space || !!k.ArrowUp || !!k.KeyW;
+    input.pressed = ptr.downJust || !!keysJust.Space || !!keysJust.ArrowUp || !!keysJust.KeyW || !!keysJust.Enter || !!keysJust.NumpadEnter;
+    // confirmação de menu/carta: só Espaço/Enter/clique — W e ↑ são direção de movimento
+    input.confirm = ptr.downJust || !!keysJust.Space || !!keysJust.Enter || !!keysJust.NumpadEnter;
+    input.released = prevAct && !actNow;
+    prevAct = actNow;
+    input.tap = ptr.downJust ? { x: ptr.x, y: ptr.y } : null;
+
+    var dirs = { left: false, right: false, up: false, down: false };
+    for (var d in DIR_KEYS) {
+      for (var i = 0; i < DIR_KEYS[d].length; i++) if (k[DIR_KEYS[d][i]]) dirs[d] = true;
+    }
+    if (ptr.held) {
+      var dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy;
+      if (dx < -22) dirs.left = true; else if (dx > 22) dirs.right = true;
+      if (dy < -22) dirs.up = true; else if (dy > 22) dirs.down = true;
+    }
+    for (var dd in dirs) {
+      input.dirPressed[dd] = dirs[dd] && !input.down[dd];
+      input.down[dd] = dirs[dd];
+    }
+    var p = input.pointer;
+    p.px = p.x; p.py = p.y;
+    p.x = ptr.x; p.y = ptr.y;
+    p.dx = p.x - p.px; p.dy = p.y - p.py;
+    p.held = ptr.held; p.startX = ptr.sx; p.startY = ptr.sy;
+    input.swipe = ptr.swipe ? { x: ptr.swipe.x, y: ptr.swipe.y } : null;
+  }
+
+  function clearEdges() {
+    keysJust = Object.create(null);
+    ptr.downJust = false; ptr.upJust = false; ptr.swipe = null;
+  }
+
+  // ---------- API exposta para o jogo ----------
+  var api = {
+    W: W, H: H, w: W, h: H,
+    id: 'jogo', state: 'title', score: 0, best: 0, lang: 'pt-BR', time: 0, frame: 0,
+    t: t,
+    input: input, sfx: Sfx, fx: fx,
+    rand: rand, randInt: randInt, pick: pick, chance: chance, clamp: clamp, lerp: lerp,
+    storage: { get: storeGet, set: storeSet },
+    // faixa superior (px lógicos) ocupada por #pause e #snd (44px em top:10 + 4px de folga):
+    // o HUD do jogo desenha a partir daqui (nada de HUD por baixo dos botões do motor)
+    safeTop: 58,
+    pointer: isFinePointer() ? 'fine' : 'coarse',
+    // placar só muda durante a partida: depois de win/lose o resultado e o recorde ficam congelados
+    setScore: function (n) { if (state !== 'playing') return; score = Math.max(0, Math.round(n) || 0); api.score = score; },
+    addScore: function (n) { if (state !== 'playing') return; var d = Math.round(n) || 0; if (!d) return; score = Math.max(0, score + d); api.score = score; },
+    // endless: win() = andar limpo (avança para o próximo); lose() encerra a partida. Legado: win() encerra como vitória.
+    win: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; if (isEndless) doNextLevel(msg, vars); else doEnd(true, msg, vars); },
+    lose: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; doEnd(false, msg, vars); },
+    pause: pause,
+    endless: null,
+    img: imgRec,
+    spr: drawSpr,
+    assetsReady: true
+  };
+
+  // ---------- sprites (assets embutidos pelo build como data URI) ----------
+  // O jogo guarda PNGs em <pasta>/assets/*.png; o build vira { nome: 'data:image/png;base64,...' }
+  // em window.__ASSETS__. O jogo desenha com api.spr('nome', x, y, { s, flip, rot, a, frame, cols, ... }).
+  var ASSETS = {};
+  var assetsLeft = 0;
+  (function () {
+    var src = (typeof window !== 'undefined' && window.__ASSETS__) || {};
+    for (var k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      (function (name, uri) {
+        var rec = { img: new Image(), w: 0, h: 0, ok: false };
+        ASSETS[name] = rec;
+        assetsLeft++;
+        rec.img.onload = function () {
+          rec.w = rec.img.naturalWidth; rec.h = rec.img.naturalHeight; rec.ok = rec.w > 0;
+          assetsLeft--; api.assetsReady = assetsLeft <= 0;
+        };
+        rec.img.onerror = function () { assetsLeft--; api.assetsReady = assetsLeft <= 0; };
+        rec.img.src = uri;
+      })(k, src[k]);
+    }
+    api.assetsReady = assetsLeft <= 0;
+  })();
+
+  function imgRec(name) {
+    var a = ASSETS[name];
+    return a && a.ok ? a : null;
+  }
+
+  // silhueta branca do asset (flash de dano), montada uma vez e reaproveitada
+  function whiteSheet(a) {
+    if (a.white) return a.white;
+    var c = document.createElement('canvas');
+    c.width = a.w; c.height = a.h;
+    var g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(a.img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, a.w, a.h);
+    a.white = c;
+    return c;
+  }
+
+  // Desenha um sprite (ou um quadro de uma folha) com nearest-neighbor.
+  // o: s (escala), w/h (tamanho final), flip (espelha), rot (radianos), a (alpha 0..1),
+  //    ax/ay (âncora 0..1, padrão centro), frame (índice), cols/rows (grade da folha), sx/sy/sw/sh (recorte),
+  //    white (0..1: flash de dano; 1 = silhueta branca pura).
+  // Devolve false enquanto a imagem não carregou (o jogo pode desenhar um substituto).
+  function drawSpr(name, x, y, o) {
+    var a = ASSETS[name];
+    if (!a || !a.ok || !ctx) return false;
+    o = o || {};
+    var cols = o.cols || 1, rows = o.rows || 1;
+    var sw = o.sw != null ? o.sw : Math.floor(a.w / cols);
+    var sh = o.sh != null ? o.sh : Math.floor(a.h / rows);
+    var fi = o.frame || 0;
+    var fx = fi % cols, fy = Math.floor(fi / cols) % rows;
+    var sx = (o.sx != null ? o.sx : 0) + fx * sw;
+    var sy = (o.sy != null ? o.sy : 0) + fy * sh;
+    var s = o.s != null ? o.s : 1;
+    var dw = o.w != null ? o.w : sw * s, dh = o.h != null ? o.h : sh * s;
+    var ax = o.ax != null ? o.ax : 0.5, ay = o.ay != null ? o.ay : 0.5;
+    // pixel-snap: em escala inteira e sem rotação, encosta o canto no pixel do aparelho
+    var px = x, py = y;
+    if (!o.rot) { px = Math.round(x * dpr) / dpr; py = Math.round(y * dpr) / dpr; }
+    var wf = o.white || 0;
+    function blit(src, wa) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (o.a != null) ctx.globalAlpha *= o.a;
+      if (wa != null) ctx.globalAlpha *= wa;
+      ctx.translate(px, py);
+      if (o.rot) ctx.rotate(o.rot);
+      if (o.flip) ctx.scale(-1, 1);
+      ctx.drawImage(src, sx, sy, sw, sh, -dw * ax, -dh * ay, dw, dh);
+      ctx.restore();
+    }
+    if (wf < 1) blit(a.img, null);
+    if (wf > 0) blit(whiteSheet(a), wf >= 1 ? null : Math.min(1, wf));
+    return true;
+  }
+
+  // ---------- estados ----------
+  function setLang(l) {
+    if (LANGS.indexOf(l) < 0 || l === api.lang) return;
+    api.lang = l;
+    storeSet('caio365.lang', l);
+    applyDocLang();
+    Sfx.click();
+    if (state === 'title') showTitle();
+    else if ((state === 'won' || state === 'lost') && overlayShown) showEnd();
+    else if (state === 'paused' && overlayShown) showPause();
+  }
+
+  // ---------- endless + Conta 365 ----------
+  function strHash(str) {
+    var h = 2166136261 >>> 0, i;
+    str = String(str == null ? '' : str);
+    for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function accId() { try { return (typeof Acc !== 'undefined') ? Acc.load().id : 'anon'; } catch (e) { return 'anon'; } }
+  // endereço do jogo na Conta 365 = pasta do jogo no site (slug), igual ao que o hub usa nos cards
+  function slug() { return api.slug || api.id || 'jogo'; }
+  function acctProg() { try { return (typeof Acc !== 'undefined') ? Acc.progressFor(slug()) : null; } catch (e) { return null; } }
+  function acctRecord(p) {
+    try { if (typeof Acc !== 'undefined') return Acc.record(slug(), p); } catch (e) {}
+    return null;
+  }
+  // prepara o andar `n`: semente determinística a partir de (runSeed, n), rng do andar e dificuldade D
+  function prepLevel(n) {
+    lvl = n;
+    lvlSeed = Endless.hash(runSeed, lvl);
+    lvlRng = Endless.rng(lvlSeed);
+    lvlD = Endless.diff(lvl);
+    if (api.endless) {
+      api.endless.level = lvl; api.endless.runSeed = runSeed; api.endless.seed = lvlSeed;
+      api.endless.rng = lvlRng; api.endless.D = lvlD; api.endless.best = lvlBest;
+    }
+  }
+  // andar limpo: avança o andar, sorteia a semente do próximo, grava o recorde e mostra o banner
+  function doNextLevel(msg, vars) {
+    levelsCleared++;
+    var next = lvl + 1;
+    prepLevel(next);
+    var rec = acctRecord({ level: next, score: score });
+    if (rec) { if (rec.level > lvlBest) lvlBest = rec.level; }
+    if (api.endless) api.endless.best = lvlBest;
+    if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, next, lvlRng);
+    bannerTitle = tr('lvl', { n: next });
+    bannerSub = msg ? fmtMsg(normMsg(msg, vars)) : '';
+    bannerT = BANNER_DUR;
+    Sfx.levelUp();
+  }
+  function drawBanner(c) {
+    if (bannerT <= 0) return;
+    var p = 1 - bannerT / BANNER_DUR;
+    var a = Math.min(1, p / 0.14, bannerT / 0.22);
+    if (a <= 0) return;
+    var ease = 1 - Math.pow(1 - Math.min(1, p / 0.32), 3);
+    var acc = GAME.accent || '#ffb347';
+    var cy = H * 0.4, bh = 140;
+    c.save();
+    var g = c.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+    g.addColorStop(0, 'rgba(4,6,14,0)'); g.addColorStop(0.2, 'rgba(4,6,14,.88)');
+    g.addColorStop(0.8, 'rgba(4,6,14,.88)'); g.addColorStop(1, 'rgba(4,6,14,0)');
+    c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, cy - bh / 2, W, bh);
+    c.fillStyle = acc; c.globalAlpha = a * 0.95;
+    var lw = W * (0.2 + 0.6 * ease);
+    c.fillRect(W / 2 - lw / 2, cy - 46, lw, 3);
+    c.fillRect(W / 2 - lw / 2, cy + 43, lw, 3);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 50px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    try { c.letterSpacing = '2px'; } catch (e) {}
+    var tw = c.measureText(bannerTitle).width || 1;
+    var sc = Math.min(1, (W - 64) / tw) * (1.16 - 0.16 * ease);
+    c.save(); c.translate(W / 2, cy - (bannerSub ? 13 : 0)); c.scale(sc, sc);
+    c.globalAlpha = a; c.shadowColor = acc; c.shadowBlur = 24;
+    c.fillStyle = '#ffffff'; c.fillText(bannerTitle, 0, 0);
+    c.restore();
+    if (bannerSub) {
+      c.globalAlpha = a; c.fillStyle = acc;
+      c.font = '800 18px ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      try { c.letterSpacing = '1.5px'; } catch (e) {}
+      var sub = String(bannerSub).toUpperCase();
+      var tw2 = c.measureText(sub).width || 1;
+      var sc2 = Math.min(1, (W - 56) / tw2);
+      c.save(); c.translate(W / 2, cy + 30); c.scale(sc2, sc2); c.fillText(sub, 0, 0); c.restore();
+    }
+    c.restore();
+  }
+
+  function showTitle() {
+    state = 'title'; api.state = 'title'; overlayShown = true;
+    syncPauseBtn();
+    // tutorial por dispositivo: howtoFine (opcional) em mouse/teclado; howto em toque (e como padrão)
+    var howtoRaw = isFinePointer() ? lookup('howtoFine') : null;
+    if (howtoRaw == null) howtoRaw = lookup('howto');
+    if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
+    var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
+    var day = GAME.day || window.__DAY__ || 0;
+    var eyebrow = GAME.eyebrow || (day > 0 ? tr('dayOf', { n: day }) : '');
+    var bestHtml = isEndless
+      ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
+      : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
+    var title = lookup('title'), tagline = lookup('tagline');
+    ui.innerHTML =
+      '<div class="ov title">' +
+        '<a class="top-link" href="../">' + esc(tr('allGames')) + '</a>' +
+        '<div class="card">' +
+          (eyebrow ? '<div class="eyebrow">' + esc(eyebrow) + '</div>' : '') +
+          '<h1>' + esc(title || 'Jogo') + '</h1>' +
+          '<p class="tagline">' + esc(tagline || '') + '</p>' +
+          (howto ? '<ul class="howto">' + howto + '</ul>' : '') +
+          '<button class="btn" type="button" data-act="play">' + esc(tr('play')) + '</button>' +
+          '<div class="best">' + bestHtml + '</div>' +
+        '</div>' +
+        langSwitchHtml() +
+      '</div>';
+  }
+
+  function showEnd() {
+    overlayShown = true;
+    var won = endReason === 'won';
+    var label = lookup('scoreLabel') || tr('scoreLabel');
+    if (isEndless) {
+      // fim de partida endless: andar alcançado em destaque, recorde de andar/pontos, botão de jogar de novo
+      var eBest = newBest
+        ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+        : '<div class="best">' + esc(tr('lvlRec', { n: lvlBest, pts: best })) + '</div>';
+      var eMsg = endMsg ? fmtMsg(endMsg) : tr('loseMsg');
+      ui.innerHTML =
+        '<div class="ov end lose endless">' +
+          '<div class="card">' +
+            '<div class="big">' + (GAME.loseEmoji || '💥') + '</div>' +
+            '<div class="lvl-lbl">' + esc(tr('lvlReached', { n: '' }).trim()) + '</div>' +
+            '<div class="lvl-big">' + lvl + '</div>' +
+            '<p class="msg">' + esc(eMsg) + '</p>' +
+            '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+            eBest +
+            '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+            '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+          '</div>' +
+          langSwitchHtml() +
+        '</div>';
+      return;
+    }
+    var bestHtml = newBest
+      ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+      : '<div class="best">' + esc(tr('best')) + ' <b>' + best + '</b></div>';
+    var emoji = won ? (GAME.winEmoji || '🏆') : (GAME.loseEmoji || '💥');
+    var h2 = won ? (lookup('winTitle') || tr('winTitle')) : (lookup('loseTitle') || tr('loseTitle'));
+    var msg = endMsg ? fmtMsg(endMsg) : (won ? tr('winMsg') : tr('loseMsg'));
+    ui.innerHTML =
+      '<div class="ov end ' + (won ? 'win' : 'lose') + '">' +
+        '<div class="card">' +
+          '<div class="big">' + emoji + '</div>' +
+          '<h2>' + esc(h2) + '</h2>' +
+          '<p class="msg">' + esc(msg) + '</p>' +
+          '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+          bestHtml +
+          '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+          '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+        '</div>' +
+        langSwitchHtml() +
+      '</div>';
+  }
+
+  function startRun() {
+    if (!GAME) return;
+    Sfx.resume(); Sfx.click();
+    elapsed = 0; score = 0; api.score = 0; api.time = 0;
+    newBest = false; overlayShown = false; endReason = ''; endMsg = '';
+    keysJust = Object.create(null);
+    ptr.downJust = false; ptr.upJust = false; ptr.swipe = null;
+    prevAct = false;
+    fx.clear();
+    if (ui) ui.innerHTML = '';
+    state = 'playing'; api.state = 'playing';
+    if (isEndless) {
+      // semente da partida: nova a cada run, misturada com a conta (mesma conta + mesmo contador = mesma sequência)
+      runCounter++;
+      runSeed = Endless.hash(((Date.now() & 0x7fffffff) ^ strHash(accId())) >>> 0, (runCounter * 2654435761) >>> 0);
+      levelsCleared = 0; bannerT = 0; bannerTitle = ''; bannerSub = '';
+      lvlBestStart = lvlBest; scoreBestStart = best;
+      prepLevel(1);
+      if (typeof GAME.reset === 'function') GAME.reset(api);
+      if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, 1, lvlRng);
+      var rec0 = acctRecord({ level: 1, score: 0 });
+      if (rec0 && rec0.level > lvlBest) lvlBest = rec0.level;
+      if (api.endless) api.endless.best = lvlBest;
+    } else if (typeof GAME.reset === 'function') GAME.reset(api);
+    syncPauseBtn();
+    last = performance.now();
+  }
+
+  function showPause() {
+    overlayShown = true;
+    ui.innerHTML = '<div class="ov paused"><div class="card"><h2>' + esc(tr('paused')) + '</h2><button class="btn" type="button" data-act="resume">' + esc(tr('resume')) + '</button></div></div>';
+  }
+  function pause() {
+    if (state !== 'playing') return;
+    state = 'paused'; api.state = 'paused';
+    showPause();
+    syncPauseBtn();
+  }
+  function resume() {
+    if (state !== 'paused') return;
+    if (ui) ui.innerHTML = '';
+    overlayShown = false;
+    state = 'playing'; api.state = 'playing';
+    syncPauseBtn();
+    last = performance.now();
+    Sfx.click();
+  }
+  function syncPauseBtn() {
+    if (pauseBtn) pauseBtn.classList.toggle('show', state === 'playing');
+  }
+
+  function doEnd(won, msg, vars) {
+    state = won ? 'won' : 'lost'; api.state = state;
+    endReason = state;
+    endMsg = normMsg(msg, vars);
+    syncPauseBtn();
+    if (isEndless) {
+      // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
+      var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
+      if (rec && rec.level > lvlBest) lvlBest = rec.level;
+      var newLvlRec = lvl > lvlBestStart;
+      var newPtsRec = score > scoreBestStart && score > 0;
+      newBest = newLvlRec || newPtsRec;
+      if (score > best) { best = score; api.best = best; }
+      storeSet('caio365.' + slug() + '.best', best);
+      if (api.endless) api.endless.best = lvlBest;
+    } else {
+      newBest = score > best;
+      if (newBest) { best = score; api.best = best; storeSet('caio365.' + slug() + '.best', best); }
+      acctRecord({ score: score, run: 1, points: score });
+    }
+    overlayShown = false;
+    var delay = GAME.outroDelay == null ? 0.55 : GAME.outroDelay;
+    endAt = performance.now() + delay * 1000;
+    if (won) Sfx.win(); else Sfx.lose();
+    if (navigator.vibrate) { try { navigator.vibrate(won ? [25, 40, 35] : 120); } catch (e) {} }
+  }
+
+  function onUiClick(e) {
+    var tgEl = e.target && e.target.closest ? e.target.closest('[data-lang]') : null;
+    if (tgEl) { setLang(tgEl.getAttribute('data-lang')); return; }
+    var el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+    if (el) {
+      var a = el.getAttribute('data-act');
+      if (a === 'play' || a === 'again') startRun();
+      else if (a === 'resume') resume();
+      return;
+    }
+    if (e.target && e.target.closest && e.target.closest('a')) return;
+    if (state === 'title' || ((state === 'won' || state === 'lost') && overlayShown)) startRun();
+  }
+
+  function updateSndBtn() {
+    if (!sndBtn) return;
+    sndBtn.textContent = Sfx.on ? '🔊' : '🔇';
+    sndBtn.setAttribute('aria-pressed', Sfx.on ? 'true' : 'false');
+  }
+
+  // ---------- loop ----------
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+
+  function render() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = GAME.bg || '#070912';
+    ctx.fillRect(0, 0, W, H);
+    var sx = 0, sy = 0;
+    if (fx.shakeAmt > 0.15) { sx = rand(-fx.shakeAmt, fx.shakeAmt); sy = rand(-fx.shakeAmt, fx.shakeAmt); }
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (typeof GAME.draw === 'function') GAME.draw(ctx, api);
+    drawFx(ctx);
+    ctx.restore();
+    if (fx.flashAlpha > 0.01) {
+      ctx.globalAlpha = Math.min(1, fx.flashAlpha);
+      ctx.fillStyle = fx.flashColor || '#fff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+    drawBanner(ctx);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!last) last = now;
+    var dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    frameNo++; api.frame = frameNo;
+    beginFrame();
+    if (state === 'playing') {
+      elapsed += dt; api.time = elapsed;
+      if (bannerT > 0) bannerT = Math.max(0, bannerT - dt);   // banner do andar novo congela a update; o draw continua
+      else if (typeof GAME.update === 'function') GAME.update(dt, api);
+    }
+    if (state === 'paused' && bannerT > 0) bannerT = Math.max(0, bannerT - dt);
+    if (state !== 'paused') updateFx(dt);
+    render();
+    if ((state === 'won' || state === 'lost') && !overlayShown && performance.now() >= endAt) showEnd();
+    clearEdges();
+  }
+
+  // ---------- boot ----------
+  function boot(game) {
+    GAME = game || {};
+    canvas = document.getElementById('c');
+    ui = document.getElementById('ui');
+    sndBtn = document.getElementById('snd');
+    pauseBtn = document.getElementById('pause');
+    ctx = canvas.getContext('2d');
+    resize();
+    api.id = GAME.id || 'jogo';
+    api.slug = (typeof window !== 'undefined' && window.__SLUG__) || GAME.slug || api.id;   // pasta do jogo no site (chave da Conta 365 e do hub)
+    Sfx.on = storeGet('caio365.sound', '1') !== '0';
+    updateSndBtn();
+    api.lang = hasI18n() ? detectLang() : 'pt-BR';
+    applyDocLang();
+    best = parseInt(storeGet('caio365.' + api.slug + '.best', '0'), 10) || 0;
+    // recorde antigo gravado pelo id do GAME (antes do slug) também conta na migração
+    if (api.id !== api.slug) best = Math.max(best, parseInt(storeGet('caio365.' + api.id + '.best', '0'), 10) || 0);
+    isEndless = !!(GAME.endless === true && typeof GAME.buildLevel === 'function' && typeof Endless !== 'undefined');
+    var pe = acctProg();   // migra o recorde legado para a Conta 365 na primeira leitura
+    if (pe) { if (pe.level > lvlBest) lvlBest = pe.level; if (pe.score > best) best = pe.score; }
+    api.best = best;
+    if (isEndless) {
+      api.endless = {
+        level: 1, runSeed: 0, seed: 0, rng: null, D: 1, best: lvlBest, diff: Endless.diff,
+        next: function () { if (state === 'playing' && bannerT <= 0) doNextLevel(null, null); },
+        fail: function () { if (state === 'playing' && bannerT <= 0) doEnd(false, '', null); }
+      };
+      runSeed = Endless.hash(strHash(accId()), 0x365);   // semente decorativa do título (determinística)
+      prepLevel(1);
+    }
+
+    window.addEventListener('resize', resize);
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    ui.addEventListener('click', onUiClick);
+    sndBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      Sfx.on = !Sfx.on;
+      storeSet('caio365.sound', Sfx.on ? '1' : '0');
+      updateSndBtn();
+      if (Sfx.on) Sfx.click();
+    });
+    if (pauseBtn) pauseBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (state === 'playing') pause();
+      else if (state === 'paused') resume();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && state === 'playing') pause();
+    });
+
+    window.__micro = {
+      api: api, GAME: GAME,
+      get state() { return state; },
+      get score() { return score; },
+      get best() { return best; },
+      get level() { return lvl; },
+      get endless() { return api.endless; },
+      get banner() { return bannerT; },
+      get bannerTitle() { return bannerTitle; },
+      get bannerSub() { return bannerSub; }
+    };
+
+    try { if (typeof GAME.reset === 'function') GAME.reset(api); } catch (e) { console.error(e); }
+    if (isEndless) { try { GAME.buildLevel(api, 1, lvlRng); } catch (e) { console.error(e); } }
+    showTitle();
+    requestAnimationFrame(frame);
+  }
+
+  return { boot: boot, api: api, Sfx: Sfx, fx: fx };
+})();
+
+</script>
+<script>
+/* NÉVOA — Laboratório de estilos #3: silhueta/limbo (sombra projetada em neblina) × ritmo de digitação.
+   Modo endless: andares infinitos gerados por semente. Criaturas saem da névoa e caminham até sua lanterna.
+   Digite o nome de cada uma antes que cheguem: cada letra certa acende a lanterna e empurra a sombra para trás.
+   Exorcize todas as criaturas do andar para limpá-lo; 3 que chegam apagam sua chama e encerram a partida. */
+var GAME = (function () {
+  'use strict';
+
+  var W = 480, H = 800, TAU = Math.PI * 2;
+  var FONT = "'Trebuchet MS', 'Segoe UI', system-ui, sans-serif";
+  var HORIZON = 404;
+  var LANT_X = 234, LANT_Y = 596;               // pés do viajante
+  var LAMP_X = LANT_X + 25, LAMP_Y = LANT_Y - 31; // lanterna na mão
+  var CRE_Y0 = 400, CRE_Y1 = 552;               // caminho da criatura: horizonte → lanterna
+  var LIVES = 3, NEED_BASE = 2;
+  var INTRO_T = 0.55, PRE_T = 0.9, BANISH_T = 0.95, HIT_T = 0.95, END_T = 0.85;
+  var LETTER_PTS = 10, BANISH_PTS = 100, PUSH_BACK = 0.03, WRONG_PUSH = 0.02;
+  var DUR_MUL_FLOOR = 0.34;   // satura — permitido: piso de leitura humana (a sombra não fica mais rápida que isso)
+  var MIN_PUSHBACK = 0.012;   // satura — permitido: parâmetro secundário (cada letra sempre empurra um mínimo)
+  var SEC_PER_LETTER = 0.32;  // piso de tempo por letra: palavra longa nunca vira impossível de digitar
+
+  var INK = '#04070c';
+  var SKY_TOP = '#03060b', SKY_MID = '#0a1420', SKY_LOW = '#16283a';
+  var FOG_RGB = '150,176,200';
+  var MOON = '#dfe9ee', FLAME = '#ffd27a', FLAME_HI = '#fff2c8', EMBER = '#ff9a3c';
+  var COLD = '#bcd6e8', ALERT = '#ff8a7a';
+
+  // ================= i18n =================
+  var META = {
+    'pt-BR': {
+      title: 'Névoa',
+      tagline: 'Ritmo de digitação no limbo, em andares infinitos: digite o nome de cada criatura antes que a névoa a traga até você — e cada andar vem mais rápido.',
+      howto: [
+        '🌫️ Sombras saem da neblina e caminham na sua direção — cada andar traz mais criaturas, mais rápidas e de novos tipos.',
+        '⌨️ Digite o nome de cada uma — no teclado ou tocando nas letras.',
+        '🔥 Cada letra acende a lanterna e empurra a sombra para trás. Exorcize todas para limpar o andar; 3 que chegam apagam sua chama ali mesmo.'
+      ],
+      scoreLabel: 'pontos',
+      floor: 'ANDAR',
+      winTitle: 'A NÉVOA SE CALA',
+      clearTitle: 'ANDAR LIMPO',
+      loseTitle: 'A CHAMA APAGOU',
+      winMsg: 'Andar {n} limpo: {b} criaturas exorcizadas, {s} pontos.',
+      loseMsg: 'As sombras te alcançaram no andar {n}. Sua lanterna apagou.',
+      incoming: 'ALGO SE APROXIMA…',
+      banished: 'EXORCIZADA!',
+      flameOut: 'A CHAMA TREMULOU!',
+      hintFine: 'DIGITE NO TECLADO',
+      hintCoarse: 'TOQUE NAS LETRAS'
+    },
+    en: {
+      title: 'Mist',
+      tagline: 'Typing rhythm in the limbo, floor after floor: type each creature’s name before the fog brings it to you — and every floor comes faster.',
+      howto: [
+        '🌫️ Shadows come out of the haze and walk towards you — every floor brings more of them, faster, and new kinds.',
+        '⌨️ Type the name of each one — on your keyboard or by tapping the letters.',
+        '🔥 Every letter lights up your lantern and pushes the shadow back. Banish them all to clear the floor; 3 that reach you snuff your flame right there.'
+      ],
+      scoreLabel: 'points',
+      floor: 'FLOOR',
+      winTitle: 'THE MIST FALLS SILENT',
+      clearTitle: 'FLOOR CLEARED',
+      loseTitle: 'YOUR FLAME WENT OUT',
+      winMsg: 'Floor {n} cleared: {b} creatures banished, {s} points.',
+      loseMsg: 'The shadows reached you on floor {n}. Your lantern went dark.',
+      incoming: 'SOMETHING STIRS…',
+      banished: 'BANISHED!',
+      flameOut: 'YOUR FLAME FLICKERS!',
+      hintFine: 'TYPE ON YOUR KEYBOARD',
+      hintCoarse: 'TAP THE LETTERS'
+    },
+    es: {
+      title: 'Neblina',
+      tagline: 'Ritmo de escritura en el limbo, piso tras piso: escribe el nombre de cada criatura antes de que la niebla la traiga hasta ti — y cada piso llega más rápido.',
+      howto: [
+        '🌫️ Sombras salen de la bruma y caminan hacia ti — cada piso trae más criaturas, más rápidas y de nuevos tipos.',
+        '⌨️ Escribe el nombre de cada una — en el teclado o tocando las letras.',
+        '🔥 Cada letra enciende tu farol y empuja la sombra hacia atrás. Exorcízalas todas para limpiar el piso; 3 que te alcancen apagan tu llama ahí mismo.'
+      ],
+      scoreLabel: 'puntos',
+      floor: 'PISO',
+      winTitle: 'LA NIEBLA CALLA',
+      clearTitle: 'PISO LIMPIO',
+      loseTitle: 'TU LLAMA SE APAGÓ',
+      winMsg: 'Piso {n} limpio: {b} criaturas exorcizadas, {s} puntos.',
+      loseMsg: 'Las sombras te alcanzaron en el piso {n}. Tu farol se apagó.',
+      incoming: 'ALGO SE ACERCA…',
+      banished: '¡EXORCIZADA!',
+      flameOut: '¡TU LLAMA TIEMBLA!',
+      hintFine: 'ESCRIBE EN EL TECLADO',
+      hintCoarse: 'TOCA LAS LETRAS'
+    }
+  };
+
+  // criaturas em ordem de desbloqueio (Endless.unlockAt); dur = segundos do horizonte até a lanterna
+  var KINDS = [
+    { id: 'crow', dur: 7.6, chest: -64 },
+    { id: 'wolf', dur: 6.8, chest: -66 },
+    { id: 'shade', dur: 7.2, chest: -66 },
+    { id: 'witch', dur: 6.5, chest: -60 },
+    { id: 'wraith', dur: 6.7, chest: -84 }
+  ];
+  var WORDS = {
+    'pt-BR': { crow: 'CORVO', shade: 'SOMBRA', wolf: 'LOBO', witch: 'BRUXA', wraith: 'ESPECTRO' },
+    en: { crow: 'CROW', shade: 'SHADE', wolf: 'WOLF', witch: 'WITCH', wraith: 'WRAITH' },
+    es: { crow: 'CUERVO', shade: 'SOMBRA', wolf: 'LOBO', witch: 'BRUJA', wraith: 'ESPECTRO' }
+  };
+  function wordsOf(lang) { return WORDS[lang] || WORDS.en; }
+
+  // ================= teclado na tela (ponteiro grosso) =================
+  var KB_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+  var KB = [];
+  (function () {
+    var kw = 40, kh = 40, gx = 4, gy = 5, y0 = 656;
+    for (var r = 0; r < KB_ROWS.length; r++) {
+      var row = KB_ROWS[r], n = row.length;
+      for (var i = 0; i < n; i++) {
+        var cx = W / 2 + (i - (n - 1) / 2) * (kw + gx);
+        KB.push({ ch: row[i], x: cx - kw / 2, y: y0 + r * (kh + gy), w: kw, h: kh });
+      }
+    }
+  })();
+  function kbKeyAt(x, y) {
+    for (var i = 0; i < KB.length; i++) {
+      var k = KB[i];
+      if (x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h) return k.ch;
+    }
+    return null;
+  }
+
+  // ================= cenário procedural (determinístico) =================
+  function lcg(seed) {
+    var s = seed >>> 0;
+    return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  var STARS = [], FOGS = [], DUST = [];
+  (function () {
+    var r = lcg(20261227), i;
+    for (i = 0; i < 42; i++) STARS.push({ x: r() * W, y: 66 + r() * 270, rad: 0.6 + r() * 1.4, ph: r() * TAU, sp: 0.8 + r() * 1.6 });
+    for (i = 0; i < 9; i++) FOGS.push({ layer: 0, x: r() * (W + 320), y: 352 + r() * 44, rx: 110 + r() * 95, ry: 16 + r() * 16, sp: 6 + r() * 10, a: 0.07 + r() * 0.08 });
+    for (i = 0; i < 8; i++) FOGS.push({ layer: 1, x: r() * (W + 320), y: 430 + r() * 76, rx: 120 + r() * 105, ry: 14 + r() * 15, sp: -5 - r() * 9, a: 0.05 + r() * 0.065 });
+    for (i = 0; i < 9; i++) FOGS.push({ layer: 2, x: r() * (W + 320), y: 590 + r() * 170, rx: 130 + r() * 95, ry: 16 + r() * 14, sp: 4 + r() * 8, a: 0.04 + r() * 0.055 });
+    for (i = 0; i < 12; i++) DUST.push({ x: 150 + r() * 190, y: 500 + r() * 90, ph: r() * TAU, sp: 0.35 + r() * 0.5, rad: 0.8 + r() * 1.3 });
+  })();
+  // galhos secos: [ [x1,y1,x2,y2,lw], ... ] relativos à base (0,0), para cima = y negativo
+  var TREE = [
+    [0, 0, 2, -52, 6.5], [2, -52, -4, -100, 5.2], [-4, -100, 2, -146, 4], [2, -146, -6, -176, 2.6], [2, -146, 11, -172, 2.4],
+    [-1, -74, -26, -96, 3.2], [-26, -96, -36, -124, 2.2], [-26, -96, -22, -122, 1.8],
+    [0, -98, 24, -118, 3], [24, -118, 34, -146, 2.1], [24, -118, 16, -142, 1.6],
+    [-4, -124, -20, -140, 2], [-6, -60, 14, -76, 2.2]
+  ];
+  function drawTree(c, x, base, sc, flip) {
+    c.save(); c.translate(x, base); c.scale(flip * sc, sc);
+    c.strokeStyle = INK; c.lineCap = 'round';
+    for (var i = 0; i < TREE.length; i++) {
+      var s = TREE[i];
+      c.lineWidth = s[4]; c.beginPath(); c.moveTo(s[0], s[1]); c.lineTo(s[2], s[3]); c.stroke();
+    }
+    c.restore();
+  }
+
+  // ================= estado =================
+  var S = null;
+  var API = null;
+
+  function langKey() { return API && WORDS[API.lang] ? API.lang : 'en'; }
+
+  function reset(api) {
+    API = api;
+    S = {
+      score: 0, lives: LIVES, banished: 0, spawn: 0,
+      phase: 'pre', t: 0, time: 0,
+      cur: null, wrongT: 0, keyFlash: null,
+      motes: [], floats: [],
+      coarse: api.pointer === 'coarse',
+      coarseT: 0,
+      // andar atual (preenchido em buildLevel pelo motor endless)
+      lvl: 1, need: NEED_BASE + 1, kinds: 1, durMul: 1, pushBack: PUSH_BACK, wrongPush: WRONG_PUSH,
+      queue: [], qi: 0, rng: null
+    };
+  }
+
+  // ---- geração procedural (modo endless) ----
+  // parâmetros do andar: need (exorcismos para limpar, sem teto), kinds (tipos liberados),
+  // durMul (velocidade das sombras, com piso de leitura), pushBack (acerto empurra menos) e wrongPush (erro empurra mais).
+  function floorParams(level) {
+    // Endless.unlocked(level, n) devolve QUANTOS dos n padrões já estão liberados no andar (1, 2, 4, 7, 11…)
+    var nKinds = (typeof Endless !== 'undefined') ? Endless.unlocked(level, KINDS.length) : Math.min(KINDS.length, 1 + Math.floor(level / 3));
+    nKinds = Math.max(1, Math.min(KINDS.length, nKinds));
+    return {
+      need: NEED_BASE + Math.ceil(level * 0.75),
+      durMul: Math.max(DUR_MUL_FLOOR, Math.pow(0.94, level - 1)),                  // satura — permitido: piso de leitura humana
+      pushBack: Math.max(MIN_PUSHBACK, PUSH_BACK * Math.pow(0.975, level - 1)),    // satura — permitido: parâmetro secundário (o principal é need)
+      wrongPush: WRONG_PUSH * (1 + 0.06 * (level - 1)),
+      kinds: nKinds
+    };
+  }
+  // fila de criaturas do andar, sorteada pelo rng do andar: tipo (entre os liberados) e duração
+  function buildQueue(level, rng, lang) {
+    var P = floorParams(level), words = wordsOf(lang), avail = KINDS.slice(0, P.kinds), q = [], prev = -1;
+    for (var k = 0; k < P.need; k++) {
+      var idx = rng.int(avail.length);
+      if (avail.length > 1 && idx === prev) idx = (idx + 1 + rng.int(avail.length - 1)) % avail.length;
+      prev = idx;
+      var kd = avail[idx];
+      var base = Math.max(kd.dur * P.durMul, words[kd.id].length * SEC_PER_LETTER);   // satura — permitido: piso de leitura (cada letra precisa de um tempo mínimo)
+      q.push({ kind: kd.id, idx: idx, dur: base * rng.range(0.95, 1.08) });
+    }
+    return q;
+  }
+  function buildLevel(api, level, rng) {
+    if (api) API = api;
+    if (!S) reset(api);
+    var P = floorParams(level);
+    S.lvl = level; S.need = P.need; S.kinds = P.kinds; S.durMul = P.durMul;
+    S.pushBack = P.pushBack; S.wrongPush = P.wrongPush; S.rng = rng;
+    S.queue = buildQueue(level, rng, langKey()); S.qi = 0;
+    S.lives = LIVES; S.banished = 0; S.spawn = 0; S.cur = null; S.wrongT = 0; S.keyFlash = null;
+    S.motes.length = 0; S.floats.length = 0;
+    S.phase = 'pre'; S.t = 0;
+    if (api && api.fx) api.fx.clear();
+  }
+
+  function addMote(x, y, vx, vy, life, rad, col, g) {
+    if (S.motes.length > 140) S.motes.shift();
+    S.motes.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, r: rad, col: col, g: g || 0 });
+  }
+  function addFloat(x, y, text, col, size) {
+    // evita empilhar números iguais (+10, +10…) no mesmo ponto
+    var ox = x, oy = y;
+    for (var k = 0; k < 5; k++) {
+      var busy = false;
+      for (var i = 0; i < S.floats.length; i++) {
+        var f = S.floats[i];
+        if (Math.abs(f.x - ox) < 30 && Math.abs(f.y - oy) < 18) { busy = true; break; }
+      }
+      if (!busy) break;
+      ox = x + ((k % 2 === 0 ? 1 : -1) * 28) * (1 + ((k / 2) | 0));
+      oy = y - 7 * (k + 1);
+    }
+    S.floats.push({ x: ox, y: oy, text: text, col: col, size: size || 20, life: 0.9, max: 0.9 });
+  }
+
+  function burstPale(x, y, n) {
+    var cols = ['#ffe9c0', '#cfe6f5', '#ffd27a', '#eef7ff'];
+    for (var i = 0; i < n; i++) {
+      var a = API.rand(1) * TAU, v = 30 + API.rand(1) * 150;
+      addMote(x + (API.rand(1) - 0.5) * 16, y + (API.rand(1) - 0.5) * 16, Math.cos(a) * v, Math.sin(a) * v - 35, 0.5 + API.rand(1) * 0.55, 1.4 + API.rand(1) * 2.0, cols[(API.rand(1) * cols.length) | 0], -38);
+    }
+  }
+  function burstDark(x, y, n) {
+    var cols = ['#ff8a5c', '#c23a2a', '#5a1414', '#2a0a0a'];
+    for (var i = 0; i < n; i++) {
+      var a = API.rand(1) * TAU, v = 40 + API.rand(1) * 170;
+      addMote(x + (API.rand(1) - 0.5) * 12, y + (API.rand(1) - 0.5) * 12, Math.cos(a) * v, Math.sin(a) * v - 30, 0.45 + API.rand(1) * 0.5, 1.5 + API.rand(1) * 2.4, cols[(API.rand(1) * cols.length) | 0], 130);
+    }
+  }
+  function burstWarm(x, y, n) {
+    var cols = ['#ffe9c0', '#ffd27a', '#fff2c8'];
+    for (var i = 0; i < n; i++) {
+      var a = -Math.PI / 2 + (API.rand(1) - 0.5) * 2.2, v = 30 + API.rand(1) * 80;
+      addMote(x + (API.rand(1) - 0.5) * 8, y + (API.rand(1) - 0.5) * 8, Math.cos(a) * v, Math.sin(a) * v, 0.3 + API.rand(1) * 0.35, 1.0 + API.rand(1) * 1.4, cols[(API.rand(1) * cols.length) | 0], -20);
+    }
+  }
+
+  function nextCreature() {
+    if (!S.queue || S.qi >= S.queue.length) {
+      // segurança: a fila do andar acabou antes da hora (não deve acontecer) — completa com o gerador do andar
+      var extra = buildQueue(S.lvl, S.rng, langKey());
+      S.queue = extra; S.qi = 0; S.need = S.banished + extra.length;
+    }
+    var q = S.queue[S.qi++];
+    S.spawn++;
+    var w = wordsOf(langKey())[q.kind];
+    S.cur = { kind: q.kind, chest: KINDS[q.idx].chest, word: w, typed: 0, dist: 0, age: 0, dur: q.dur, seed: API.rand(1) * TAU };
+    S.phase = 'intro'; S.t = 0;
+    API.sfx.tone(140, 0.7, { type: 'sine', vol: 0.09, slide: 0.55 });
+    API.sfx.noise(0.55, { vol: 0.045, filter: 420 });
+  }
+
+  function creatureScreen(cur) {
+    var p = Math.max(0, Math.min(1, cur.dist));
+    var e = Math.pow(p, 1.45);
+    var y = API.lerp(CRE_Y0, CRE_Y1, e);
+    var s = API.lerp(0.26, 1.12, Math.pow(p, 1.3));
+    var x = W / 2 + Math.sin(cur.age * 0.85 + cur.seed) * 11 * p;
+    return { p: p, x: x, y: y, s: s };
+  }
+
+  function handleLetter(ch) {
+    if (!S || !API || API.state !== 'playing' || !S.cur) return;
+    if (S.phase !== 'approach' && S.phase !== 'intro') return;
+    var cur = S.cur, w = cur.word, i = cur.typed;
+    if (ch === w[i]) {
+      cur.typed++;
+      S.score += LETTER_PTS; API.setScore(S.score);
+      API.sfx.tone(300 + i * 46 + ((S.spawn - 1) % 5) * 16, 0.075, { type: 'triangle', vol: 0.17 });
+      burstWarm(LAMP_X, LAMP_Y, 4);
+      addFloat(LAMP_X + 26, LAMP_Y - 18, '+' + LETTER_PTS, FLAME, 18);
+      if (cur.typed >= w.length) {
+        banishCreature();
+      } else {
+        cur.dist = Math.max(0, cur.dist - (S.pushBack || PUSH_BACK));
+        cur.age = cur.dist * cur.dur;
+      }
+    } else {
+      S.wrongT = 0.3;
+      API.sfx.tone(96, 0.14, { type: 'sawtooth', vol: 0.11 });
+      API.fx.shake(3);
+      cur.dist = Math.min(1, cur.dist + (S.wrongPush || WRONG_PUSH));
+      cur.age = cur.dist * cur.dur;
+      if (cur.dist >= 1) creatureReaches();   // martelar letra errada empurra a sombra até a lanterna: apaga a chama
+    }
+  }
+
+  function banishCreature() {
+    var cur = S.cur, P = creatureScreen(cur);
+    var spare = Math.max(0, Math.round((1 - cur.dist) * 100 / 5) * 5);
+    var bonus = BANISH_PTS + spare;
+    S.score += bonus; API.setScore(S.score);
+    S.banished++;
+    S.phase = 'banish'; S.t = 0;
+    burstPale(P.x, P.y + cur.chest * P.s, 30);
+    addFloat(P.x, P.y + (cur.chest - 44) * P.s, '+' + bonus, FLAME, 30);
+    API.fx.flash('#cfe6f5', 0.38);
+    API.fx.shake(4);
+    API.sfx.tone(523.25, 0.14, { type: 'sine', vol: 0.16 });
+    API.sfx.tone(659.25, 0.14, { type: 'sine', vol: 0.15, delay: 0.07 });
+    API.sfx.tone(783.99, 0.16, { type: 'sine', vol: 0.15, delay: 0.14 });
+    API.sfx.tone(1046.5, 0.34, { type: 'sine', vol: 0.16, delay: 0.21 });
+    API.sfx.noise(0.35, { vol: 0.05, filter: 2400 });
+  }
+
+  function creatureReaches() {
+    var cur = S.cur;
+    S.lives--;
+    S.phase = 'hit'; S.t = 0;
+    burstDark(LAMP_X, LAMP_Y, 26);
+    API.fx.shake(12);
+    API.fx.flash('#6a1414', 0.45);
+    API.sfx.hit();
+    API.sfx.tone(82, 0.55, { type: 'sawtooth', vol: 0.2, slide: 0.45 });
+    API.sfx.noise(0.35, { vol: 0.14, filter: 600 });
+    addFloat(LAMP_X, LAMP_Y - 30, '-1', ALERT, 30);
+    void cur;
+  }
+
+  function afterCreature() {
+    if (S.lives <= 0) { S.phase = 'losePending'; S.t = 0; return; }
+    if (S.banished >= S.need) { S.phase = 'wonPending'; S.t = 0; API.sfx.win(); return; }
+    nextCreature();
+  }
+
+  function update(dt, api) {
+    API = api;
+    S.coarse = api.pointer === 'coarse';
+    S.time += dt;
+    if (S.wrongT > 0) S.wrongT = Math.max(0, S.wrongT - dt);
+    if (S.keyFlash) { S.keyFlash.t -= dt; if (S.keyFlash.t <= 0) S.keyFlash = null; }
+
+    // partículas e textos flutuantes
+    var i, m;
+    for (i = S.motes.length - 1; i >= 0; i--) {
+      m = S.motes[i]; m.life -= dt;
+      if (m.life <= 0) { S.motes.splice(i, 1); continue; }
+      m.vy += m.g * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.vx *= (1 - 1.1 * dt); m.vy *= (1 - 0.5 * dt);
+    }
+    for (i = S.floats.length - 1; i >= 0; i--) {
+      var f = S.floats[i]; f.life -= dt; f.y -= 46 * dt;
+      if (f.life <= 0) S.floats.splice(i, 1);
+    }
+
+    // toque no teclado da tela
+    if (S.coarse && api.input.tap) {
+      var hit = kbKeyAt(api.input.tap.x, api.input.tap.y);
+      if (hit) pressKey(hit);
+    }
+
+    S.t += dt;
+    switch (S.phase) {
+      case 'pre':
+        if (S.t >= PRE_T) nextCreature();
+        break;
+      case 'intro':
+        if (S.t >= INTRO_T) { S.phase = 'approach'; S.t = 0; }
+        break;
+      case 'approach': {
+        var cur = S.cur;
+        cur.age += dt;
+        cur.dist = cur.age / cur.dur;
+        if (cur.dist >= 1) { cur.dist = 1; creatureReaches(); }
+        break;
+      }
+      case 'banish':
+        if (S.t >= BANISH_T) {
+          if (S.lives <= 0) { S.phase = 'losePending'; S.t = 0; }
+          else if (S.banished >= S.need) { S.phase = 'wonPending'; S.t = 0; api.sfx.win(); }
+          else nextCreature();
+        }
+        break;
+      case 'hit':
+        if (S.t >= HIT_T) { S.cur = null; afterCreature(); }
+        break;
+      case 'wonPending':
+        if (S.t >= END_T) {
+          S.phase = 'done'; S.cur = null;
+          api.win(api.t('winMsg', { n: S.lvl, b: S.banished, s: S.score }));
+        }
+        break;
+      case 'losePending':
+        if (S.t >= END_T) {
+          S.phase = 'done';
+          api.lose(api.t('loseMsg', { n: S.lvl }));
+        }
+        break;
+    }
+  }
+
+  function pressKey(ch) {
+    if (!S) return;
+    S.keyFlash = { ch: ch, t: 0.16 };
+    handleLetter(ch);
+  }
+
+  // evento de teclado físico (letras A–Z) — o motor só cobre setas/espaço/WASD.
+  // Fica em fase de captura: durante a partida a letra é do jogo (o "P" do ESPECTRO digita, não pausa; pausa = Esc).
+  function onDocKey(e) {
+    if (!e || e.repeat) return;
+    if (!API || API.state !== 'playing') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var code = e.code || '';
+    var m = /^Key([A-Z])$/.exec(code);
+    var ch = m ? m[1] : '';
+    if (!ch && e.key && /^[a-zA-Z]$/.test(e.key)) ch = e.key.toUpperCase();
+    if (!ch) return;
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    if (e.preventDefault) e.preventDefault();
+    pressKey(ch);
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('keydown', onDocKey, true);
+
+  // ================= desenho =================
+  function rrect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+  }
+  function radial(c, x, y, r0, r1, stops) {
+    var g = c.createRadialGradient(x, y, r0, x, y, r1);
+    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    return g;
+  }
+  function spaced(c, text, x, y, gap, align) {
+    // texto com espaçamento manual (independe de ctx.letterSpacing)
+    var total = 0, i, n = text.length;
+    for (i = 0; i < n; i++) total += c.measureText(text[i]).width + (i < n - 1 ? gap : 0);
+    var px = align === 'center' ? x - total / 2 : x;
+    c.textAlign = 'left';
+    for (i = 0; i < n; i++) {
+      c.fillText(text[i], px, y);
+      px += c.measureText(text[i]).width + gap;
+    }
+    return total;
+  }
+
+  function drawSky(c, tt) {
+    var g = c.createLinearGradient(0, 0, 0, HORIZON + 20);
+    g.addColorStop(0, SKY_TOP); g.addColorStop(0.55, SKY_MID); g.addColorStop(1, SKY_LOW);
+    c.fillStyle = g; c.fillRect(0, 0, W, HORIZON + 20);
+    // estrelas
+    for (var i = 0; i < STARS.length; i++) {
+      var st = STARS[i];
+      var tw = 0.35 + 0.35 * Math.sin(tt * st.sp + st.ph);
+      c.globalAlpha = Math.max(0.08, tw);
+      c.fillStyle = i % 7 === 0 ? '#ffe9c0' : '#d8e6f2';
+      c.beginPath(); c.arc(st.x, st.y, st.rad, 0, TAU); c.fill();
+    }
+    c.globalAlpha = 1;
+    // lua
+    c.fillStyle = radial(c, 356, 190, 20, 150, [[0, 'rgba(190,215,235,0.34)'], [0.45, 'rgba(140,175,205,0.12)'], [1, 'rgba(140,175,205,0)']]);
+    c.fillRect(170, 10, 320, 360);
+    var mg = radial(c, 350, 180, 4, 60, [[0, '#f4fafc'], [0.55, MOON], [1, '#b9cdd8']]);
+    c.fillStyle = mg; c.beginPath(); c.arc(356, 190, 44, 0, TAU); c.fill();
+    // crateras suaves (gradiente radial, sem aspecto de mancha)
+    var cr = [[341, 174, 11], [369, 201, 8], [374, 172, 5], [349, 208, 4.5]];
+    for (var mi = 0; mi < cr.length; mi++) {
+      var crx = cr[mi][0], cry = cr[mi][1], crr = cr[mi][2];
+      c.fillStyle = radial(c, crx - crr * 0.25, cry - crr * 0.25, 1, crr, [[0, 'rgba(130,158,180,0.46)'], [0.7, 'rgba(150,176,196,0.30)'], [1, 'rgba(160,186,204,0.10)']]);
+      c.beginPath(); c.arc(crx, cry, crr, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1;
+      c.beginPath(); c.arc(crx, cry, crr, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+    }
+    // nuvem fina na frente da lua
+    c.fillStyle = radial(c, 340, 214, 10, 130, [[0, 'rgba(20,34,50,0.55)'], [1, 'rgba(20,34,50,0)']]);
+    c.save(); c.translate(340, 216); c.scale(1, 0.16); c.beginPath(); c.arc(0, 0, 130, 0, TAU); c.fill(); c.restore();
+    // colinas distantes
+    c.fillStyle = '#091320';
+    c.beginPath(); c.moveTo(0, 412);
+    c.quadraticCurveTo(40, 390, 92, 402); c.quadraticCurveTo(140, 410, 186, 396);
+    c.quadraticCurveTo(240, 408, 292, 394); c.quadraticCurveTo(350, 408, 404, 396);
+    c.quadraticCurveTo(448, 402, 480, 392); c.lineTo(480, 432); c.lineTo(0, 432); c.closePath(); c.fill();
+  }
+
+  function drawGround(c, tt) {
+    // chão
+    var g = c.createLinearGradient(0, HORIZON, 0, H);
+    g.addColorStop(0, '#0c1622'); g.addColorStop(0.4, '#070d16'); g.addColorStop(1, '#04070c');
+    c.fillStyle = g; c.fillRect(0, HORIZON, W, H - HORIZON);
+    // trilha em perspectiva até o horizonte
+    c.fillStyle = radial(c, W / 2, 420, 8, 420, [[0, 'rgba(120,150,178,0.30)'], [0.35, 'rgba(90,118,145,0.14)'], [1, 'rgba(70,95,120,0)']]);
+    c.save(); c.translate(W / 2, 430); c.scale(1, 0.62); c.beginPath(); c.arc(0, 0, 420, 0, TAU); c.fill(); c.restore();
+    c.fillStyle = 'rgba(150,180,205,0.07)';
+    c.beginPath(); c.moveTo(W / 2 - 10, HORIZON); c.lineTo(W / 2 + 10, HORIZON); c.lineTo(W / 2 + 150, H); c.lineTo(W / 2 - 150, H); c.closePath(); c.fill();
+    // linhas da trilha
+    c.strokeStyle = 'rgba(160,190,215,0.08)'; c.lineWidth = 1.2;
+    var lanes = [-1.2, -0.62, 0.62, 1.2];
+    for (var i = 0; i < lanes.length; i++) {
+      c.beginPath(); c.moveTo(W / 2 + lanes[i] * 14, HORIZON); c.lineTo(W / 2 + lanes[i] * 200, H); c.stroke();
+    }
+    // árvores secas emoldurando
+    drawTree(c, 44, 438, 1.0, 1);
+    drawTree(c, 440, 442, 0.86, -1);
+    // brilho do portal da névoa no horizonte
+    c.fillStyle = radial(c, W / 2, HORIZON + 4, 10, 250, [[0, 'rgba(176,205,226,0.55)'], [0.4, 'rgba(140,175,205,0.22)'], [1, 'rgba(140,175,205,0)']]);
+    c.save(); c.translate(W / 2, HORIZON + 4); c.scale(1, 0.24); c.beginPath(); c.arc(0, 0, 250, 0, TAU); c.fill(); c.restore();
+    void tt;
+  }
+
+  function drawFog(c, tt, layer) {
+    for (var i = 0; i < FOGS.length; i++) {
+      var b = FOGS[i];
+      if (b.layer !== layer) continue;
+      var span = W + 320;
+      var x = ((b.x + b.sp * tt) % span + span) % span - 160;
+      var g = radial(c, 0, 0, 0, b.rx, [[0, 'rgba(' + FOG_RGB + ',' + b.a + ')'], [0.55, 'rgba(' + FOG_RGB + ',' + (b.a * 0.45) + ')'], [1, 'rgba(' + FOG_RGB + ',0)']]);
+      c.save(); c.translate(x, b.y); c.scale(1, b.ry / b.rx); c.fillStyle = g;
+      c.beginPath(); c.arc(0, 0, b.rx, 0, TAU); c.fill(); c.restore();
+    }
+  }
+
+  // ---------- silhuetas das criaturas (origem nos pés, para cima = y negativo) ----------
+  function glowEyes(c, pts, hot) {
+    var col = hot ? '255,150,100' : '190,230,255';
+    for (var i = 0; i < pts.length; i++) {
+      var e = pts[i];
+      c.fillStyle = radial(c, e[0], e[1], 0, e[2] * 3.4, [[0, 'rgba(' + col + ',0.62)'], [0.5, 'rgba(' + col + ',0.2)'], [1, 'rgba(' + col + ',0)']]);
+      c.beginPath(); c.arc(e[0], e[1], e[2] * 3.4, 0, TAU); c.fill();
+      c.fillStyle = hot ? '#ffe1c8' : '#f0fbff';
+      c.beginPath(); c.arc(e[0], e[1], e[2], 0, TAU); c.fill();
+    }
+  }
+  function drawCrow(c, hot) {
+    c.fillStyle = SIL;
+    // asas abertas
+    c.beginPath(); c.moveTo(-10, -70); c.quadraticCurveTo(-46, -108, -94, -102); c.quadraticCurveTo(-74, -88, -82, -68);
+    c.quadraticCurveTo(-62, -76, -54, -56); c.quadraticCurveTo(-40, -62, -28, -48); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(10, -70); c.quadraticCurveTo(46, -108, 94, -102); c.quadraticCurveTo(74, -88, 82, -68);
+    c.quadraticCurveTo(62, -76, 54, -56); c.quadraticCurveTo(40, -62, 28, -48); c.closePath(); c.fill();
+    // cauda
+    c.beginPath(); c.moveTo(-14, -46); c.lineTo(-30, -2); c.lineTo(-12, -20); c.lineTo(0, 2); c.lineTo(12, -20); c.lineTo(30, -2); c.lineTo(14, -46); c.closePath(); c.fill();
+    // corpo, pescoço, cabeça e bico
+    c.beginPath(); c.ellipse(0, -62, 26, 31, 0, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(0, -95, 15, 14, 0, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(-6, -98); c.lineTo(0, -78); c.lineTo(6, -98); c.closePath(); c.fill();
+    // tufo na cabeça
+    c.beginPath(); c.moveTo(-4, -108); c.lineTo(-9, -120); c.lineTo(0, -110); c.lineTo(6, -121); c.lineTo(6, -107); c.closePath(); c.fill();
+    glowEyes(c, [[-6.5, -98, 2.4], [6.5, -98, 2.4]], hot);
+  }
+  function drawShade(c, hot) {
+    c.fillStyle = SIL;
+    c.beginPath();
+    c.moveTo(0, -124);
+    c.bezierCurveTo(20, -124, 30, -104, 27, -82);
+    c.bezierCurveTo(40, -64, 44, -38, 34, -16);
+    c.lineTo(42, 6); c.lineTo(26, -6); c.lineTo(20, 12); c.lineTo(8, -4); c.lineTo(0, 13);
+    c.lineTo(-8, -4); c.lineTo(-20, 12); c.lineTo(-26, -6); c.lineTo(-42, 6); c.lineTo(-34, -16);
+    c.bezierCurveTo(-44, -38, -40, -64, -27, -82);
+    c.bezierCurveTo(-30, -104, -20, -124, 0, -124);
+    c.closePath(); c.fill();
+    // garras enrolando dos lados
+    c.beginPath(); c.moveTo(-30, -72); c.quadraticCurveTo(-58, -60, -60, -32); c.quadraticCurveTo(-48, -46, -34, -44); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(30, -72); c.quadraticCurveTo(58, -60, 60, -32); c.quadraticCurveTo(48, -46, 34, -44); c.closePath(); c.fill();
+    // fiapos flutuando
+    c.beginPath(); c.moveTo(-40, -44); c.lineTo(-52, -34); c.lineTo(-40, -32); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(40, -44); c.lineTo(52, -34); c.lineTo(40, -32); c.closePath(); c.fill();
+    glowEyes(c, [[-10, -93, 2.8], [10, -93, 2.8]], hot);
+  }
+  function drawWolf(c, hot) {
+    c.fillStyle = SIL;
+    // orelhas
+    c.beginPath(); c.moveTo(-27, -106); c.lineTo(-21, -140); c.lineTo(-5, -112); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(27, -106); c.lineTo(21, -140); c.lineTo(5, -112); c.closePath(); c.fill();
+    // cabeça + focinho
+    c.beginPath(); c.ellipse(0, -98, 27, 24, 0, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(-16, -86); c.quadraticCurveTo(-14, -70, 0, -67); c.quadraticCurveTo(14, -70, 16, -86); c.closePath(); c.fill();
+    // juba/pescoço
+    c.beginPath(); c.ellipse(0, -68, 32, 25, 0, 0, TAU); c.fill();
+    // tronco e pernas dianteiras
+    c.beginPath(); c.moveTo(-32, -64); c.quadraticCurveTo(-36, -30, -30, 0); c.lineTo(-13, 0); c.quadraticCurveTo(-12, -22, -10, -30); c.lineTo(10, -30); c.quadraticCurveTo(12, -22, 13, 0); c.lineTo(30, 0); c.quadraticCurveTo(36, -30, 32, -64); c.closePath(); c.fill();
+    // patas
+    c.beginPath(); c.ellipse(-21, 0, 10, 5, 0, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(21, 0, 10, 5, 0, 0, TAU); c.fill();
+    // cauda
+    c.beginPath(); c.moveTo(28, -16); c.quadraticCurveTo(54, -12, 52, -46); c.quadraticCurveTo(46, -26, 30, -26); c.closePath(); c.fill();
+    glowEyes(c, [[-9.5, -102, 2.6], [9.5, -102, 2.6]], hot);
+  }
+  function drawWitch(c, hot) {
+    c.fillStyle = SIL;
+    // chapéu: aba + copa torta
+    c.beginPath(); c.moveTo(-48, -92); c.quadraticCurveTo(0, -108, 48, -92); c.quadraticCurveTo(30, -83, 0, -83); c.quadraticCurveTo(-30, -83, -48, -92); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-24, -91); c.quadraticCurveTo(-10, -114, -6, -140); c.quadraticCurveTo(2, -124, 12, -128); c.quadraticCurveTo(8, -110, 24, -91); c.closePath(); c.fill();
+    // cabeça
+    c.beginPath(); c.ellipse(0, -79, 15, 14, 0, 0, TAU); c.fill();
+    // capa esfarrapada
+    c.beginPath(); c.moveTo(-20, -67); c.quadraticCurveTo(-40, -40, -44, 0); c.lineTo(-32, 6); c.lineTo(-24, -2); c.lineTo(-16, 6); c.lineTo(-8, -2); c.lineTo(0, 6); c.lineTo(8, -2); c.lineTo(16, 6); c.lineTo(24, -2); c.lineTo(32, 6); c.lineTo(44, 0); c.quadraticCurveTo(40, -40, 20, -67); c.closePath(); c.fill();
+    // gola pontuda
+    c.beginPath(); c.moveTo(-25, -66); c.lineTo(0, -48); c.lineTo(25, -66); c.lineTo(12, -60); c.lineTo(0, -55); c.lineTo(-12, -60); c.closePath(); c.fill();
+    // braço estendido
+    c.beginPath(); c.moveTo(28, -58); c.quadraticCurveTo(48, -54, 54, -36); c.quadraticCurveTo(46, -42, 36, -40); c.closePath(); c.fill();
+    glowEyes(c, [[-6, -80, 2.3], [6, -80, 2.3]], hot);
+  }
+  function drawWraith(c, hot) {
+    c.fillStyle = SIL;
+    // capuz pontudo
+    c.beginPath(); c.moveTo(0, -162); c.bezierCurveTo(16, -148, 24, -128, 22, -110);
+    c.bezierCurveTo(34, -98, 30, -84, 22, -78); c.lineTo(8, -86); c.lineTo(0, -73); c.lineTo(-8, -86); c.lineTo(-22, -78);
+    c.bezierCurveTo(-30, -84, -34, -98, -22, -110); c.bezierCurveTo(-24, -128, -16, -148, 0, -162); c.closePath(); c.fill();
+    // tronco esfarrapado
+    c.beginPath(); c.moveTo(-22, -80); c.quadraticCurveTo(-26, -46, -22, -14); c.lineTo(-28, 10); c.lineTo(-14, -8); c.lineTo(-8, 12); c.lineTo(0, -8); c.lineTo(8, 12); c.lineTo(14, -8); c.lineTo(28, 10); c.lineTo(22, -14); c.quadraticCurveTo(26, -46, 22, -80); c.closePath(); c.fill();
+    // braços compridos com garras
+    c.beginPath(); c.moveTo(-22, -76); c.quadraticCurveTo(-42, -52, -40, -16); c.lineTo(-50, 4); c.lineTo(-42, -14); c.lineTo(-36, 2); c.lineTo(-32, -22); c.quadraticCurveTo(-32, -50, -16, -66); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(22, -76); c.quadraticCurveTo(42, -52, 40, -16); c.lineTo(50, 4); c.lineTo(42, -14); c.lineTo(36, 2); c.lineTo(32, -22); c.quadraticCurveTo(32, -50, 16, -66); c.closePath(); c.fill();
+    glowEyes(c, [[-5.5, -118, 2.5], [5.5, -118, 2.5]], hot);
+  }
+  var DRAWERS = { crow: drawCrow, shade: drawShade, wolf: drawWolf, witch: drawWitch, wraith: drawWraith };
+  var SIL = INK;
+
+  function drawCreature(c, cur, P, tt, alpha, tint) {
+    if (alpha <= 0.01) return;
+    var hot = P.p > 0.82;
+    var bob = Math.sin(tt * 2.1 + cur.seed) * 2.2;
+    var fn = DRAWERS[cur.kind];
+    if (!fn) return;
+    // halo de neblina atrás da silhueta (a luz fria que recorta a sombra)
+    var gy = P.y + cur.chest * P.s + bob;
+    c.save();
+    c.globalAlpha = alpha;
+    if (tint < 0.5) {
+      var g = radial(c, P.x, gy, 6, 150 * P.s + 30, [[0, 'rgba(168,198,222,' + (0.30 * alpha).toFixed(3) + ')'], [0.5, 'rgba(130,165,195,' + (0.12 * alpha).toFixed(3) + ')'], [1, 'rgba(120,150,180,0)']]);
+      c.save(); c.globalCompositeOperation = 'screen'; c.fillStyle = g; c.beginPath(); c.arc(P.x, gy, 150 * P.s + 30, 0, TAU); c.fill(); c.restore();
+    }
+    c.translate(P.x, P.y + bob);
+    c.scale(P.s, P.s);
+    // silhueta escura some conforme o tint sobe; a cópia clara aparece por cima
+    SIL = INK;
+    c.globalAlpha = alpha * (1 - tint);
+    if (c.globalAlpha > 0.01) fn(c, hot);
+    if (tint > 0.01) {
+      SIL = '#e6f4ff';
+      c.globalAlpha = alpha * Math.min(1, tint * 1.6) * 0.9;
+      fn(c, false);
+    }
+    c.restore();
+  }
+
+  // viajante da lanterna (silhueta pequena, de costas para nós)
+  function drawTraveler(c, tt, power, dim) {
+    var flick = dim ? (0.55 + 0.45 * Math.abs(Math.sin(tt * 21))) : 1;
+    // cone de luz subindo pela trilha
+    var R = 84 + 76 * power + Math.sin(tt * 5) * 5;
+    var ax = LAMP_X, ay = LAMP_Y;
+    c.save(); c.globalCompositeOperation = 'screen';
+    var cg = c.createLinearGradient(0, HORIZON, 0, ay);
+    cg.addColorStop(0, 'rgba(255,205,130,0)');
+    cg.addColorStop(1, 'rgba(255,205,130,' + ((0.10 + 0.12 * power) * flick).toFixed(3) + ')');
+    c.fillStyle = cg;
+    c.beginPath(); c.moveTo(ax - 10, ay); c.lineTo(ax + 10, ay);
+    c.lineTo(ax + 78 + 46 * power, HORIZON); c.lineTo(ax - 78 - 46 * power, HORIZON); c.closePath(); c.fill();
+    // halo quente
+    c.fillStyle = radial(c, ax, ay, 4, R, [[0, 'rgba(255,224,158,' + (0.62 * flick).toFixed(3) + ')'], [0.32, 'rgba(255,178,88,' + (0.26 * flick).toFixed(3) + ')'], [1, 'rgba(255,160,70,0)']]);
+    c.beginPath(); c.arc(ax, ay, R, 0, TAU); c.fill();
+    c.restore();
+
+    // silhueta do viajante
+    c.save(); c.translate(LANT_X, LANT_Y);
+    c.fillStyle = INK;
+    // capa
+    c.beginPath(); c.moveTo(-10, -44); c.quadraticCurveTo(-17, -22, -15, 0); c.lineTo(15, 0); c.quadraticCurveTo(17, -22, 10, -44); c.closePath(); c.fill();
+    // capuz
+    c.beginPath(); c.ellipse(0, -49, 9, 9.5, 0, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(-9, -46); c.quadraticCurveTo(0, -40, 9, -46); c.lineTo(8, -40); c.quadraticCurveTo(0, -35, -8, -40); c.closePath(); c.fill();
+    // braço com a lanterna
+    c.strokeStyle = INK; c.lineWidth = 6; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(8, -36); c.quadraticCurveTo(18, -36, 24, -44); c.stroke();
+    // bengala
+    c.lineWidth = 2.4; c.beginPath(); c.moveTo(-12, -34); c.lineTo(-16, 0); c.stroke();
+    c.restore();
+
+    // lanterna: alça, aro e chama
+    c.save(); c.strokeStyle = INK; c.lineWidth = 2.4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(ax, ay - 16); c.lineTo(ax, ay - 10); c.stroke();
+    // aro
+    c.fillStyle = INK; rrect(c, ax - 7, ay - 10, 14, 4, 2); c.fill();
+    rrect(c, ax - 6, ay + 7, 12, 4, 2); c.fill();
+    c.lineWidth = 1.8; c.beginPath(); c.moveTo(ax - 6, ay - 6); c.lineTo(ax - 6, ay + 7); c.moveTo(ax + 6, ay - 6); c.lineTo(ax + 6, ay + 7); c.stroke();
+    // chama
+    var fh = 1 + Math.sin(tt * 11) * 0.08 + (dim ? -0.25 : 0);
+    c.fillStyle = FLAME;
+    c.beginPath(); c.moveTo(ax, ay - 7 * fh); c.quadraticCurveTo(ax + 5.4, ay, ax, ay + 7); c.quadraticCurveTo(ax - 5.4, ay, ax, ay - 7 * fh); c.closePath(); c.fill();
+    c.fillStyle = FLAME_HI;
+    c.beginPath(); c.moveTo(ax, ay - 2.5 * fh); c.quadraticCurveTo(ax + 2.6, ay + 1, ax, ay + 5); c.quadraticCurveTo(ax - 2.6, ay + 1, ax, ay - 2.5 * fh); c.closePath(); c.fill();
+    c.restore();
+
+    // poeira quente flutuando perto da luz
+    c.save(); c.globalCompositeOperation = 'screen';
+    for (var i = 0; i < DUST.length; i++) {
+      var d = DUST[i];
+      var dx = d.x + Math.sin(tt * d.sp + d.ph) * 14;
+      var dy = d.y - ((tt * (10 + d.sp * 14) + i * 41) % 110);
+      var a = 0.26 * (0.5 + 0.5 * Math.sin(tt * 1.7 + d.ph)) * flick;
+      c.fillStyle = 'rgba(255,206,130,' + a.toFixed(3) + ')';
+      c.beginPath(); c.arc(dx, dy, d.rad, 0, TAU); c.fill();
+    }
+    c.restore();
+  }
+
+  // ---------- HUD ----------
+  function drawFlameIcon(c, x, y, on, tt) {
+    c.save(); c.translate(x, y);
+    var k = on ? 1 + Math.sin(tt * 7 + x) * 0.06 : 1;
+    c.scale(k, k);
+    c.beginPath(); c.moveTo(0, -12); c.quadraticCurveTo(8, -3, 6, 4); c.quadraticCurveTo(4, 10, 0, 10); c.quadraticCurveTo(-4, 10, -6, 4); c.quadraticCurveTo(-8, -3, 0, -12); c.closePath();
+    if (on) {
+      c.fillStyle = FLAME; c.shadowColor = 'rgba(255,180,80,0.9)'; c.shadowBlur = 10; c.fill(); c.shadowBlur = 0;
+      c.fillStyle = FLAME_HI; c.beginPath(); c.ellipse(0, 4, 2.4, 4, 0, 0, TAU); c.fill();
+    } else {
+      c.strokeStyle = 'rgba(170,195,215,0.34)'; c.lineWidth = 1.6; c.stroke();
+    }
+    c.restore();
+  }
+  function drawHud(c, api, tt) {
+    c.save();
+    c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    c.fillStyle = 'rgba(185,208,228,0.62)'; c.font = '700 11px ' + FONT;
+    spaced(c, api.t('scoreLabel').toUpperCase(), 22, 86, 2, 'left');
+    c.fillStyle = '#eef6fb'; c.font = '900 34px ' + FONT;
+    c.shadowColor = 'rgba(120,170,210,0.45)'; c.shadowBlur = 12;
+    c.fillText(String(S.score), 22, 120);
+    c.shadowBlur = 0;
+    // andar (sem teto) no centro do topo
+    c.fillStyle = 'rgba(185,208,228,0.62)'; c.font = '700 11px ' + FONT;
+    spaced(c, api.t('floor'), W / 2, 80, 3, 'center');
+    c.fillStyle = FLAME; c.font = '900 20px ' + FONT; c.textAlign = 'center';
+    c.shadowColor = 'rgba(255,180,80,0.7)'; c.shadowBlur = 10;
+    c.fillText(String(api.endless ? api.endless.level : S.lvl), W / 2, 101);
+    c.shadowBlur = 0; c.textAlign = 'left';
+    // chamas (vidas) à direita
+    for (var i = 0; i < LIVES; i++) drawFlameIcon(c, W - 30 - i * 27, 100, i < S.lives, tt);
+    // progresso do andar: losangos (até 8) ou contador + barra
+    var need = S.need || 1, j, cx, r = 6.2;
+    if (need <= 8) {
+      for (j = 0; j < need; j++) {
+        cx = W / 2 + (j - (need - 1) / 2) * 21;
+        c.save(); c.translate(cx, 124); c.rotate(Math.PI / 4);
+        if (j < S.banished) {
+          c.fillStyle = FLAME; c.shadowColor = 'rgba(255,180,80,0.8)'; c.shadowBlur = 9; c.fillRect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
+        } else {
+          c.strokeStyle = 'rgba(170,195,215,0.32)'; c.lineWidth = 1.5; c.strokeRect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
+        }
+        c.restore();
+      }
+    } else {
+      c.textAlign = 'center'; c.fillStyle = FLAME; c.font = '900 15px ' + FONT;
+      c.shadowColor = 'rgba(255,180,80,0.8)'; c.shadowBlur = 8;
+      c.fillText(S.banished + ' / ' + need, W / 2, 132);
+      c.shadowBlur = 0;
+      var bw = 132, bx = W / 2 - bw / 2, by = 139;
+      rrect(c, bx, by, bw, 4, 2); c.fillStyle = 'rgba(170,195,215,0.20)'; c.fill();
+      var fw = Math.max(0, Math.min(1, S.banished / need)) * bw;
+      if (fw > 0.5) { rrect(c, bx, by, fw, 4, 2); c.fillStyle = FLAME; c.fill(); }
+    }
+    c.restore();
+  }
+
+  function banner(c, text, alpha, y, col, size, glow) {
+    if (alpha <= 0.01) return;
+    c.save(); c.globalAlpha = alpha;
+    c.font = '900 ' + size + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.shadowColor = glow || col; c.shadowBlur = 18; c.fillStyle = col;
+    c.fillText(text, W / 2, y);
+    c.restore();
+  }
+
+  function drawWord(c, api, cur, tt) {
+    if (!cur) return;
+    var w = cur.word, n = w.length, typed = cur.typed;
+    var coarse = S.coarse;
+    var fs = coarse ? 29 : 42;
+    var step = coarse ? Math.min(35, 410 / n) : Math.min(46, 430 / n);
+    var y = coarse ? 610 : 672;
+    var sx = S.wrongT > 0 ? Math.sin(S.wrongT * 95) * 3.2 : 0;
+    c.save();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 ' + fs + 'px ' + FONT;
+    for (var i = 0; i < n; i++) {
+      var cx = W / 2 + sx + (i - (n - 1) / 2) * step;
+      var ch = w[i];
+      if (i < typed) {
+        c.fillStyle = FLAME; c.shadowColor = 'rgba(255,176,84,0.9)'; c.shadowBlur = 16;
+        c.fillText(ch, cx, y);
+      } else if (i === typed) {
+        var wrong = S.wrongT > 0;
+        c.fillStyle = wrong ? ALERT : '#fff6e4';
+        c.shadowColor = wrong ? 'rgba(255,90,70,0.9)' : 'rgba(255,220,160,0.85)'; c.shadowBlur = 14;
+        c.fillText(ch, cx, y - (wrong ? Math.abs(Math.sin(S.wrongT * 50)) * 3 : 0));
+        // cursor piscando embaixo da próxima letra
+        c.shadowBlur = 0;
+        c.globalAlpha = 0.45 + 0.45 * Math.sin(tt * 9);
+        c.fillStyle = wrong ? ALERT : FLAME;
+        c.fillRect(cx - step * 0.28, y + fs * 0.62, step * 0.56, 3);
+        c.globalAlpha = 1;
+      } else {
+        c.fillStyle = 'rgba(205,224,238,0.30)'; c.shadowBlur = 0;
+        c.fillText(ch, cx, y);
+      }
+    }
+    c.restore();
+    if (!coarse) {
+      c.save(); c.font = '700 12px ' + FONT; c.fillStyle = 'rgba(170,197,218,0.55)'; c.textBaseline = 'middle';
+      spaced(c, api.t('hintFine'), W / 2, 728, 3, 'center');
+      c.restore();
+    }
+  }
+
+  function drawKeyboard(c, api, cur, tt) {
+    if (!S.coarse) return;
+    var need = cur && (S.phase === 'approach' || S.phase === 'intro') ? cur.word[cur.typed] : '';
+    var pulse = 0.5 + 0.5 * Math.sin(tt * 8);
+    c.save();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 18px ' + FONT;
+    for (var i = 0; i < KB.length; i++) {
+      var k = KB[i];
+      var on = k.ch === need;
+      var press = S.keyFlash && S.keyFlash.ch === k.ch;
+      rrect(c, k.x, k.y, k.w, k.h, 8);
+      if (press) { c.fillStyle = 'rgba(255,205,122,0.55)'; c.fill(); }
+      else if (on) { c.fillStyle = 'rgba(58,44,22,0.88)'; c.fill(); }
+      else { c.fillStyle = 'rgba(13,23,35,0.86)'; c.fill(); }
+      c.lineWidth = on ? 2 : 1.2;
+      c.strokeStyle = on ? 'rgba(255,210,122,' + (0.55 + 0.4 * pulse).toFixed(3) + ')' : 'rgba(140,172,198,0.24)';
+      c.stroke();
+      c.fillStyle = press ? '#fff6e4' : on ? FLAME : 'rgba(214,230,242,0.86)';
+      c.fillText(k.ch, k.x + k.w / 2, k.y + k.h / 2 + 1);
+    }
+    c.restore();
+    void api;
+  }
+
+  function drawMotes(c) {
+    c.save();
+    for (var i = 0; i < S.motes.length; i++) {
+      var m = S.motes[i];
+      var a = Math.max(0, Math.min(1, m.life / m.max));
+      c.globalAlpha = a;
+      c.fillStyle = m.col;
+      c.beginPath(); c.arc(m.x, m.y, m.r * (0.5 + 0.5 * a), 0, TAU); c.fill();
+    }
+    c.restore();
+  }
+  function drawFloats(c) {
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (var i = 0; i < S.floats.length; i++) {
+      var f = S.floats[i];
+      var a = Math.max(0, Math.min(1, f.life / (f.max * 0.45)));
+      c.globalAlpha = a;
+      c.font = '900 ' + f.size + 'px ' + FONT;
+      c.shadowColor = f.col; c.shadowBlur = 12; c.fillStyle = f.col;
+      c.fillText(f.text, f.x, f.y);
+    }
+    c.restore();
+  }
+
+  function draw(c, api) {
+    API = api;
+    if (!S) reset(api);
+    var tt = S.time;
+    var playing = api.state === 'playing';
+    var cur = S.cur;
+
+    drawSky(c, tt);
+    drawGround(c, tt);
+    drawFog(c, tt, 0);
+
+    // criatura
+    if (cur) {
+      var P = creatureScreen(cur);
+      var alpha = 1;
+      if (S.phase === 'intro') alpha = Math.max(0, Math.min(1, S.t / INTRO_T));
+      else if (S.phase === 'approach' || S.phase === 'banish' || S.phase === 'hit') alpha = Math.max(0.25, Math.min(1, 0.35 + cur.dist * 3));
+      if (S.phase === 'banish') {
+        var k = Math.min(1, S.t / BANISH_T);
+        P = { p: P.p, x: P.x, y: P.y, s: P.s * (1 + 0.22 * k) };
+        drawCreature(c, cur, P, tt, 1 - k * 0.85, Math.min(1, k * 1.5));
+        // anel de luz se expandindo
+        c.save(); c.globalAlpha = (1 - k) * 0.8;
+        c.strokeStyle = '#ffe9c0'; c.lineWidth = 4; c.shadowColor = '#ffe0a0'; c.shadowBlur = 18;
+        c.beginPath(); c.arc(P.x, P.y + cur.chest * P.s, (30 + 210 * k) * P.s + 20, 0, TAU); c.stroke();
+        c.restore();
+      } else if (S.phase === 'hit') {
+        var kh = Math.min(1, S.t / HIT_T);
+        drawCreature(c, cur, { p: 1, x: P.x, y: P.y, s: P.s * (1 - 0.12 * kh) }, tt, 1 - kh, 0);
+      } else {
+        drawCreature(c, cur, P, tt, alpha, 0);
+      }
+    }
+
+    drawFog(c, tt, 1);
+
+    // lanterna / viajante
+    var power = 0, dim = false;
+    if (cur && (S.phase === 'approach' || S.phase === 'intro' || S.phase === 'banish' || S.phase === 'hit')) {
+      power = cur.word.length ? cur.typed / cur.word.length : 0;
+      if (S.phase === 'hit') dim = true;
+    }
+    if (S.phase === 'done' || api.state === 'lost') dim = true;
+    drawTraveler(c, tt, power, dim && api.state !== 'title');
+    drawFog(c, tt, 2);
+
+    if (api.state === 'title') return;
+
+    // partículas / textos
+    if (S.motes.length) drawMotes(c);
+    if (S.floats.length) drawFloats(c);
+
+    drawHud(c, api, tt);
+
+    if (playing) {
+      if (cur && (S.phase === 'intro' || S.phase === 'approach' || S.phase === 'banish')) drawWord(c, api, cur, tt);
+      drawKeyboard(c, api, cur, tt);
+    }
+
+    // faixas de fase
+    if (playing) {
+      if (S.phase === 'pre') {
+        var a0 = Math.min(1, S.t / 0.2) * Math.min(1, Math.max(0, (PRE_T - S.t) / 0.25));
+        banner(c, api.t('incoming'), a0 * 0.9, 300, COLD, 22, 'rgba(140,190,230,0.8)');
+      } else if (S.phase === 'intro') {
+        var a1 = Math.sin(Math.PI * Math.min(1, S.t / INTRO_T));
+        banner(c, api.t('incoming'), a1 * 0.95, 300, COLD, 22, 'rgba(140,190,230,0.8)');
+      } else if (S.phase === 'banish') {
+        var a2 = Math.min(1, S.t / 0.1) * Math.min(1, Math.max(0, (BANISH_T - S.t) / 0.3));
+        banner(c, api.t('banished'), a2, 286, FLAME, 36, 'rgba(255,170,70,0.9)');
+      } else if (S.phase === 'hit') {
+        var a3 = Math.min(1, S.t / 0.1) * Math.min(1, Math.max(0, (HIT_T - S.t) / 0.3));
+        banner(c, api.t('flameOut'), a3, 286, ALERT, 32, 'rgba(255,90,70,0.9)');
+      } else if (S.phase === 'wonPending') {
+        banner(c, api.t('clearTitle'), Math.min(1, S.t / 0.2), 320, FLAME, 40, 'rgba(255,170,70,0.9)');
+      } else if (S.phase === 'losePending') {
+        banner(c, api.t('loseTitle'), Math.min(1, S.t / 0.2), 320, ALERT, 40, 'rgba(255,90,70,0.9)');
+      }
+    }
+  }
+
+  // ================= ganchos de teste =================
+  function describe() {
+    if (!S) return null;
+    var q = S.queue || [];
+    return {
+      lvl: S.lvl, need: S.need, kinds: S.kinds, durMul: +S.durMul.toFixed(4),
+      pushBack: +S.pushBack.toFixed(4), wrongPush: +S.wrongPush.toFixed(4), lives: LIVES,
+      durs: q.map(function (c) { return +c.dur.toFixed(2); }),
+      sig: q.map(function (c) { return c.kind + ':' + c.dur.toFixed(2); }).join(',')
+    };
+  }
+  if (typeof window !== 'undefined') {
+    window.__qa = { describe: describe };
+    window.__nevoa = {
+      snap: function () {
+        if (!S) return null;
+        var cur = S.cur;
+        return {
+          state: API ? API.state : '', phase: S.phase, t: S.t, score: S.score, lives: S.lives,
+          banished: S.banished, spawn: S.spawn, coarse: S.coarse,
+          kind: cur ? cur.kind : '', word: cur ? cur.word : '', typed: cur ? cur.typed : 0,
+          dist: cur ? cur.dist : 0, dur: cur ? cur.dur : 0, age: cur ? cur.age : 0,
+          p: cur ? creatureScreen(cur).p : 0,
+          lvl: S.lvl, need: S.need, kinds: S.kinds, qi: S.qi, queueLen: S.queue ? S.queue.length : 0,
+          durMul: S.durMul, pushBack: S.pushBack, wrongPush: S.wrongPush,
+          words: WORDS[langKey()], lang: API ? API.lang : ''
+        };
+      },
+      type: function (ch) { pressKey(String(ch).toUpperCase()); },
+      keyAt: kbKeyAt,
+      kb: KB,
+      words: WORDS,
+      kinds: KINDS
+    };
+  }
+
+  return {
+    id: 'nevoa',
+    title: META['pt-BR'].title,
+    tagline: META['pt-BR'].tagline,
+    howto: META['pt-BR'].howto,
+    accent: '#bcd6e8',
+    bg: '#070d16',
+    scoreLabel: META['pt-BR'].scoreLabel,
+    winEmoji: '🌫️',
+    loseEmoji: '🔥',
+    outroDelay: 0.55,
+    i18n: META,
+    endless: true,
+    reset: reset,
+    buildLevel: buildLevel,
+    update: update,
+    draw: draw
+  };
+})();
+
+</script>
+<script>Micro.boot(GAME);</script>
+<script>
+/* manifest do PWA só no site (http/https), nunca em file:// nem no app Capacitor */
+if (/^https?:$/.test(location.protocol)) {
+  var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = '../manifest.webmanifest'; document.head.appendChild(ml);
+}
+</script>
+</body>
+</html>

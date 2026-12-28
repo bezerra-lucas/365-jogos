@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Horda 90s — 365 Jogos</title>
-<meta name="description" content="Sobreviva 2 minutos à horda pixelada. Suba de nível e quebre o jogo!">
+<meta name="description" content="Sobreviva à horda pixelada andar após andar. Fica mais difícil até o infinito — até onde você aguenta?">
 <meta name="theme-color" content="#12181a">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
@@ -17,14 +17,14 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:url" content="https://bezerra-lucas.github.io/365-jogos/2027-01-02-horda-90/">
 <meta property="og:title" content="Horda 90s — 365 Jogos">
-<meta property="og:description" content="Sobreviva 2 minutos à horda pixelada. Suba de nível e quebre o jogo!">
+<meta property="og:description" content="Sobreviva à horda pixelada andar após andar. Fica mais difícil até o infinito — até onde você aguenta?">
 <meta property="og:image" content="https://bezerra-lucas.github.io/365-jogos/2027-01-02-horda-90/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Horda 90s — 365 Jogos: card com a capa do jogo num celular">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Horda 90s — 365 Jogos">
-<meta name="twitter:description" content="Sobreviva 2 minutos à horda pixelada. Suba de nível e quebre o jogo!">
+<meta name="twitter:description" content="Sobreviva à horda pixelada andar após andar. Fica mais difícil até o infinito — até onde você aguenta?">
 <meta name="twitter:image" content="https://bezerra-lucas.github.io/365-jogos/2027-01-02-horda-90/og.png">
 <style>
 /* ============================================================
@@ -50,20 +50,21 @@ body {
   #stage { border-radius: 30px; outline: 1px solid rgba(255,255,255,.09); }
 }
 #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* botões do motor: alvo de toque 44x44 na faixa superior (top 10 + 44 = 54; o jogo reserva api.safeTop = 58) */
 #snd {
-  position: absolute; top: 10px; right: 10px; z-index: 30; width: 40px; height: 40px; border-radius: 50%;
-  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 18px; cursor: pointer;
+  position: absolute; top: 10px; right: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 20px; cursor: pointer;
   display: grid; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
 }
 #snd:active { transform: scale(.92); }
-/* pausa discreta: só no toque (celular), abaixo do selo da sala, fora da arena */
+/* pausa visível em qualquer aparelho (toque, mouse e teclado): mesmo alvo 44x44 do som, no canto oposto */
 #pause {
-  position: absolute; top: 48px; left: 10px; z-index: 30; width: 36px; height: 36px; border-radius: 50%;
-  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 14px; cursor: pointer;
+  position: absolute; top: 10px; left: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 17px; cursor: pointer;
   display: none; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
   touch-action: manipulation;
 }
-@media (pointer: coarse) { #pause.show { display: grid; } }
+#pause.show { display: grid; }
 #pause:active { transform: scale(.92); }
 #ui { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
 #ui > * { pointer-events: auto; }
@@ -124,12 +125,21 @@ body {
 }
 .lang-sw button {
   appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
-  font: inherit; font-size: 11px; font-weight: 800; letter-spacing: .09em; padding: 6px 11px; border-radius: 999px;
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .09em; padding: 0 12px; border-radius: 999px;
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
   transition: background .12s ease, color .12s ease, transform .08s ease;
 }
 .lang-sw button:hover { color: var(--ink); }
 .lang-sw button:active { transform: scale(.93); }
 .lang-sw button.on { background: var(--accent); color: #10121e; }
+
+/* modo endless: "ANDAR N" em destaque na tela de fim */
+.ov.end .lvl-lbl { font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.ov.end .lvl-big {
+  font-size: clamp(64px, 19vw, 92px); font-weight: 900; line-height: .92; letter-spacing: -.04em; color: var(--accent);
+  text-shadow: 0 0 34px color-mix(in srgb, var(--accent) 55%, transparent); font-variant-numeric: tabular-nums; margin: 2px 0 10px;
+}
+.ov.end.endless .big { font-size: 40px; margin-bottom: 4px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
 
 :root{--accent:#eab308;--bg:#12181a}
 
@@ -145,8 +155,272 @@ body {
   </div>
 </div>
 <script>window.__DAY__ = 2;</script>
+<script>window.__SLUG__ = "2027-01-02-horda-90";</script>
 <script>window.__ASSETS__ = {"axe":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAaklEQVR42mNgIALwcYv9R8YMxAKYhh+//mBgggbBNE5ZvAMD4zUA2anIBhg7hhJvQE2UDYoBIM0wA4h2PsgQmEEwA0CYKAOwGQJzEcmxgG4IA6kA3RAGcsCoIfgNYSAXgAx5tZmDMgNAGAB7hbcLCE/wygAAAABJRU5ErkJggg==","bat":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAAB6UlEQVR42u2ZvU0EQQyFN0cCIjICMiIKgBbogEsJkbgc0cDF1EAHVEATFEGKEAnIKz1kLM+P38wed9KM5OBmd/2839rzd9M02jQdHpx8e1a6r9Qf9R+Ns1a/yvFm9THbzdnLbKkXeVy9zmYD8Pr1dfiFDguA0a9y/HD5PpsG4Nn16dNsNgDd7xn8QicSKKvfBODu/O03UBCWPi9D9AvqLwG/+jkWAKMfBgABIWkzAb9xzcsM3KOvW58abCQ+Rj8EQAITQyppZ9KP2hW6z5sv13CPmPUBv9CJAtD+a/TpErAAbOC1dnF86/phSyCqT5dALYDP9fqPbRtASb9bCdQCQKmUAEQC1DUe1Q/NBt40UwKg69uK5wBEAtODX1T/6uieGwyXHgOiX75Vn84EGzjmV9RwyuQeec4CiH55W5KsPj0mpDJATzWepTKgZd7ftn42BaMBMEvTfwfgjQktABjwSwCg9gh2GioFgBG59cv3BtCcCQyAloxjAUC/ZRYqZoKl6m2CegOI6ncFEFmTt5701AAo6YvJQqh1IZYNFPOy3f+zAFKbsdQBS04/N5gye5FsqvZIrRIAVn8A2EcA3onUTgLoccydy4Aex+ze4NoFwBL/S9jNT88AvRXtzgHomVHb9j/aaKONtrftBy9JwgKc/L1zAAAAAElFTkSuQmCC","bolt":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAYCAYAAADH2bwQAAAAQklEQVR42mNgQAN83GL/H3z6B8YM1JMkSTdRClAU4ZWkSBHp3kRWRJ4C6oUkQd0Yigj6nyxF5AUS5SFJkikgDOMDABkN37w7sSvWAAAAAElFTkSuQmCC","book":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAR0lEQVR42mNgIAfwcYv9JwajaPj7wB0nbvXlw9TwajMHHP/49QeMYXy8GmCKkTVR1wayNKBjkjWAMIYGdM+iYwwNJEUcKQAAiZDpdgbo3pQAAAAASUVORK5CYII=","boot":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAQElEQVR42mNgIBfwcYv9r4lyhmMQnygN0W5mpGl4tZmDxjbQVwMME9SAjHHahh4PBOMEJBhtJYcV49SAD8PUAQAeXHDjiC8JpwAAAABJRU5ErkJggg==","boss":"data:image/png;base64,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","chest":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAXElEQVR42mNgoBbg4xb7TwrG0PxqM8f/vw/cicKtvnyohsAMIBZjNSDaSo4kTD0XkBp4WAMTxKiJsiEJUz8MsNmCHLUgNl4X4DIAFGAgTNALAx8GFKVEijMTJQAAL2hth3zS9awAAAAASUVORK5CYII=","chicken":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAR0lEQVR42mNgoBTwcYv9R8YEFf4sFvv/d1cJGIPYWDWiK0TGWDVhMxlZE0j+x68/YIyhAUQjY7wacGG8/sCmmOggxat48AAAUlKTFhMTR7oAAAAASUVORK5CYII=","coin":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAOklEQVR42mNggAI+brH/yJgBGYAEXm3mQMFwRTDJvw/cUTBcEbKCVl8+MMaqACYJw1itwSpJlC/wAQBC81a3lUJBUQAAAABJRU5ErkJggg==","garlic":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAATElEQVR42mNgoAawTxL6D8JEKebjFvsP0wBiE62YoCaY4h+//vx/8OkfGIPYWDUhK8aGMTRRrAHZSQSdBVMMwwQ9jq6BqKBFxhSnAgCjdKp7e7QMaQAAAABJRU5ErkJggg==","gem_blue":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAQ0lEQVR42mNggAI+brH/yJgBGYAEHnz6h4LhimCS6ACuCETsevb3v3XTNxQMEkMxBVkRiiSyO2T9boAxhiS6TxhIAQDIalzLcEojCAAAAABJRU5ErkJggg==","gem_green":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAOUlEQVR42mNggAI+brH/yJgBGYAEvO41oGC4IpgkOoArgikQW+yFgrGaglUS2R0wBRiS6D5hIAUAAOZ2TWfoBfgMAAAAAElFTkSuQmCC","gem_ruby":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAP0lEQVR42mNgYGBg4OMW+w/CDFCAwgcxvtjHYcVgRTAFIACTgLFRFIDwPiEbMMYwASaBjlHcgVMS3eXoPiIIAHvgWZmOpyqoAAAAAElFTkSuQmCC","ghost":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAACV0lEQVR42u1ZO04EMQxdQQESaOmg4wA0tIgbwA04Ag03oIOGW1BwCSRqDsAFqJBoqSj4ySte5HGcTBI7i4CJZMHMLGO/j5OQnc2mUTbmG9ufJfGngd8+vWdjGUQslfxS4DweXz66FDQmRBcyasFrBS1DCCK9S+4aAs4f3kLg2qOQFhe6kIAXABAHmgNPcXD3GsKDgB9xIf0hQEiAY+DnN8+LsBJQq76sxeRCEAAgGhkDpb9B8/AggOesAW52ISeAYuXiPoQGnO6vnl4vfg6IcCAg5cQSMUwE4CUEbGtnLwR3Bf2+eXwWnq3vHw3I8iCAg8mFqwt5ckkAXfMkBLoXAdxhRDTF2sllJALVhGcuLuT2kwSgAETKAUjeSgIXgXLyGtCKXURA0SCAXsITSAJQHH0mIsAwD+QIKHVhkwBy8uE2o0JgRQoA5YxzAlp7UIrAXaaJwAlAXcEltSRok48EyZNpK4VsA+sKgFaDy9DryIE5gAKrUbMLJQFaSLvJ59YW0ETAUguwsh2SArQQkAMPxncPrxahJmQFeRCgEay5UBLh7gBN7dR9KwE5ATAxU0AENxci+VgbjEUvB3CF0RJuLgyHCgbgg8SNe4GSeagkf/VSqIHnS10ETkkKVeR2tIYEvgx6EGBSH4BgNX6dCrkfr90PWF3opj4I4OSUkBC9p6IQTQhtiZN9H91r2QClHBCdwqZWBPmOhoPKnPraBCjD9I+YBlQCwLVcZryOq0uWQPoMtubqzs94FhGRUXI+734EnulpVQRGzq//oqbEUf/qG6ppTGMaXcYXiM/fqwfu3C4AAAAASUVORK5CYII=","heart":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAT0lEQVR42mNgIBfwcYv9h2F8YnCJ9y4ucAwDyGJwTSDGHTU1FElsGKQGrIlsDciacPExnIXNJgzFyB4naDK2oIUpIqgYmyaCitEjjIEaAACCyKaxVnWjvQAAAABJRU5ErkJggg==","hero":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAAwCAYAAADZ9HK+AAAFoklEQVR42u2cz2sVVxTHQwWtCOpCKogRF6kQK7oQN9EuxIAowYXiwnSndZHuBKGlFB6IbqJuStfFIIJ/gILtxp0iuJYKXXRVKi7aUhSh1Fe+t/kO3xzvnWfDOTPhzQwc3rxJcs/5nPO9P+ZXJib6rd9Wu23e9NHQWs/fMeC3fywO//nleLKmk9B0ATrNTwcEVXC1yCBywNZ3lP+u8yfnfz+cegcYx/R4VBBtF6Dr/FUCXn2/qYK28JFBrIUCdJm/CqAOHMeaLkBTvaDT/ISyzp9/uT4d4/Hf7t8ISQDbrCsAj0X67yr/u+r/9sh/Afx4OUH/+evTyv56dCskAbmht8kCdJm/SgAc4hOQCq327PHdsSxAl/lTAFQbHDIB+ATwk5vnk936YnZsC9Bl/hVzoE0AwHds251s39TuKgGeQayFAnSZf0US4AhBMBB8MgEwHPMOIlcAmvqPKkDPX5MEqI4BnJzZl77/Pjsb0gvaKkDPn7kUCVAOPV/P7R9+M38sHft5z55kTELTBYDfiALU8S/OfzLe/AqOxpcmJ4eDZfvq0JZkc1u3JcPPmIRxKUCn+enwzaVLqVE6+GHnzmRIAuGxj2P8+TgUoOv8yTkVxYZhcEQjtCam7QJ4+l8Nv9cQ3LoAmQAtrALrz/R32i6At///w+/d+9sUYAogB5gDZ0ARAmhTgLkcjOL3FkBbAiwKQIGteQ+BbQpQY7A+R/F7zv85AZT4wwVA5xacCxPsRwmA89yoAngXIdfrSvyDZX7P1X9umC/xu58ClgSgwLhUaYOKGgG0AOpTBRgxClkB1PFHCmAUv+vpJ5Noe5ctCBJgFyfRAigVwLsQ5Nf2R/E3IQAVvPK7CwAXGBReg+A+AsDP753ZmK4MDhyTb3v2+wrQUwBYhdtFZo4fF2VgEZeBS2sxy+8ugNIcS1HAuT6cgKtTHrclLfiSOc/NFYCfA+d1SEl8OX7sRwigNPrYDui+BhhI8eEAptD6hMrC6U/TiOElAPUNX+8jQOxDhF43RewUUOIHN/ijbge3IkC99jxYHuLojMAsOn/388vXXZLANnSet2YFiPhYfK+HI3Jx5Pi9uHP+waXiLwmQ04+rAOzTJvu3Xhx+eODEcNfM4grzfksFbWghmYhRAtSbJZ4CQCzf3X6QWHP8H194GXobeiCjMHu68n9w9bG/APUWJPcBu25hKTmcPPVT+o7PCOXztqcWl8lX/xTgROYNGq84IESY8tM34ogSgDLBP0R48OjZihkdkvk4fOV13CNhNDhSAzzVF+mXx5h8AuvoE5l82IZz17LssGgBoPAcEZXZ5iP8HUErAFoTL0bChyYdhgQ05VuT3ZQAdOQ9fnYhrTXI3EkB2CKEQ9eIz36PEgCYOd1o8XOjcvhLom0LgPNd2wJAj48WgPZyu+Au1SQ0H2tFADoKbL7zorH/D9CGAOAjNwKU4mpUAExCxFlA3VzY9CiQG2pZGP0ecRGodLpdNzWFPhpuoXPDUlQRcPqD00BYTgCRq3Auvih4ZS8Nzx6iw8Kvrn2dJjSuMAFYYBSliX9TYgWAUzJbjOhTwVJvRDzeOUA7eNqXzHWnu3WxhTwijqBgUCeMV6Sie6EKAJC8CJIDjpiPwUp2+mCRbA48LoVruzD4yrVtuT+b2ZXuyrrXhcBoFC8iaHAUQ/S/SaEAKiFMHx7OHJhOj0cDHPuwCAGAnfxalFIevDqbtk/x5X4fNYExD/xe+huXJNCBWvRQrAIgsBY/SgC5glt2zxzYEdeOPjkBgB3vCdLw1hA6iZsA2OPojJ84DuN8GLkW0N6PwuO5eL4gyVelIgRARit6HlfzXgyOEhi+b9m+Nxn4ue86JWpjaDwH3cRiUE1fjmTho98NrOOO8F/dBJMONmodEFqLRp2tIo4u+Jzot37rt37rt37rt35b5fYv+M60mWcU6zUAAAAASUVORK5CYII=","magnet":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAP0lEQVR42mNgIAfwcYv9R8aExMESUxbvAGN0DdjEydNwR00NjNE1YBOnTAMujKKBkCYMxbg04VSIK04YBgQAAJhYdC7/gtPkAAAAAElFTkSuQmCC","orb":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAZUlEQVR42mNgQAJ83GL/sWEGdAASfPDpHxgv/fwHBcPE4RphimEAXQMMwDWBCHRFFnt/gDG6OIYGmEJ0TH0NTC3HwRirBpjHYRpgipE1oShG1gDC6BowTEfWhMtJWCOPpJgmBQAAAJAldGhxYMkAAAAASUVORK5CYII=","skeleton":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAABpElEQVR42u2ZMU7EMBBF0yNBB3fgXByBW9ByAxqOwA0o2BZqaLYHiYKGRRN2rPHEdjbkz8wSxdIUkSW/n+/x2E66bm1rO7idnpzvDolF8nnw98+vZliJCONLZ8fgWgRCSDS/mwIuCfnv/F8B283u5fE+Cw3T/U/PbzgDAvm9ABrs7OIyi9u7hwQv9SMNiOT/WQD1RxqA4o8L2G5iDTDm9wJosBKAwBS05iwNiOSnbYhANKgMFsAiZB96G4ziJxESICutDikAeRaRY3vzs8OIBtEapGBo/4zag4+EP9iTKdLprPG8GH52HN0D0oHEQUA0f3AcpRS8ur7pg2sDr0mkgNo9wIs/TD2x77KAWmU2uwc48ovFRxchhupnxI2MjW9V+xYfmvo1I3TItThXiORN5UNvgtmL7dNQx+vHt4sBJXaJDzFizgwg1uIcPuSbwNgMkOu1GUAZoKPG15kKKYa1GSgVH4sMGDsSm/OnzIDJGmycBD0ysJkRpvvvTL6LAXqWvQ1o8c3+E9ReNMoAb/5qgKzCJQHwDxFHxu9qayvq36A3f5HtB/b+MQb/0XJ8AAAAAElFTkSuQmCC","tiles":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAAzklEQVR42mNQstD6P5Ixw2BzkJeVDgYmRb+tqQUKJjkAdLyMB9zzmUG2cExKQMA8HeIVBMeEAoEB3fM2Gc408yC+wMXncWIDAdnzxKYEhsGc9GGBQkoA4MJUCwBCKYTcFITLw6SWB8R4HtmNDNRKwrRKBcgBQk5hSHYtIKGlAMbU9iQhM8mN+WFTDWILDGKzGTnZj2EkNXqwZWEGWiVlcmKEllUwUSlgIBxAzbbEsCsDqJ0iyQoAUIjDMD1ijhY1D9XaAeTECj08NJoFKMAAGvYjP06L8d0AAAAASUVORK5CYII=","whip":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAYAAAAMJL+VAAAAY0lEQVR42mNgGKyAj1vsPzKmuqGvNnP8//vAHYxBbIoswmYozGAYJssCXK6FYYp8gMtgqgQTSFFNlA1Wgwk5gqAFMMNBGGYAIZchWzTwFtA8iOgSyXRJpnTJaHQrKuhW2JEDANijO4SHtPQSAAAAAElFTkSuQmCC","zombie":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAACVUlEQVR42u1ZPUsDQRBNKfgRCMHCQm0DQgqxiQQRA2LARgiCZdBCCyFgmdJO/A9Cfo2Q35FW7OxOZuGFuXHv9vZ2NgvqwSPe7u29d29nZve8RuP/8Du21rezMvxqfpDMFkdWxBaRlN9FHltEUn5O/jz/KUK2aYtIzW8E2IilCA5tA1LyLwUQviYTAymIt8cyIBV/TsDHYGBwN9vMOY/2y2nT9MUyIAV/oQAeclwAYRUGrIrfCABhKgNS8ucEtDtNg71+KzsZt7LPxdwA7bENiMLv2lXhnESACJACSFSsZbAuv3PXiJtzyBugndwl94HuddsA5yQgxioQwu96vuUFCB+EEAfvqwJtA+rwc9ier5RArrPvr2ODt4dBNr05c0LbAF9+FEfoL50gmwGyyoK41+1ku51jA/p72DswuL/q56BtgA8/nVMqYCIJTgNsIcMNANFOe78StA3w5ae6QCbgObxenfnGQxpQFSHv6raxvvyIYm5A0LIocwxhVySARxDe0Hz45UuOL7/qP0vqGMDzzxWCtj4ZgXUMUN0J2gRgpjHb9FtkQNV9BpYrWYN8+VUMcKUAoahWSAPKqnCVVciXXy30D09HBlh65BIk29FHvzSuaCPlMgDj6vJjXLABNgKXAA48yPnofgmbAbZ+LX6VFLh9eslBFi1Xv28R9L1/Wb9KLVjrXuQgH6CsPxW/qgEUmsgrmVs8V1VyL5CfruWRoJICdXM4RIAPv5wAtSJILnJyOLyKGfDhj/K5jAZvDB+dzuI6idAZiDaz2h8iY81A6g+xf+L4BqhvSYOycykuAAAAAElFTkSuQmCC"};</script>
 <script>
+/* 365 Jogos — núcleo da progressão endless + Conta 365.
+   Sem dependências. Roda no navegador (global Endless / Acc) e no Node (module.exports) pros testes. */
+var Endless = (function () {
+  'use strict';
+
+  /* hash(a,b) -> uint32. Determinístico, sem estado. Mesmo (runSeed, andar) = mesmo andar em qualquer aparelho. */
+  function hash(a, b) {
+    var h = ((a >>> 0) ^ Math.imul(((b >>> 0) + 0x9e3779b9) | 0, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  /* rng(seed) -> gerador determinístico (mulberry32). Só ele pode sortear dentro de buildLevel. */
+  function rng(seed) {
+    var a = seed >>> 0;
+    function next() {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    var r = {
+      next: next,
+      /* inteiro em [0, n) */
+      int: function (n) { n = Math.floor(n); return n <= 1 ? 0 : Math.floor(next() * n); },
+      /* float em [a, b) */
+      range: function (lo, hi) { return lo + (hi - lo) * next(); },
+      /* inteiro em [a, b], inclusive nas duas pontas */
+      intRange: function (lo, hi) { lo = Math.ceil(lo); hi = Math.floor(hi); return hi <= lo ? lo : lo + Math.floor(next() * (hi - lo + 1)); },
+      pick: function (arr) { return arr[r.int(arr.length)]; },
+      /* embaralha uma cópia (Fisher-Yates), não mexe no original */
+      shuffle: function (arr) {
+        var out = arr.slice();
+        for (var i = out.length - 1; i > 0; i--) { var j = r.int(i + 1); var t = out[i]; out[i] = out[j]; out[j] = t; }
+        return out;
+      },
+      chance: function (p) { return next() < p; }
+    };
+    return r;
+  }
+
+  /* Dificuldade global D(andar). D(1) = 1, estritamente crescente, sem teto.
+     D(l) = 1 + 0.35(l-1) + 0.06(l-1)^1.35  (refs: l=5 -> 3.26, 10 -> 4.26, 20 -> 12.3, 100 -> 75.3, 1000 -> 1649) */
+  function diff(level) {
+    var l = Math.floor(Number(level)) || 1;
+    if (l < 1) l = 1;
+    var x = l - 1;
+    if (x <= 0) return 1;
+    return 1 + 0.35 * x + 0.06 * Math.pow(x, 1.35);
+  }
+
+  /* Padrões/peças desbloqueiam em degraus triangulares: 1, 2, 4, 7, 11, 16, 22, ... */
+  function unlockAt(i) { i = Math.max(0, Math.floor(i) || 0); return 1 + (i * (i + 1)) / 2; }
+
+  /* Quantos padrões estão liberados no andar: 0..n */
+  function unlocked(level, n) {
+    var l = Math.floor(Number(level)) || 1, c = 0;
+    for (var i = 0; i < n; i++) if (l >= unlockAt(i)) c++;
+    return c;
+  }
+
+  return { hash: hash, rng: rng, diff: diff, unlockAt: unlockAt, unlocked: unlocked };
+})();
+
+/* Conta 365 — primeiro local (localStorage), com código de exportar/importar pra levar o progresso entre aparelhos.
+   Chaves: caio365.account.v1  e  caio365.progress.v1.<accId> */
+var Acc = (function () {
+  'use strict';
+  var ACCOUNT_KEY = 'caio365.account.v1';
+  var PROG_PREFIX = 'caio365.progress.v1.';
+  var AVATARS = ['🎮', '👾', '🕹️', '🚀', '🦊', '🐙', '⭐', '🔥', '🧩', '🌀'];
+  var CODE_PREFIX = 'C365.';
+  var NAME_MAX = 24;
+  var listeners = [];
+
+  function now() { return Date.now(); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function num(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+
+  function randId() {
+    var s = '';
+    for (var i = 0; i < 8; i++) s += Math.floor(Math.random() * 36).toString(36);
+    return s;
+  }
+
+  function b64enc(str) {
+    var bytes = unescape(encodeURIComponent(str));
+    return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64dec(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+
+  function sanitizeName(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX); }
+
+  function blankAccount() {
+    return { id: randId(), name: '', avatar: AVATARS[0], createdAt: now() };
+  }
+
+  function load() {
+    var raw = lsGet(ACCOUNT_KEY), a = null;
+    try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
+    if (!isObj(a) || typeof a.id !== 'string' || !a.id) { a = blankAccount(); lsSet(ACCOUNT_KEY, JSON.stringify(a)); return a; }
+    a.name = sanitizeName(a.name);
+    if (AVATARS.indexOf(a.avatar) < 0) a.avatar = AVATARS[0];
+    if (!a.createdAt) a.createdAt = now();
+    return a;
+  }
+
+  function save(acc) { lsSet(ACCOUNT_KEY, JSON.stringify(acc)); return acc; }
+
+  function readProgress(accId) {
+    var raw = lsGet(PROG_PREFIX + accId), p = null;
+    try { p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    return isObj(p) ? p : {};
+  }
+
+  function progress() { return readProgress(load().id); }
+
+  function blankEntry() { return { level: 0, score: 0, runs: 0, totalLevels: 0, totalScore: 0, firstAt: 0, lastAt: 0 }; }
+
+  function normEntry(e) {
+    var o = blankEntry();
+    if (!isObj(e)) return o;
+    o.level = num(e.level); o.score = num(e.score); o.runs = num(e.runs);
+    o.totalLevels = num(e.totalLevels); o.totalScore = num(e.totalScore);
+    o.firstAt = num(e.firstAt); o.lastAt = num(e.lastAt);
+    return o;
+  }
+
+  /* Recorde antigo do motor (caio365.<slug>.best) vira o score da conta quando o progresso ainda está vazio. */
+  function legacyEntry(slug) {
+    var best = num(lsGet('caio365.' + slug + '.best'));
+    if (!best) return null;
+    var e = blankEntry(); e.score = best; e.firstAt = e.lastAt = now();
+    return e;
+  }
+
+  function notify(slug) {
+    var prog = progress();
+    for (var i = 0; i < listeners.length; i++) { try { listeners[i](prog, slug || ''); } catch (e) {} }
+    try {
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'caio365:progress', slug: slug || '' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  /* Progresso de um jogo (migra o recorde antigo na primeira leitura). */
+  function progressFor(slug) {
+    var acc = load(), all = readProgress(acc.id);
+    if (all[slug]) { all[slug] = normEntry(all[slug]); return all[slug]; }
+    var mig = legacyEntry(slug);
+    if (mig) { all[slug] = mig; lsSet(PROG_PREFIX + acc.id, JSON.stringify(all)); return mig; }
+    return null;
+  }
+
+  /* Grava o resultado. level e score são recordes (ficam o maior); run/levels/points são incrementos. */
+  function record(slug, p) {
+    if (!slug) return null;
+    p = p || {};
+    var acc = load(), all = readProgress(acc.id);
+    var cur = all[slug] ? normEntry(all[slug]) : (legacyEntry(slug) || blankEntry());
+    if (p.level != null) cur.level = Math.max(cur.level, num(p.level));
+    if (p.score != null) cur.score = Math.max(cur.score, num(p.score));
+    if (p.run) cur.runs += 1;
+    if (p.levels) cur.totalLevels += num(p.levels);
+    if (p.points) cur.totalScore += num(p.points);
+    cur.lastAt = now(); if (!cur.firstAt) cur.firstAt = cur.lastAt;
+    all[slug] = cur;
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify(slug);
+    return cur;
+  }
+
+  function setName(name) { var a = load(); a.name = sanitizeName(name); save(a); notify(''); return a; }
+  function setAvatar(av) { var a = load(); if (AVATARS.indexOf(av) >= 0) { a.avatar = av; save(a); notify(''); } return a; }
+  function resetAccount() { var a = load(); a.name = ''; a.avatar = AVATARS[0]; save(a); notify(''); return a; }
+
+  function clearProgress() {
+    var acc = load();
+    lsDel(PROG_PREFIX + acc.id);
+    // recordes antigos do motor (caio365.<slug>.best) também saem, senão voltariam na próxima migração
+    try {
+      var kill = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && /^caio365\.(.+)\.best$/.test(k)) kill.push(k);
+      }
+      for (var j = 0; j < kill.length; j++) lsDel(kill[j]);
+    } catch (e) {}
+    notify('');
+  }
+
+  function totals(prog) {
+    prog = prog || progress();
+    var t = { games: 0, runs: 0, levels: 0, best: 0, points: 0 };
+    for (var slug in prog) {
+      if (!Object.prototype.hasOwnProperty.call(prog, slug)) continue;
+      var e = normEntry(prog[slug]);
+      if (!e.runs && !e.level && !e.score && !e.totalLevels) continue;
+      t.games++; t.runs += e.runs; t.levels += e.totalLevels; t.points += e.totalScore;
+      if (e.level > t.best) t.best = e.level;
+    }
+    return t;
+  }
+
+  function tag(acc) { acc = acc || load(); return '#' + acc.id.slice(0, 4).toUpperCase(); }
+
+  function exportCode() {
+    var a = load(), prog = progress(), clean = {};
+    for (var slug in prog) { if (Object.prototype.hasOwnProperty.call(prog, slug)) clean[slug] = normEntry(prog[slug]); }
+    return CODE_PREFIX + b64enc(JSON.stringify({ v: 1, name: a.name, avatar: a.avatar, progress: clean }));
+  }
+
+  /* Importa um código: junta com o progresso atual ficando o maior valor em cada campo (pode repetir sem inflar). */
+  function importCode(code) {
+    code = String(code == null ? '' : code).replace(/\s+/g, '');
+    if (code.indexOf(CODE_PREFIX) !== 0) return { ok: false, err: 'prefix' };
+    var p;
+    try { p = JSON.parse(b64dec(code.slice(CODE_PREFIX.length))); } catch (e) { return { ok: false, err: 'decode' }; }
+    if (!isObj(p) || !isObj(p.progress)) return { ok: false, err: 'format' };
+    var acc = load();
+    if (!acc.name && typeof p.name === 'string') acc.name = sanitizeName(p.name);
+    if ((!acc.avatar || acc.avatar === AVATARS[0]) && AVATARS.indexOf(p.avatar) >= 0) acc.avatar = p.avatar;
+    save(acc);
+    var all = readProgress(acc.id), n = 0;
+    for (var slug in p.progress) {
+      if (!Object.prototype.hasOwnProperty.call(p.progress, slug)) continue;
+      var e = normEntry(p.progress[slug]), cur = all[slug] ? normEntry(all[slug]) : blankEntry();
+      cur.level = Math.max(cur.level, e.level);
+      cur.score = Math.max(cur.score, e.score);
+      cur.runs = Math.max(cur.runs, e.runs);
+      cur.totalLevels = Math.max(cur.totalLevels, e.totalLevels);
+      cur.totalScore = Math.max(cur.totalScore, e.totalScore);
+      cur.firstAt = cur.firstAt && e.firstAt ? Math.min(cur.firstAt, e.firstAt) : (cur.firstAt || e.firstAt);
+      cur.lastAt = Math.max(cur.lastAt, e.lastAt);
+      all[slug] = cur; n++;
+    }
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify('');
+    return { ok: true, games: n };
+  }
+
+  function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+
+  return {
+    ACCOUNT_KEY: ACCOUNT_KEY, PROG_PREFIX: PROG_PREFIX, AVATARS: AVATARS, CODE_PREFIX: CODE_PREFIX, NAME_MAX: NAME_MAX,
+    load: load, setName: setName, setAvatar: setAvatar, resetAccount: resetAccount, tag: tag,
+    progress: progress, progressFor: progressFor, record: record, clearProgress: clearProgress, totals: totals,
+    exportCode: exportCode, importCode: importCode, onChange: onChange
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { Endless: Endless, Acc: Acc };
+
 /* ============================================================
    Micro engine — 365 Jogos (Caio)
    Um mini-motor para micro-jogos hiper-casuais de 1 a 3 minutos.
@@ -166,14 +440,48 @@ var Micro = (function () {
   var elapsed = 0, last = 0, frameNo = 0;
   var score = 0, best = 0, newBest = false;
   var endReason = '', endMsg = '', endAt = 0, overlayShown = false;
+  // modo endless (GAME.endless + GAME.buildLevel): andar sem teto, semente por (runSeed, andar), Conta 365
+  var isEndless = false, lvl = 1, runSeed = 0, lvlSeed = 0, lvlRng = null, lvlD = 1;
+  var lvlBest = 0, lvlBestStart = 0, scoreBestStart = 0, levelsCleared = 0;
+  var bannerT = 0, bannerTitle = '', bannerSub = '', BANNER_DUR = 0.9, runCounter = 0;
   // endMsg normalizado: { key, vars } (texto do jogo, traduzido na hora de mostrar) ou { raw, vars }
   function normMsg(msg, vars) {
     if (!msg) return '';
     if (typeof msg === 'string') {
       if (hasI18n() && lookup(msg) != null) return { key: msg, vars: vars || null };
+      // rede de segurança: jogo passou o texto JÁ traduzido (api.t('winMsg', {...})) em vez da chave —
+      // recupera chave + variáveis para o overlay continuar traduzindo na troca de idioma ao vivo
+      var rec = hasI18n() ? recoverMsg(msg, vars) : null;
+      if (rec) return rec;
       return { raw: msg, vars: vars || null };
     }
     return msg;
+  }
+  function recoverMsg(str, vars) {
+    var dict = GAME && GAME.i18n, langs = Object.keys(dict), seen = {}, i, k, p;
+    for (i = 0; i < langs.length; i++) {
+      var d = dict[langs[i]];
+      if (!d || typeof d !== 'object') continue;
+      for (k in d) {
+        if (seen[k] || typeof d[k] !== 'string') continue;
+        seen[k] = 1;
+        var tpl = d[k];
+        if (tpl.indexOf('{') < 0) { if (tpl === str) return { key: k, vars: vars || null }; continue; }
+        var parts = tpl.split(/\{(\w+)\}/), names = [], re = '';
+        for (p = 0; p < parts.length; p++) {
+          if (p % 2 === 0) re += parts[p].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          else { names.push(parts[p]); re += '(.+?)'; }
+        }
+        var m = new RegExp('^' + re + '$').exec(str);
+        if (m) {
+          var v = {};
+          for (p = 0; p < names.length; p++) v[names[p]] = m[p + 1];
+          if (vars) for (k in vars) v[k] = vars[k];
+          return { key: k, vars: v };
+        }
+      }
+    }
+    return null;
   }
   function fmtMsg(m) { return m.key ? t(m.key, m.vars) : subst(m.raw || '', m.vars); }
   var prevAct = false;
@@ -192,6 +500,12 @@ var Micro = (function () {
   }
   window.clamp = clamp; window.lerp = lerp; window.rand = rand; window.randInt = randInt;
   window.pick = pick; window.chance = chance;
+  // ponteiro grosso (toque) x fino (mouse/trackpad/caneta): escolhe o texto de controle certo.
+  // Só é "toque" quando (pointer: coarse) casa; navegador sem apontador (headless/desktop sem mouse
+  // detectado) não casa com nada e cai no padrão desktop (fine).
+  function isFinePointer() {
+    try { return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return true; }
+  }
 
   function storeGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function storeSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* sem storage */ } }
@@ -206,7 +520,10 @@ var Micro = (function () {
       dayOf: 'Dia {n} de 365', allGames: '← todos os jogos', seeAll: 'Ver todos os jogos',
       winTitle: 'Você conseguiu!', loseTitle: 'Fim de jogo', winMsg: 'Missão cumprida!', loseMsg: 'Não foi dessa vez.',
       scoreLabel: 'pontos', lang: 'Idioma', sound: 'Ligar ou desligar o som',
-      siteName: '365 Jogos', pause: 'Pausar'
+      siteName: '365 Jogos', pause: 'Pausar',
+      lvl: 'ANDAR {n}', lvlBest: '🏆 Recorde: Andar {n}', lvlNone: '🎯 Sem recorde ainda',
+      lvlReached: 'Andar {n}', lvlNext: 'Próximo: Andar {n}', lvlRec: 'Recorde: Andar {n} · {pts} pts',
+      lvlShort: 'Andar {n}'
     },
     en: {
       play: '▶ Play', paused: 'Paused', resume: '▶ Resume', again: '↻ Play again',
@@ -214,7 +531,10 @@ var Micro = (function () {
       dayOf: 'Day {n} of 365', allGames: '← all games', seeAll: 'See all games',
       winTitle: 'You did it!', loseTitle: 'Game over', winMsg: 'Mission accomplished!', loseMsg: 'Not this time.',
       scoreLabel: 'points', lang: 'Language', sound: 'Turn sound on or off',
-      siteName: '365 Games', pause: 'Pause'
+      siteName: '365 Games', pause: 'Pause',
+      lvl: 'LEVEL {n}', lvlBest: '🏆 Best: Level {n}', lvlNone: '🎯 No best yet',
+      lvlReached: 'Level {n}', lvlNext: 'Next: Level {n}', lvlRec: 'Best: Level {n} · {pts} pts',
+      lvlShort: 'Level {n}'
     },
     es: {
       play: '▶ Jugar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jugar de nuevo',
@@ -222,7 +542,10 @@ var Micro = (function () {
       dayOf: 'Día {n} de 365', allGames: '← todos los juegos', seeAll: 'Ver todos los juegos',
       winTitle: '¡Lo lograste!', loseTitle: 'Fin del juego', winMsg: '¡Misión cumplida!', loseMsg: 'No fue esta vez.',
       scoreLabel: 'puntos', lang: 'Idioma', sound: 'Activar o desactivar el sonido',
-      siteName: '365 Juegos', pause: 'Pausar'
+      siteName: '365 Juegos', pause: 'Pausar',
+      lvl: 'NIVEL {n}', lvlBest: '🏆 Récord: Nivel {n}', lvlNone: '🎯 Aún sin récord',
+      lvlReached: 'Nivel {n}', lvlNext: 'Siguiente: Nivel {n}', lvlRec: 'Récord: Nivel {n} · {pts} pts',
+      lvlShort: 'Nivel {n}'
     }
   };
   function normLang(s) {
@@ -359,6 +682,11 @@ var Micro = (function () {
       for (var i = 0; i < n.length; i++) this.tone(n[i], 0.2, { type: 'triangle', vol: 0.14, delay: i * 0.09 });
       this.tone(1319, 0.4, { type: 'triangle', vol: 0.12, delay: 0.38 });
     },
+    levelUp: function () {
+      this.tone(659, 0.1, { type: 'triangle', vol: 0.13 });
+      this.tone(988, 0.16, { type: 'triangle', vol: 0.13, delay: 0.08 });
+      this.tone(1319, 0.14, { type: 'triangle', vol: 0.09, delay: 0.16 });
+    },
     lose: function () {
       var n = [392, 330, 262, 196];
       for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, { type: 'sawtooth', vol: 0.08, delay: i * 0.1 });
@@ -374,7 +702,10 @@ var Micro = (function () {
     burst: function (x, y, o) {
       o = o || {};
       var n = o.count == null ? 12 : o.count;
-      var colors = Array.isArray(o.color) ? o.color : [o.color || '#ffffff'];
+      // cor: aceita `color` ou o alias `colors` (array ou string); nunca fica sem cor
+      var cIn = o.color != null ? o.color : o.colors;
+      var colors = Array.isArray(cIn) ? cIn : [cIn || '#ffffff'];
+      if (!colors.length) colors = ['#ffffff'];
       var baseSpeed = o.speed == null ? 80 : o.speed;
       for (var i = 0; i < n; i++) {
         var spread = o.spread == null ? Math.PI * 2 : o.spread;
@@ -512,7 +843,8 @@ var Micro = (function () {
     if (e.repeat) return;
     keysDown[e.code] = true; keysJust[e.code] = true;
     Sfx.resume();
-    if (e.code === 'Escape') {
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.cancelable) e.preventDefault();
       if (state === 'playing') pause();
       else if (state === 'paused') resume();
       return;
@@ -571,11 +903,18 @@ var Micro = (function () {
     input: input, sfx: Sfx, fx: fx,
     rand: rand, randInt: randInt, pick: pick, chance: chance, clamp: clamp, lerp: lerp,
     storage: { get: storeGet, set: storeSet },
-    setScore: function (n) { score = Math.max(0, Math.round(n) || 0); api.score = score; },
-    addScore: function (n) { score = Math.max(0, score + Math.round(n)); api.score = score; },
-    win: function (msg, vars) { if (state === 'playing') doEnd(true, msg, vars); },
-    lose: function (msg, vars) { if (state === 'playing') doEnd(false, msg, vars); },
+    // faixa superior (px lógicos) ocupada por #pause e #snd (44px em top:10 + 4px de folga):
+    // o HUD do jogo desenha a partir daqui (nada de HUD por baixo dos botões do motor)
+    safeTop: 58,
+    pointer: isFinePointer() ? 'fine' : 'coarse',
+    // placar só muda durante a partida: depois de win/lose o resultado e o recorde ficam congelados
+    setScore: function (n) { if (state !== 'playing') return; score = Math.max(0, Math.round(n) || 0); api.score = score; },
+    addScore: function (n) { if (state !== 'playing') return; var d = Math.round(n) || 0; if (!d) return; score = Math.max(0, score + d); api.score = score; },
+    // endless: win() = andar limpo (avança para o próximo); lose() encerra a partida. Legado: win() encerra como vitória.
+    win: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; if (isEndless) doNextLevel(msg, vars); else doEnd(true, msg, vars); },
+    lose: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; doEnd(false, msg, vars); },
     pause: pause,
+    endless: null,
     img: imgRec,
     spr: drawSpr,
     assetsReady: true
@@ -676,15 +1015,97 @@ var Micro = (function () {
     else if (state === 'paused' && overlayShown) showPause();
   }
 
+  // ---------- endless + Conta 365 ----------
+  function strHash(str) {
+    var h = 2166136261 >>> 0, i;
+    str = String(str == null ? '' : str);
+    for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function accId() { try { return (typeof Acc !== 'undefined') ? Acc.load().id : 'anon'; } catch (e) { return 'anon'; } }
+  // endereço do jogo na Conta 365 = pasta do jogo no site (slug), igual ao que o hub usa nos cards
+  function slug() { return api.slug || api.id || 'jogo'; }
+  function acctProg() { try { return (typeof Acc !== 'undefined') ? Acc.progressFor(slug()) : null; } catch (e) { return null; } }
+  function acctRecord(p) {
+    try { if (typeof Acc !== 'undefined') return Acc.record(slug(), p); } catch (e) {}
+    return null;
+  }
+  // prepara o andar `n`: semente determinística a partir de (runSeed, n), rng do andar e dificuldade D
+  function prepLevel(n) {
+    lvl = n;
+    lvlSeed = Endless.hash(runSeed, lvl);
+    lvlRng = Endless.rng(lvlSeed);
+    lvlD = Endless.diff(lvl);
+    if (api.endless) {
+      api.endless.level = lvl; api.endless.runSeed = runSeed; api.endless.seed = lvlSeed;
+      api.endless.rng = lvlRng; api.endless.D = lvlD; api.endless.best = lvlBest;
+    }
+  }
+  // andar limpo: avança o andar, sorteia a semente do próximo, grava o recorde e mostra o banner
+  function doNextLevel(msg, vars) {
+    levelsCleared++;
+    var next = lvl + 1;
+    prepLevel(next);
+    var rec = acctRecord({ level: next, score: score });
+    if (rec) { if (rec.level > lvlBest) lvlBest = rec.level; }
+    if (api.endless) api.endless.best = lvlBest;
+    if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, next, lvlRng);
+    bannerTitle = tr('lvl', { n: next });
+    bannerSub = msg ? fmtMsg(normMsg(msg, vars)) : '';
+    bannerT = BANNER_DUR;
+    Sfx.levelUp();
+  }
+  function drawBanner(c) {
+    if (bannerT <= 0) return;
+    var p = 1 - bannerT / BANNER_DUR;
+    var a = Math.min(1, p / 0.14, bannerT / 0.22);
+    if (a <= 0) return;
+    var ease = 1 - Math.pow(1 - Math.min(1, p / 0.32), 3);
+    var acc = GAME.accent || '#ffb347';
+    var cy = H * 0.4, bh = 140;
+    c.save();
+    var g = c.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+    g.addColorStop(0, 'rgba(4,6,14,0)'); g.addColorStop(0.2, 'rgba(4,6,14,.88)');
+    g.addColorStop(0.8, 'rgba(4,6,14,.88)'); g.addColorStop(1, 'rgba(4,6,14,0)');
+    c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, cy - bh / 2, W, bh);
+    c.fillStyle = acc; c.globalAlpha = a * 0.95;
+    var lw = W * (0.2 + 0.6 * ease);
+    c.fillRect(W / 2 - lw / 2, cy - 46, lw, 3);
+    c.fillRect(W / 2 - lw / 2, cy + 43, lw, 3);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 50px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    try { c.letterSpacing = '2px'; } catch (e) {}
+    var tw = c.measureText(bannerTitle).width || 1;
+    var sc = Math.min(1, (W - 64) / tw) * (1.16 - 0.16 * ease);
+    c.save(); c.translate(W / 2, cy - (bannerSub ? 13 : 0)); c.scale(sc, sc);
+    c.globalAlpha = a; c.shadowColor = acc; c.shadowBlur = 24;
+    c.fillStyle = '#ffffff'; c.fillText(bannerTitle, 0, 0);
+    c.restore();
+    if (bannerSub) {
+      c.globalAlpha = a; c.fillStyle = acc;
+      c.font = '800 18px ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      try { c.letterSpacing = '1.5px'; } catch (e) {}
+      var sub = String(bannerSub).toUpperCase();
+      var tw2 = c.measureText(sub).width || 1;
+      var sc2 = Math.min(1, (W - 56) / tw2);
+      c.save(); c.translate(W / 2, cy + 30); c.scale(sc2, sc2); c.fillText(sub, 0, 0); c.restore();
+    }
+    c.restore();
+  }
+
   function showTitle() {
     state = 'title'; api.state = 'title'; overlayShown = true;
     syncPauseBtn();
-    var howtoRaw = lookup('howto');
+    // tutorial por dispositivo: howtoFine (opcional) em mouse/teclado; howto em toque (e como padrão)
+    var howtoRaw = isFinePointer() ? lookup('howtoFine') : null;
+    if (howtoRaw == null) howtoRaw = lookup('howto');
     if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
     var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
     var day = GAME.day || window.__DAY__ || 0;
     var eyebrow = GAME.eyebrow || (day > 0 ? tr('dayOf', { n: day }) : '');
-    var bestHtml = best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest'));
+    var bestHtml = isEndless
+      ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
+      : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
     var title = lookup('title'), tagline = lookup('tagline');
     ui.innerHTML =
       '<div class="ov title">' +
@@ -705,6 +1126,28 @@ var Micro = (function () {
     overlayShown = true;
     var won = endReason === 'won';
     var label = lookup('scoreLabel') || tr('scoreLabel');
+    if (isEndless) {
+      // fim de partida endless: andar alcançado em destaque, recorde de andar/pontos, botão de jogar de novo
+      var eBest = newBest
+        ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+        : '<div class="best">' + esc(tr('lvlRec', { n: lvlBest, pts: best })) + '</div>';
+      var eMsg = endMsg ? fmtMsg(endMsg) : tr('loseMsg');
+      ui.innerHTML =
+        '<div class="ov end lose endless">' +
+          '<div class="card">' +
+            '<div class="big">' + (GAME.loseEmoji || '💥') + '</div>' +
+            '<div class="lvl-lbl">' + esc(tr('lvlReached', { n: '' }).trim()) + '</div>' +
+            '<div class="lvl-big">' + lvl + '</div>' +
+            '<p class="msg">' + esc(eMsg) + '</p>' +
+            '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+            eBest +
+            '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+            '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+          '</div>' +
+          langSwitchHtml() +
+        '</div>';
+      return;
+    }
     var bestHtml = newBest
       ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
       : '<div class="best">' + esc(tr('best')) + ' <b>' + best + '</b></div>';
@@ -736,8 +1179,20 @@ var Micro = (function () {
     prevAct = false;
     fx.clear();
     if (ui) ui.innerHTML = '';
-    if (typeof GAME.reset === 'function') GAME.reset(api);
     state = 'playing'; api.state = 'playing';
+    if (isEndless) {
+      // semente da partida: nova a cada run, misturada com a conta (mesma conta + mesmo contador = mesma sequência)
+      runCounter++;
+      runSeed = Endless.hash(((Date.now() & 0x7fffffff) ^ strHash(accId())) >>> 0, (runCounter * 2654435761) >>> 0);
+      levelsCleared = 0; bannerT = 0; bannerTitle = ''; bannerSub = '';
+      lvlBestStart = lvlBest; scoreBestStart = best;
+      prepLevel(1);
+      if (typeof GAME.reset === 'function') GAME.reset(api);
+      if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, 1, lvlRng);
+      var rec0 = acctRecord({ level: 1, score: 0 });
+      if (rec0 && rec0.level > lvlBest) lvlBest = rec0.level;
+      if (api.endless) api.endless.best = lvlBest;
+    } else if (typeof GAME.reset === 'function') GAME.reset(api);
     syncPauseBtn();
     last = performance.now();
   }
@@ -770,8 +1225,21 @@ var Micro = (function () {
     endReason = state;
     endMsg = normMsg(msg, vars);
     syncPauseBtn();
-    newBest = score > best;
-    if (newBest) { best = score; api.best = best; storeSet('caio365.' + api.id + '.best', best); }
+    if (isEndless) {
+      // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
+      var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
+      if (rec && rec.level > lvlBest) lvlBest = rec.level;
+      var newLvlRec = lvl > lvlBestStart;
+      var newPtsRec = score > scoreBestStart && score > 0;
+      newBest = newLvlRec || newPtsRec;
+      if (score > best) { best = score; api.best = best; }
+      storeSet('caio365.' + slug() + '.best', best);
+      if (api.endless) api.endless.best = lvlBest;
+    } else {
+      newBest = score > best;
+      if (newBest) { best = score; api.best = best; storeSet('caio365.' + slug() + '.best', best); }
+      acctRecord({ score: score, run: 1, points: score });
+    }
     overlayShown = false;
     var delay = GAME.outroDelay == null ? 0.55 : GAME.outroDelay;
     endAt = performance.now() + delay * 1000;
@@ -824,6 +1292,7 @@ var Micro = (function () {
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
     }
+    drawBanner(ctx);
   }
 
   function frame(now) {
@@ -835,8 +1304,10 @@ var Micro = (function () {
     beginFrame();
     if (state === 'playing') {
       elapsed += dt; api.time = elapsed;
-      if (typeof GAME.update === 'function') GAME.update(dt, api);
+      if (bannerT > 0) bannerT = Math.max(0, bannerT - dt);   // banner do andar novo congela a update; o draw continua
+      else if (typeof GAME.update === 'function') GAME.update(dt, api);
     }
+    if (state === 'paused' && bannerT > 0) bannerT = Math.max(0, bannerT - dt);
     if (state !== 'paused') updateFx(dt);
     render();
     if ((state === 'won' || state === 'lost') && !overlayShown && performance.now() >= endAt) showEnd();
@@ -853,12 +1324,27 @@ var Micro = (function () {
     ctx = canvas.getContext('2d');
     resize();
     api.id = GAME.id || 'jogo';
+    api.slug = (typeof window !== 'undefined' && window.__SLUG__) || GAME.slug || api.id;   // pasta do jogo no site (chave da Conta 365 e do hub)
     Sfx.on = storeGet('caio365.sound', '1') !== '0';
     updateSndBtn();
     api.lang = hasI18n() ? detectLang() : 'pt-BR';
     applyDocLang();
-    best = parseInt(storeGet('caio365.' + api.id + '.best', '0'), 10) || 0;
+    best = parseInt(storeGet('caio365.' + api.slug + '.best', '0'), 10) || 0;
+    // recorde antigo gravado pelo id do GAME (antes do slug) também conta na migração
+    if (api.id !== api.slug) best = Math.max(best, parseInt(storeGet('caio365.' + api.id + '.best', '0'), 10) || 0);
+    isEndless = !!(GAME.endless === true && typeof GAME.buildLevel === 'function' && typeof Endless !== 'undefined');
+    var pe = acctProg();   // migra o recorde legado para a Conta 365 na primeira leitura
+    if (pe) { if (pe.level > lvlBest) lvlBest = pe.level; if (pe.score > best) best = pe.score; }
     api.best = best;
+    if (isEndless) {
+      api.endless = {
+        level: 1, runSeed: 0, seed: 0, rng: null, D: 1, best: lvlBest, diff: Endless.diff,
+        next: function () { if (state === 'playing' && bannerT <= 0) doNextLevel(null, null); },
+        fail: function () { if (state === 'playing' && bannerT <= 0) doEnd(false, '', null); }
+      };
+      runSeed = Endless.hash(strHash(accId()), 0x365);   // semente decorativa do título (determinística)
+      prepLevel(1);
+    }
 
     window.addEventListener('resize', resize);
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -888,10 +1374,16 @@ var Micro = (function () {
       api: api, GAME: GAME,
       get state() { return state; },
       get score() { return score; },
-      get best() { return best; }
+      get best() { return best; },
+      get level() { return lvl; },
+      get endless() { return api.endless; },
+      get banner() { return bannerT; },
+      get bannerTitle() { return bannerTitle; },
+      get bannerSub() { return bannerSub; }
     };
 
     try { if (typeof GAME.reset === 'function') GAME.reset(api); } catch (e) { console.error(e); }
+    if (isEndless) { try { GAME.buildLevel(api, 1, lvlRng); } catch (e) { console.error(e); } }
     showTitle();
     requestAnimationFrame(frame);
   }
@@ -909,7 +1401,10 @@ var GAME = (function () {
   'use strict';
 
   var W = 480, H = 800;
-  var WIN_TIME = 120;
+  var BOSS_EVERY = 5;                     // endless: chefe a cada 5 andares
+  var ENEMY_ORDER = ['bat', 'skeleton', 'zombie', 'ghost']; // ordem de desbloqueio (Endless.unlocked: andares 1, 2, 4, 7)
+  // satura — permitido: teto de inimigos vivos por desempenho; hpMul/dmgMul/iv/burst/eventos seguem sem teto
+  var MAX_ALIVE = 210;
   var CX = W / 2, CY = H * 0.55;          // herói fica sempre nesta posição da tela
   var TAU = Math.PI * 2;
   var HERO_SPEED = 132;
@@ -917,10 +1412,12 @@ var GAME = (function () {
   var CARD_X = 34, CARD_W = 412, CARD_H = 146, CARD_STEP = 162, CARD_Y = 162;
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function rand(a, b) { return a + Math.random() * (b - a); }
+  // aleatoriedade de jogo sempre pelo rng do andar (endless); fallback só se ainda não há estado
+  function rnd() { return (S && S.rng) ? S.rng.next() : Math.random(); }
+  function rand(a, b) { return a + rnd() * (b - a); }
   function dist2(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
   function shuffle(a) {
-    for (var i = a.length - 1; i > 0; i--) { var j = (Math.random() * (i + 1)) | 0; var t = a[i]; a[i] = a[j]; a[j] = t; }
+    for (var i = a.length - 1; i > 0; i--) { var j = (rnd() * (i + 1)) | 0; var t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
   }
   function need(lv) { return 3 + lv * 3; }
@@ -957,22 +1454,52 @@ var GAME = (function () {
   };
   var ICON_SCALE = { whip: 3.2, orb: 5, book: 5, garlic: 5, axe: 4.2, bolt: 2.5, chicken: 5, heart: 5, boot: 5, magnet: 5 };
 
-  var WAVES = [
-    { at: 0,   iv: 0.95, n: 1, pool: ['bat'] },
-    { at: 14,  iv: 0.80, n: 1, pool: ['bat', 'bat', 'skeleton'] },
-    { at: 28,  iv: 0.70, n: 2, pool: ['bat', 'skeleton', 'skeleton', 'zombie'] },
-    { at: 44,  iv: 0.60, n: 2, pool: ['bat', 'skeleton', 'zombie', 'zombie', 'ghost'] },
-    { at: 64,  iv: 0.52, n: 2, pool: ['bat', 'bat', 'skeleton', 'zombie', 'ghost', 'ghost'] },
-    { at: 82,  iv: 0.46, n: 3, pool: ['bat', 'skeleton', 'zombie', 'ghost'] },
-    { at: 100, iv: 0.50, n: 2, pool: ['bat', 'skeleton', 'zombie', 'ghost'] }
-  ];
-  var WAVE_EVENTS = [
-    { at: 11, type: 'bat',      n: 6,  mode: 'line' },
-    { at: 24, type: 'skeleton', n: 5,  mode: 'line' },
-    { at: 36, type: 'bat',      n: 12, mode: 'ring' },
-    { at: 56, type: 'zombie',   n: 7,  mode: 'ring' },
-    { at: 74, type: 'ghost',    n: 9,  mode: 'line' }
-  ];
+  // ------------------------------------------------------------ endless: parâmetros e plano do andar
+  // Andar 1..∞. hpMul/dmgMul/iv/burst/eventos sobem sem teto; duração da onda, invasores por leva
+  // e velocidade de perseguição saturam por jogabilidade (documentado em cada um).
+  function floorParams(level) {
+    var D = Endless.diff(level);
+    var boss = level % BOSS_EVERY === 0;
+    // satura — permitido: duração da onda (16..24 s); hpMul/dmgMul/iv/burst/eventos seguem sem teto
+    var goal = boss ? 0 : 16 + Math.min(8, level - 1);
+    return {
+      level: level, D: D, boss: boss, goal: goal,
+      hpMul: (0.5 + 0.55 * D) * (1 + 0.05 * (level - 1)),
+      dmgMul: 0.8 + 0.32 * D,
+      // satura — permitido: jogabilidade (acima de 1,55x a perseguição fica impossível de desviar); hpMul/dmgMul/iv/burst seguem sem teto
+      spdMul: Math.min(1.55, 1 + 0.04 * (level - 1)),
+      iv: 0.95 / (1 + 0.11 * (level - 1) + 0.05 * (D - 1)),
+      burst: 1 + Math.floor((level - 1) * 0.2 + Math.sqrt(level - 1) * 0.5),
+      elite: !boss && level >= 2, eliteT: 0.55, bossT: 0.6
+    };
+  }
+
+  function genPlan(level, rng) {
+    var P = floorParams(level), i;
+    var unlocked = ENEMY_ORDER.slice(0, Endless.unlocked(level, ENEMY_ORDER.length)); // 1 morcego · 2 esqueleto · 4 zumbi · 7 fantasma
+    var focus = rng.pick(unlocked);
+    var pool = unlocked.slice();
+    for (i = 0; i < 3; i++) pool.push(focus);        // o tipo sorteado domina a leva do andar
+    P.focus = focus; P.pool = pool; P.unlocked = unlocked;
+    // satura — permitido: nº de eventos por andar (até 6); o tamanho de cada leva (ev.n) cresce sem teto
+    var evCount = Math.min(6, 1 + Math.floor(level / 2));
+    var t0 = P.boss ? 4 : P.goal * 0.25, t1 = P.boss ? 34 : P.goal * 0.9;
+    var evN = 4 + Math.round(level * 0.5 + Math.sqrt(level));
+    P.events = [];
+    for (i = 0; i < evCount; i++) {
+      var u = clamp((i + 0.55) / evCount + rng.range(-0.06, 0.06), 0, 1);
+      var at = Math.round((t0 + (t1 - t0) * u) * 100) / 100;
+      P.events.push({
+        at: at, type: rng.pick(pool), n: evN,
+        mode: rng.chance(0.5) ? 'ring' : 'line', side: rng.int(4), off: rng.next()
+      });
+    }
+    P.events.sort(function (a, b) { return a.at - b.at; });
+    P.bossHp = 1050 * P.hpMul;
+    P.eliteHp = 380 * P.hpMul;
+    P.rng = rng;
+    return P;
+  }
   var DECO = [
     { spr: 'ghost',    s: 1,   x: -146, y: -196, fly: 1, frame: 0 },
     { spr: 'bat',      s: 1,   x: -112, y: -138, fly: 1, frame: 0, cols: 2 },
@@ -990,8 +1517,11 @@ var GAME = (function () {
   var floorCv = null;
   var tt = 0;                 // relógio só para animação (anda até no título)
 
-  function reset(api) {
-    S = {
+  var API_REF = null;
+
+  function makeState() {
+    return {
+      floorLvl: 1, plan: null, rng: null, winPending: null, losePending: null, silent: false,
       t: 0, kills: 0, gold: 0, xp: 0, level: 1, xpNeed: need(1),
       pending: 0, modal: null, ended: false,
       hero: { x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, hp: 100, maxHp: 100, inv: 0, r: 11, aimx: 1, aimy: 0, face: 1, anim: 0, hurtT: 0 },
@@ -1002,19 +1532,57 @@ var GAME = (function () {
       bookAng: 0, bookPos: [], gpulse: 0,
       spawnT: 0.25, flags: {}, cards: [], pk: {}
     };
+  }
+
+  // Gera o conteúdo de um andar (o motor chama no começo e a cada andar novo).
+  // O que persiste da corrida (armas, nível, XP, vida máxima, passivas) fica em S e não é zerado aqui.
+  function buildLevel(api, level, rng, quiet) {
+    if (!S) S = makeState();
+    if (api) API_REF = api;
+    level = Math.max(1, level | 0);
+    var rr = rng || Endless.rng(Endless.hash(0x365, level));
+    var prev = S.floorLvl;
+    S.floorLvl = level;
+    S.plan = genPlan(level, rr);
+    S.rng = rr;
+    S.t = 0; S.ended = false; S.winPending = null; S.losePending = null;
+    S.modal = null; S.pending = 0; S.cards = []; S.pk = {};
+    S.enemies = []; S.orbs = []; S.axes = []; S.slashes = []; S.bolts = []; S.pickups = [];
+    S.bookPos.length = 0; S.gpulse = 0; S.spawnT = 0.25; S.flags = {};
+    var h = S.hero;
+    h.x = 0; h.y = 0; h.kx = 0; h.ky = 0; h.vx = 0; h.vy = 0;
+    h.inv = Math.max(h.inv, 0.6);
+    // respiro entre andares: recupera 15 de vida ao começar um andar novo (sem estourar o máximo)
+    if (level > prev) h.hp = Math.min(h.maxHp, h.hp + 15);
+    S.cam.x = -W / 2; S.cam.y = -CY;
+    var live = !!(api && api.state === 'playing' && !quiet && !S.silent);
+    if (live && api.fx) api.fx.clear();
+    if (live) {
+      if (S.plan.boss) { api.sfx.tone(70, 0.45, { type: 'sawtooth', vol: 0.12, slide: 0.6 }); api.fx.shake(2); }
+      else { api.sfx.tone(660, 0.07, { type: 'triangle', vol: 0.1 }); api.sfx.tone(990, 0.1, { type: 'triangle', vol: 0.08, delay: 0.06 }); }
+    }
+  }
+
+  function reset(api) {
+    S = makeState();
     if (api && api.fx) api.fx.clear();
+    if (api) buildLevel(api, 1, null, true);
   }
 
   // ------------------------------------------------------------ utilidades de jogo
   function mkEnemy(type, x, y) {
-    var T = ETYPES[type];
+    var T = ETYPES[type], P = S.plan;
+    var hp = T.hp * P.hpMul;
+    if (type === 'boss') hp = P.bossHp; else if (type === 'elite') hp = P.eliteHp;
+    hp = Math.max(1, Math.round(hp));
     var e = {
-      uid: S.uid++, type: type, x: x, y: y, hp: T.hp, maxHp: T.hp, r: T.r,
-      spd: T.spd * rand(0.9, 1.1), pts: T.pts, boss: !!T.boss, fly: !!T.fly,
-      kx: 0, ky: 0, flash: 0, cd: {}, wph: Math.random() * TAU, anim: Math.random() * 4,
+      uid: S.uid++, type: type, x: x, y: y, hp: hp, maxHp: hp, r: T.r,
+      dmg: Math.max(1, Math.round(T.dmg * P.dmgMul)),
+      spd: T.spd * P.spdMul * rand(0.9, 1.1), pts: Math.round(T.pts * (1 + 0.25 * (P.level - 1))), boss: !!T.boss, fly: !!T.fly,
+      kx: 0, ky: 0, flash: 0, cd: {}, wph: rnd() * TAU, anim: rnd() * 4,
       dead: false, st: 'walk', stT: rand(2.2, 4.2), dx: 0, dy: 0, nHit: 0
     };
-    if (e.boss) e.spd = T.spd;
+    if (e.boss) e.spd = T.spd * P.spdMul;
     S.enemies.push(e);
     return e;
   }
@@ -1031,15 +1599,16 @@ var GAME = (function () {
     return { x: S.hero.x + x, y: S.hero.y + y };
   }
   function spawnAny(type) {
-    var p = rectPoint(Math.random());
+    var p = rectPoint(rnd());
     return mkEnemy(type, p.x, p.y);
   }
-  function spawnRing(type, n) {
-    var off = Math.random();
+  function spawnRing(type, n, off) {
+    off = (typeof off === 'number') ? off : rnd();
     for (var i = 0; i < n; i++) { var p = rectPoint(off + i / n); mkEnemy(type, p.x, p.y); }
   }
-  function spawnLine(type, n) {
-    var side = (Math.random() * 4) | 0, gap = 27;
+  function spawnLine(type, n, side) {
+    side = (typeof side === 'number') ? side : ((rnd() * 4) | 0);
+    var gap = 27;
     for (var i = 0; i < n; i++) {
       var t = (i - (n - 1) / 2) * gap, sx, sy;
       if (side === 0) { sx = t; sy = -472; }
@@ -1055,8 +1624,8 @@ var GAME = (function () {
 
   function mkPickup(spr, x, y) {
     var kind = (spr === 'gem_blue' || spr === 'gem_green' || spr === 'gem_ruby') ? 'gem' : spr;
-    var ang = Math.random() * TAU, sp = rand(26, 76);
-    return { kind: kind, spr: spr, x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, t: Math.random() * 6, attract: false };
+    var ang = rnd() * TAU, sp = rand(26, 76);
+    return { kind: kind, spr: spr, x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, t: rnd() * 6, attract: false };
   }
 
   // ------------------------------------------------------------ dano e morte
@@ -1094,10 +1663,10 @@ var GAME = (function () {
     api.addScore(e.pts);
     var T = ETYPES[e.type], sx = e.x - S.cam.x, sy = e.y - S.cam.y - 12;
     api.fx.burst(sx, sy, { count: e.boss ? 36 : (T.boss ? 16 : 9), color: T.color, speed: e.boss ? 230 : 120, life: e.boss ? 0.75 : 0.45, size: e.boss ? 5 : 3.5, shape: 'square', gravity: 150, drag: 0.94 });
-    api.sfx.tone(e.boss ? 85 : 170 + Math.random() * 70, 0.07, { type: 'square', vol: e.boss ? 0.16 : 0.04, slide: e.boss ? 0.4 : 0.6 });
+    api.sfx.tone(e.boss ? 85 : 170 + rnd() * 70, 0.07, { type: 'square', vol: e.boss ? 0.16 : 0.04, slide: e.boss ? 0.4 : 0.6 });
     if (e.type === 'boss') {
       api.fx.shake(16); api.fx.flash('#fff', 0.55);
-      finishWin(api, true);
+      requestWin(api, true);
       return;
     }
     if (e.type === 'elite') {
@@ -1110,20 +1679,28 @@ var GAME = (function () {
       return;
     }
     S.pickups.push(mkPickup('gem_blue', e.x, e.y));
-    var r = Math.random();
+    var r = rnd();
     if (r < 0.07) S.pickups.push(mkPickup('gem_green', e.x + rand(-10, 10), e.y + rand(-10, 10)));
     else if (r < 0.078) S.pickups.push(mkPickup('gem_ruby', e.x + rand(-10, 10), e.y + rand(-10, 10)));
-    var r2 = Math.random();
+    var r2 = rnd();
     if (r2 < 0.012) S.pickups.push(mkPickup('chicken', e.x + rand(-10, 10), e.y + rand(-10, 10)));
     else if (r2 < 0.024) S.pickups.push(mkPickup('magnet', e.x + rand(-10, 10), e.y + rand(-10, 10)));
     else if (r2 < 0.065) S.pickups.push(mkPickup('coin', e.x + rand(-10, 10), e.y + rand(-10, 10)));
   }
 
-  function finishWin(api, boss) {
+  // Andar limpo (endless): o bônus de pontos entra na hora e o api.win() sai no próximo update.
+  // O pending fica guardado até o motor aceitar (enquanto o banner do andar anterior estiver na tela, o win é ignorado).
+  function requestWin(api, byBoss) {
     if (S.ended) return;
     S.ended = true;
-    api.addScore(300 + S.level * 50);
-    api.win(boss ? 'winMsg' : 'winTime', { kills: S.kills, level: S.level, hp: Math.max(1, Math.round(S.hero.hp)) });
+    api.addScore(byBoss ? 400 + 30 * S.floorLvl : 150 + 15 * S.floorLvl);
+    S.winPending = { msg: byBoss ? 'winMsg' : 'winTime', vars: { kills: S.kills, level: S.level, hp: Math.max(1, Math.round(S.hero.hp)), lv: S.floorLvl } };
+  }
+  // Derrota: mesma proteção (o api.lose é ignorado enquanto o banner do andar está na tela).
+  function requestLose(api) {
+    if (S.losePending) return;
+    S.ended = true;
+    S.losePending = { kills: S.kills, level: S.level, lv: S.floorLvl };
   }
 
   // ------------------------------------------------------------ armas
@@ -1361,7 +1938,7 @@ var GAME = (function () {
       if (S.pass.magnet < PASSIVES.magnet.max) cand.push('p:magnet');
       if (S.pass.heart >= PASSIVES.heart.max && cand.indexOf('p:heart') < 0 && S.hero.maxHp < 100) cand.push('p:heart');
       if (!cand.length) { applyPassive('heal'); got.push(api.t('p_heal')); continue; }
-      var pick = cand[(Math.random() * cand.length) | 0], parts = pick.split(':');
+      var pick = cand[(rnd() * cand.length) | 0], parts = pick.split(':');
       if (parts[0] === 'w') {
         S.weapons[parts[1]] = Math.min(5, S.weapons[parts[1]] + 1);
         S.wt[parts[1]] = 0.05;
@@ -1381,7 +1958,7 @@ var GAME = (function () {
     if (p.kind === 'gem') {
       var v = p.spr === 'gem_ruby' ? 25 : p.spr === 'gem_green' ? 5 : 1;
       gainXp(v, api);
-      api.sfx.tone(v >= 25 ? 1040 : v >= 5 ? 820 : 640 + Math.random() * 60, 0.035, { type: 'triangle', vol: v >= 5 ? 0.07 : 0.035 });
+      api.sfx.tone(v >= 25 ? 1040 : v >= 5 ? 820 : 640 + rnd() * 60, 0.035, { type: 'triangle', vol: v >= 5 ? 0.07 : 0.035 });
       api.fx.burst(sx + rand(-12, 12), sy - 14 + rand(-10, 10), { count: 2, color: ['#7dd3fc', '#fde047', '#fff'], speed: 70, life: 0.25, size: 2.4, shape: 'spark' });
     } else if (p.kind === 'coin') {
       S.gold++; api.addScore(25);
@@ -1427,36 +2004,30 @@ var GAME = (function () {
     }
   }
 
-  // ------------------------------------------------------------ ondas
-  function waveAt(t) {
-    var w = WAVES[0];
-    for (var i = 0; i < WAVES.length; i++) if (t >= WAVES[i].at) w = WAVES[i];
-    return w;
-  }
-
+  // ------------------------------------------------------------ ondas (plano procedural do andar)
   function spawnLogic(dt, api) {
-    if (!S.flags.elite && S.t >= 45) {
+    var P = S.plan, i;
+    if (P.boss) {
+      // andar de chefe: só termina quando o chefe cai
+      if (!S.flags.boss && S.t >= P.bossT) {
+        S.flags.boss = true; spawnAny('boss');
+        announce(api, 'bossName', '#f87171', 24); api.fx.shake(9);
+        api.sfx.tone(70, 0.5, { type: 'sawtooth', vol: 0.14, slide: 0.6 });
+      }
+    } else if (P.elite && !S.flags.elite && S.t >= P.goal * P.eliteT) {
       S.flags.elite = true; spawnAny('elite');
       announce(api, 'eliteName', '#fb923c', 24); api.fx.shake(6);
     }
-    if (!S.flags.boss && S.t >= 90) {
-      S.flags.boss = true; spawnAny('boss');
-      announce(api, 'bossName', '#f87171', 24); api.fx.shake(9);
-      api.sfx.tone(70, 0.5, { type: 'sawtooth', vol: 0.14, slide: 0.6 });
-    }
-    var w = waveAt(S.t);
     S.spawnT -= dt;
     if (S.spawnT <= 0) {
-      S.spawnT = w.iv * rand(0.85, 1.15);
-      if (S.enemies.length < 210) {
-        for (var i = 0; i < w.n; i++) spawnAny(w.pool[(Math.random() * w.pool.length) | 0]);
-      }
+      S.spawnT = P.iv * rand(0.85, 1.15);
+      for (i = 0; i < P.burst && S.enemies.length < MAX_ALIVE; i++) spawnAny(P.pool[S.rng.int(P.pool.length)]);
     }
-    for (var j = 0; j < WAVE_EVENTS.length; j++) {
-      var ev = WAVE_EVENTS[j];
+    for (var j = 0; j < P.events.length; j++) {
+      var ev = P.events[j];
       if (!S.flags['ev' + j] && S.t >= ev.at) {
         S.flags['ev' + j] = true;
-        if (ev.mode === 'ring') spawnRing(ev.type, ev.n); else spawnLine(ev.type, ev.n);
+        if (ev.mode === 'ring') spawnRing(ev.type, ev.n, ev.off); else spawnLine(ev.type, ev.n, ev.side);
       }
     }
   }
@@ -1464,6 +2035,8 @@ var GAME = (function () {
   // ------------------------------------------------------------ update principal
   function update(dt, api) {
     tt = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    if (S.winPending) { api.win(S.winPending.msg, S.winPending.vars); return; }
+    if (S.losePending) { api.lose('loseMsg', S.losePending); return; }
     if (S.modal) { updateModal(dt, api); return; }
     syncPk(api);
     S.t += dt;
@@ -1589,16 +2162,16 @@ var GAME = (function () {
         e = en[i]; if (e.dead) continue;
         var cr = e.r + hero.r - 2;
         if (dist2(e.x, e.y, hero.x, hero.y) < cr * cr) {
-          var dmg = ETYPES[e.type].dmg;
-          if (e.type === 'boss' && e.st === 'dash') dmg = 30;
+          var dmg = e.dmg;
+          if (e.type === 'boss' && e.st === 'dash') dmg = Math.round(e.dmg * 1.25);
           hero.hp -= dmg; hero.inv = 0.65; hero.hurtT = 0.25;
           var a = Math.atan2(hero.y - e.y, hero.x - e.x);
           hero.kx += Math.cos(a) * 170; hero.ky += Math.sin(a) * 170;
           api.sfx.hit(); api.fx.shake(e.boss ? 12 : 6); api.fx.flash('#ef4444', 0.22);
           api.fx.float(CX + rand(-10, 10), CY - 74, '-' + dmg, { color: '#f87171', size: 19, life: 0.55, vy: -50 });
           if (hero.hp <= 0) {
-            hero.hp = 0; S.ended = true;
-            api.lose('loseMsg', { kills: S.kills, level: S.level });
+            hero.hp = 0;
+            requestLose(api);
           }
           break;
         }
@@ -1653,8 +2226,8 @@ var GAME = (function () {
     // ----- limpeza
     if (S.enemies.some(function (q) { return q.dead; })) S.enemies = S.enemies.filter(alive);
 
-    // ----- fim por tempo
-    if (!S.ended && S.t >= WIN_TIME) finishWin(api, false);
+    // ----- fim do andar por tempo (andares normais; no andar de chefe só sobe quem derruba o chefe)
+    if (!S.ended && !S.plan.boss && S.t >= S.plan.goal) requestWin(api, false);
   }
 
   function alive(e) { return !e.dead; }
@@ -1878,6 +2451,7 @@ var GAME = (function () {
         var prgb = p.spr === 'heart' ? '244,63,94' : p.spr === 'magnet' ? '248,113,113' : p.spr === 'boot' ? '148,163,184' : '253,224,71';
         glowFill(c, sx, sy - 10, 17, 17, prgb, 0.2 + 0.06 * Math.sin(tt * 3 + p.t));
         drawShadow(c, sx, sy, 9, false);
+        api.spr(p.spr, sx, sy, { s: 2, ay: 0.85 });
       }
     }
   }
@@ -1939,48 +2513,52 @@ var GAME = (function () {
   }
 
   function drawHud(c, api) {
+    var sy = api.safeTop || 0; // faixa reservada para #pause/#snd: o HUD começa em sy
     // barra de XP
-    c.fillStyle = '#070a14'; c.fillRect(0, 0, W, 10);
+    c.fillStyle = '#070a14'; c.fillRect(0, sy, W, 10);
     var xp = clamp(S.xp / S.xpNeed, 0, 1);
     if (xp > 0.005) {
-      var g = c.createLinearGradient(0, 0, 0, 10);
+      var g = c.createLinearGradient(0, sy, 0, sy + 10);
       g.addColorStop(0, '#93c5fd'); g.addColorStop(0.35, '#3b82f6'); g.addColorStop(1, '#1d4ed8');
-      c.fillStyle = g; c.fillRect(0, 0, W * xp, 10);
-      c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, 1, W * xp, 2);
+      c.fillStyle = g; c.fillRect(0, sy, W * xp, 10);
+      c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, sy + 1, W * xp, 2);
     }
-    c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(0, 10, W, 2);
+    c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(0, sy + 10, W, 2);
 
     // selo de nível
     c.textAlign = 'left'; c.textBaseline = 'middle';
     var lt = api.t('hudLevel', { n: S.level });
     c.font = '900 15px ui-rounded, system-ui, sans-serif';
     var lw = Math.max(70, c.measureText(lt).width + 26);
-    rr(c, 12, 19, lw, 27, 10); c.fillStyle = 'rgba(8,11,22,0.76)'; c.fill();
+    rr(c, 12, sy + 17, lw, 27, 10); c.fillStyle = 'rgba(8,11,22,0.76)'; c.fill();
     c.strokeStyle = '#eab308'; c.lineWidth = 1.8; c.stroke();
-    c.fillStyle = '#fde047'; c.fillText(lt, 12 + 13, 33.5);
+    c.fillStyle = '#fde047'; c.fillText(lt, 12 + 13, sy + 30.5);
 
-    // cronômetro
-    var rem = Math.max(0, WIN_TIME - S.t), secs = Math.ceil(rem);
-    var ts = Math.floor(secs / 60) + ':' + (secs % 60 < 10 ? '0' : '') + (secs % 60);
+    // andar (endless): centro mostra ANDAR n (ou CHEFE · ANDAR n) + barra de progresso da onda
+    var P = S.plan || { boss: false, goal: 1 };
     c.textAlign = 'center';
-    var low = rem <= 10;
-    outText(c, ts, CX, 32, '900 28px ui-rounded, system-ui, sans-serif', low ? '#f87171' : '#fde047', 6);
+    outText(c, api.t(P.boss ? 'hudBoss' : 'hudFloor', { n: S.floorLvl }), CX, sy + 29, '900 22px ui-rounded, system-ui, sans-serif', P.boss ? '#fca5a5' : '#fde047', 6);
+    if (!P.boss) {
+      var pbx = 172, pbw = 136, pby = sy + 46, pbh = 5, pf = clamp(S.t / P.goal, 0, 1);
+      rr(c, pbx - 1, pby - 1, pbw + 2, pbh + 2, 3.5); c.fillStyle = 'rgba(6,8,16,0.85)'; c.fill();
+      if (pf > 0) { rr(c, pbx, pby, Math.max(3, pbw * pf), pbh, 2.5); c.fillStyle = pf > 0.75 ? '#f87171' : '#fde047'; c.fill(); }
+    }
 
     // moedas
     var gt = String(S.gold);
     c.font = '900 17px ui-rounded, system-ui, sans-serif';
     var gw = c.measureText(gt).width;
-    api.spr('coin', 424 - gw - 12, 32, { s: 2 });
+    api.spr('coin', 424 - gw - 12, sy + 30, { s: 2 });
     c.textAlign = 'right';
-    outText(c, gt, 424, 33, '900 17px ui-rounded, system-ui, sans-serif', '#fde047', 4);
+    outText(c, gt, 424, sy + 31, '900 17px ui-rounded, system-ui, sans-serif', '#fde047', 4);
 
     // barra do chefe
     var boss = null;
     for (var i = 0; i < S.enemies.length; i++) { var e = S.enemies[i]; if (!e.dead && e.type === 'boss') { boss = e; break; } }
     if (boss) {
       c.textAlign = 'center';
-      outText(c, api.t('bossName'), CX, 52, '900 12px ui-rounded, system-ui, sans-serif', '#fca5a5', 4);
-      var bx = 84, bw = 312, by = 60, bh = 13;
+      outText(c, api.t('bossName'), CX, sy + 50, '900 12px ui-rounded, system-ui, sans-serif', '#fca5a5', 4);
+      var bx = 84, bw = 312, by = sy + 58, bh = 13;
       rr(c, bx - 2, by - 2, bw + 4, bh + 4, 6); c.fillStyle = 'rgba(6,8,16,0.9)'; c.fill();
       var frac = clamp(boss.hp / boss.maxHp, 0, 1);
       if (frac > 0) {
@@ -2147,19 +2725,26 @@ var GAME = (function () {
   var META = {
     'pt-BR': {
       title: 'Horda 90s',
-      tagline: 'Sobreviva 2 minutos à horda pixelada. Suba de nível e quebre o jogo!',
+      tagline: 'Sobreviva à horda pixelada andar após andar. Fica mais difícil até o infinito — até onde você aguenta?',
       howto: [
         '🕹️ Arraste o dedo em qualquer lugar para andar (ou setas/WASD).',
         '⚔️ Suas armas atacam sozinhas: fuja dos monstros e junte gemas.',
-        '💎 A cada nível escolha 1 de 3 poderes. Derrube o chefe antes do fim!'
+        '💎 A cada nível escolha 1 de 3 poderes. Chefe a cada 5 andares: segure a onda para subir!'
+      ],
+      howtoFine: [
+        '🖱️ Clique e arraste com o mouse para andar (ou setas/WASD).',
+        '⚔️ Suas armas atacam sozinhas: fuja dos monstros e junte gemas.',
+        '💎 A cada nível escolha 1 de 3 poderes. Chefe a cada 5 andares: segure a onda para subir!'
       ],
       scoreLabel: 'pts',
-      winTitle: 'HORDA DIZIMADA!',
+      winTitle: 'ANDAR LIMPO!',
       loseTitle: 'DEVORADO!',
-      winMsg: 'Chefe derrubado com {hp} de vida e {kills} abates!',
-      winTime: 'Você sobreviveu à horda! Nível {level}, {kills} abates.',
-      loseMsg: 'A horda dos anos 90 te pegou. {kills} abates, nível {level}.',
+      winMsg: 'Chefe derrubado! {kills} abates, nível {level}.',
+      winTime: 'Onda segurada! {kills} abates, nível {level}.',
+      loseMsg: 'A horda dos anos 90 te pegou no andar {lv}. {kills} abates, nível {level}.',
       hudLevel: 'NV {n}',
+      hudFloor: 'ANDAR {n}',
+      hudBoss: 'CHEFE · ANDAR {n}',
       bossName: 'BRUTO DEMONÍACO',
       eliteName: 'ELITE!',
       eliteDown: 'ELITE DERRUBADO!',
@@ -2183,19 +2768,26 @@ var GAME = (function () {
     },
     en: {
       title: 'Horde 90s',
-      tagline: 'Survive 2 minutes of the pixel horde. Level up and break the game!',
+      tagline: 'Survive the pixel horde floor after floor. It gets harder forever — how far can you go?',
       howto: [
         '🕹️ Drag anywhere to move (or arrows/WASD).',
         '⚔️ Your weapons attack on their own: dodge monsters and grab gems.',
-        '💎 Each level pick 1 of 3 powers. Take down the boss before time runs out!'
+        '💎 Each level pick 1 of 3 powers. A boss every 5 floors: hold the wave to climb!'
+      ],
+      howtoFine: [
+        '🖱️ Click and drag with the mouse to move (or arrow keys/WASD).',
+        '⚔️ Your weapons attack on their own: dodge monsters and grab gems.',
+        '💎 Each level pick 1 of 3 powers. A boss every 5 floors: hold the wave to climb!'
       ],
       scoreLabel: 'pts',
-      winTitle: 'HORDE SLAIN!',
+      winTitle: 'FLOOR CLEAR!',
       loseTitle: 'DEVOURED!',
-      winMsg: 'Boss down with {hp} HP and {kills} kills!',
-      winTime: 'You survived the horde! Level {level}, {kills} kills.',
-      loseMsg: 'The 90s horde got you. {kills} kills, level {level}.',
+      winMsg: 'Boss down! {kills} kills, level {level}.',
+      winTime: 'Wave held! {kills} kills, level {level}.',
+      loseMsg: 'The 90s horde got you on floor {lv}. {kills} kills, level {level}.',
       hudLevel: 'LV {n}',
+      hudFloor: 'FLOOR {n}',
+      hudBoss: 'BOSS · FLOOR {n}',
       bossName: 'DEMON BRUTE',
       eliteName: 'ELITE!',
       eliteDown: 'ELITE DOWN!',
@@ -2219,19 +2811,26 @@ var GAME = (function () {
     },
     es: {
       title: 'Horda 90s',
-      tagline: '¡Sobrevive 2 minutos a la horda pixelada. Sube de nivel y rompe el juego!',
+      tagline: '¡Sobrevive a la horda pixelada piso tras piso. Se pone más difícil hasta el infinito: ¿hasta dónde aguantas?',
       howto: [
         '🕹️ Arrastra el dedo en cualquier lugar para moverte (o flechas/WASD).',
         '⚔️ Tus armas atacan solas: esquiva monstruos y junta gemas.',
-        '💎 En cada nivel elige 1 de 3 poderes. ¡Derriba al jefe antes del final!'
+        '💎 En cada nivel elige 1 de 3 poderes. Jefe cada 5 pisos: ¡aguanta la oleada para subir!'
+      ],
+      howtoFine: [
+        '🖱️ Haz clic y arrastra con el ratón para moverte (o flechas/WASD).',
+        '⚔️ Tus armas atacan solas: esquiva monstruos y junta gemas.',
+        '💎 En cada nivel elige 1 de 3 poderes. Jefe cada 5 pisos: ¡aguanta la oleada para subir!'
       ],
       scoreLabel: 'pts',
-      winTitle: '¡HORDA ANIQUILADA!',
+      winTitle: '¡PISO LIMPIO!',
       loseTitle: '¡DEVORADO!',
-      winMsg: '¡Jefe derribado con {hp} de vida y {kills} bajas!',
-      winTime: '¡Sobreviviste a la horda! Nivel {level}, {kills} bajas.',
-      loseMsg: 'La horda de los 90 te atrapó. {kills} bajas, nivel {level}.',
+      winMsg: '¡Jefe derribado! {kills} bajas, nivel {level}.',
+      winTime: '¡Oleada aguantada! {kills} bajas, nivel {level}.',
+      loseMsg: 'La horda de los 90 te atrapó en el piso {lv}. {kills} bajas, nivel {level}.',
       hudLevel: 'NV {n}',
+      hudFloor: 'PISO {n}',
+      hudBoss: 'JEFE · PISO {n}',
       bossName: 'BRUTO DEMONÍACO',
       eliteName: '¡ELITE!',
       eliteDown: '¡ELITE DERRIBADO!',
@@ -2255,8 +2854,51 @@ var GAME = (function () {
     }
   };
 
-
+  // ------------------------------------------------------------ hooks de QA / endless
+  function describe() {
+    var P = S.plan, T = ETYPES, sum = 0, n = 0, i;
+    for (i = 0; i < P.pool.length; i++) { sum += T[P.pool[i]].hp * P.hpMul; n++; }
+    var avg = sum / Math.max(1, n);
+    var regular = P.boss ? 0 : P.burst * (P.goal / P.iv) * avg;
+    var evHp = 0, evN = 0;
+    for (i = 0; i < P.events.length; i++) { evHp += T[P.events[i].type].hp * P.hpMul * P.events[i].n; evN += P.events[i].n; }
+    var special = (P.boss ? P.bossHp : 0) + (P.elite ? P.eliteHp : 0);
+    var maxSpd = 0;
+    for (i = 0; i < P.unlocked.length; i++) maxSpd = Math.max(maxSpd, T[P.unlocked[i]].spd);
+    var counts = {};
+    for (i = 0; i < P.pool.length; i++) counts[P.pool[i]] = (counts[P.pool[i]] || 0) + 1;
     return {
+      level: S.floorLvl, boss: P.boss, elite: P.elite, goal: P.goal, iv: +P.iv.toFixed(3), burst: P.burst,
+      events: P.events.length, eventN: evN, focus: P.focus, pool: counts,
+      hpMul: +P.hpMul.toFixed(2), dmgMul: +P.dmgMul.toFixed(2), spdMul: +P.spdMul.toFixed(2),
+      bossHp: P.boss ? Math.round(P.bossHp) : 0, eliteHp: P.elite ? Math.round(P.eliteHp) : 0,
+      maxHp: Math.round(Math.max(P.boss ? P.bossHp : 0, P.elite ? P.eliteHp : 0, P.hpMul * Math.max(T.bat.hp, T.skeleton.hp, T.zombie.hp, T.ghost.hp))),
+      dmg: Math.round(T.boss.dmg * P.dmgMul), spd: Math.round(maxSpd * P.spdMul),
+      totalHp: Math.round(regular + evHp + special),
+      sig: P.focus + '|' + P.goal + '|' + P.iv.toFixed(4) + '|' + P.burst + '|' + P.events.map(function (ev) { return ev.at + ':' + ev.type + ':' + ev.n + ':' + ev.mode + ':' + ev.side + ':' + ev.off.toFixed(3); }).join(',')
+    };
+  }
+
+  function snap() {
+    var h = S.hero, M = (typeof window !== 'undefined' && window.__micro) ? window.__micro : null;
+    return {
+      t: +S.t.toFixed(2), goal: S.plan.goal, boss: S.plan.boss, level: S.floorLvl,
+      ended: S.ended, kills: S.kills, heroLvl: S.level, xp: S.xp, xpNeed: S.xpNeed,
+      score: M ? M.score : 0,
+      hero: { x: h.x, y: h.y, hp: h.hp, maxHp: h.maxHp, inv: h.inv, r: h.r },
+      enemies: S.enemies.filter(alive).map(function (e) { return { uid: e.uid, type: e.type, x: e.x, y: e.y, r: e.r, hp: e.hp, maxHp: e.maxHp, dmg: e.dmg, spd: e.spd, boss: e.boss, st: e.st }; }),
+      pickups: S.pickups.map(function (p) { return { kind: p.kind, spr: p.spr, x: p.x, y: p.y }; }),
+      modal: S.modal ? { t: S.modal.t, cards: S.cards.map(function (c) { return { type: c.type, key: c.key, lv: c.lv }; }) } : null,
+      weapons: JSON.parse(JSON.stringify(S.weapons)), pass: JSON.parse(JSON.stringify(S.pass))
+    };
+  }
+
+  if (typeof window !== 'undefined') {
+    window.__qa = { describe: describe };
+    window.__horda = { snap: snap };
+  }
+
+  return {
     id: 'horda-90',
     title: 'Horda 90s',
     tagline: META['pt-BR'].tagline,
@@ -2272,7 +2914,14 @@ var GAME = (function () {
     i18n: META,
     reset: reset,
     update: update,
-    draw: draw
+    draw: draw,
+    endless: true,
+    buildLevel: buildLevel,
+    _debug: {
+      floor: function (idx) { buildLevel(API_REF, Math.max(1, (idx | 0) + 1), null, true); },
+      describe: describe,
+      snap: snap
+    }
   };
 })();
 

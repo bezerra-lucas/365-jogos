@@ -50,20 +50,21 @@ body {
   #stage { border-radius: 30px; outline: 1px solid rgba(255,255,255,.09); }
 }
 #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* botões do motor: alvo de toque 44x44 na faixa superior (top 10 + 44 = 54; o jogo reserva api.safeTop = 58) */
 #snd {
-  position: absolute; top: 10px; right: 10px; z-index: 30; width: 40px; height: 40px; border-radius: 50%;
-  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 18px; cursor: pointer;
+  position: absolute; top: 10px; right: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 20px; cursor: pointer;
   display: grid; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
 }
 #snd:active { transform: scale(.92); }
-/* pausa discreta: só no toque (celular), abaixo do selo da sala, fora da arena */
+/* pausa visível em qualquer aparelho (toque, mouse e teclado): mesmo alvo 44x44 do som, no canto oposto */
 #pause {
-  position: absolute; top: 48px; left: 10px; z-index: 30; width: 36px; height: 36px; border-radius: 50%;
-  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 14px; cursor: pointer;
+  position: absolute; top: 10px; left: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 17px; cursor: pointer;
   display: none; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
   touch-action: manipulation;
 }
-@media (pointer: coarse) { #pause.show { display: grid; } }
+#pause.show { display: grid; }
 #pause:active { transform: scale(.92); }
 #ui { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
 #ui > * { pointer-events: auto; }
@@ -124,12 +125,21 @@ body {
 }
 .lang-sw button {
   appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
-  font: inherit; font-size: 11px; font-weight: 800; letter-spacing: .09em; padding: 6px 11px; border-radius: 999px;
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .09em; padding: 0 12px; border-radius: 999px;
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
   transition: background .12s ease, color .12s ease, transform .08s ease;
 }
 .lang-sw button:hover { color: var(--ink); }
 .lang-sw button:active { transform: scale(.93); }
 .lang-sw button.on { background: var(--accent); color: #10121e; }
+
+/* modo endless: "ANDAR N" em destaque na tela de fim */
+.ov.end .lvl-lbl { font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.ov.end .lvl-big {
+  font-size: clamp(64px, 19vw, 92px); font-weight: 900; line-height: .92; letter-spacing: -.04em; color: var(--accent);
+  text-shadow: 0 0 34px color-mix(in srgb, var(--accent) 55%, transparent); font-variant-numeric: tabular-nums; margin: 2px 0 10px;
+}
+.ov.end.endless .big { font-size: 40px; margin-bottom: 4px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
 
 :root{--accent:#ffb703;--bg:#131722}
 
@@ -145,8 +155,272 @@ body {
   </div>
 </div>
 <script>window.__DAY__ = 1;</script>
+<script>window.__SLUG__ = "2027-01-01-arco-turbo";</script>
 <script>window.__ASSETS__ = {};</script>
 <script>
+/* 365 Jogos — núcleo da progressão endless + Conta 365.
+   Sem dependências. Roda no navegador (global Endless / Acc) e no Node (module.exports) pros testes. */
+var Endless = (function () {
+  'use strict';
+
+  /* hash(a,b) -> uint32. Determinístico, sem estado. Mesmo (runSeed, andar) = mesmo andar em qualquer aparelho. */
+  function hash(a, b) {
+    var h = ((a >>> 0) ^ Math.imul(((b >>> 0) + 0x9e3779b9) | 0, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  /* rng(seed) -> gerador determinístico (mulberry32). Só ele pode sortear dentro de buildLevel. */
+  function rng(seed) {
+    var a = seed >>> 0;
+    function next() {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    var r = {
+      next: next,
+      /* inteiro em [0, n) */
+      int: function (n) { n = Math.floor(n); return n <= 1 ? 0 : Math.floor(next() * n); },
+      /* float em [a, b) */
+      range: function (lo, hi) { return lo + (hi - lo) * next(); },
+      /* inteiro em [a, b], inclusive nas duas pontas */
+      intRange: function (lo, hi) { lo = Math.ceil(lo); hi = Math.floor(hi); return hi <= lo ? lo : lo + Math.floor(next() * (hi - lo + 1)); },
+      pick: function (arr) { return arr[r.int(arr.length)]; },
+      /* embaralha uma cópia (Fisher-Yates), não mexe no original */
+      shuffle: function (arr) {
+        var out = arr.slice();
+        for (var i = out.length - 1; i > 0; i--) { var j = r.int(i + 1); var t = out[i]; out[i] = out[j]; out[j] = t; }
+        return out;
+      },
+      chance: function (p) { return next() < p; }
+    };
+    return r;
+  }
+
+  /* Dificuldade global D(andar). D(1) = 1, estritamente crescente, sem teto.
+     D(l) = 1 + 0.35(l-1) + 0.06(l-1)^1.35  (refs: l=5 -> 3.26, 10 -> 4.26, 20 -> 12.3, 100 -> 75.3, 1000 -> 1649) */
+  function diff(level) {
+    var l = Math.floor(Number(level)) || 1;
+    if (l < 1) l = 1;
+    var x = l - 1;
+    if (x <= 0) return 1;
+    return 1 + 0.35 * x + 0.06 * Math.pow(x, 1.35);
+  }
+
+  /* Padrões/peças desbloqueiam em degraus triangulares: 1, 2, 4, 7, 11, 16, 22, ... */
+  function unlockAt(i) { i = Math.max(0, Math.floor(i) || 0); return 1 + (i * (i + 1)) / 2; }
+
+  /* Quantos padrões estão liberados no andar: 0..n */
+  function unlocked(level, n) {
+    var l = Math.floor(Number(level)) || 1, c = 0;
+    for (var i = 0; i < n; i++) if (l >= unlockAt(i)) c++;
+    return c;
+  }
+
+  return { hash: hash, rng: rng, diff: diff, unlockAt: unlockAt, unlocked: unlocked };
+})();
+
+/* Conta 365 — primeiro local (localStorage), com código de exportar/importar pra levar o progresso entre aparelhos.
+   Chaves: caio365.account.v1  e  caio365.progress.v1.<accId> */
+var Acc = (function () {
+  'use strict';
+  var ACCOUNT_KEY = 'caio365.account.v1';
+  var PROG_PREFIX = 'caio365.progress.v1.';
+  var AVATARS = ['🎮', '👾', '🕹️', '🚀', '🦊', '🐙', '⭐', '🔥', '🧩', '🌀'];
+  var CODE_PREFIX = 'C365.';
+  var NAME_MAX = 24;
+  var listeners = [];
+
+  function now() { return Date.now(); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function num(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+
+  function randId() {
+    var s = '';
+    for (var i = 0; i < 8; i++) s += Math.floor(Math.random() * 36).toString(36);
+    return s;
+  }
+
+  function b64enc(str) {
+    var bytes = unescape(encodeURIComponent(str));
+    return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64dec(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+
+  function sanitizeName(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX); }
+
+  function blankAccount() {
+    return { id: randId(), name: '', avatar: AVATARS[0], createdAt: now() };
+  }
+
+  function load() {
+    var raw = lsGet(ACCOUNT_KEY), a = null;
+    try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
+    if (!isObj(a) || typeof a.id !== 'string' || !a.id) { a = blankAccount(); lsSet(ACCOUNT_KEY, JSON.stringify(a)); return a; }
+    a.name = sanitizeName(a.name);
+    if (AVATARS.indexOf(a.avatar) < 0) a.avatar = AVATARS[0];
+    if (!a.createdAt) a.createdAt = now();
+    return a;
+  }
+
+  function save(acc) { lsSet(ACCOUNT_KEY, JSON.stringify(acc)); return acc; }
+
+  function readProgress(accId) {
+    var raw = lsGet(PROG_PREFIX + accId), p = null;
+    try { p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    return isObj(p) ? p : {};
+  }
+
+  function progress() { return readProgress(load().id); }
+
+  function blankEntry() { return { level: 0, score: 0, runs: 0, totalLevels: 0, totalScore: 0, firstAt: 0, lastAt: 0 }; }
+
+  function normEntry(e) {
+    var o = blankEntry();
+    if (!isObj(e)) return o;
+    o.level = num(e.level); o.score = num(e.score); o.runs = num(e.runs);
+    o.totalLevels = num(e.totalLevels); o.totalScore = num(e.totalScore);
+    o.firstAt = num(e.firstAt); o.lastAt = num(e.lastAt);
+    return o;
+  }
+
+  /* Recorde antigo do motor (caio365.<slug>.best) vira o score da conta quando o progresso ainda está vazio. */
+  function legacyEntry(slug) {
+    var best = num(lsGet('caio365.' + slug + '.best'));
+    if (!best) return null;
+    var e = blankEntry(); e.score = best; e.firstAt = e.lastAt = now();
+    return e;
+  }
+
+  function notify(slug) {
+    var prog = progress();
+    for (var i = 0; i < listeners.length; i++) { try { listeners[i](prog, slug || ''); } catch (e) {} }
+    try {
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'caio365:progress', slug: slug || '' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  /* Progresso de um jogo (migra o recorde antigo na primeira leitura). */
+  function progressFor(slug) {
+    var acc = load(), all = readProgress(acc.id);
+    if (all[slug]) { all[slug] = normEntry(all[slug]); return all[slug]; }
+    var mig = legacyEntry(slug);
+    if (mig) { all[slug] = mig; lsSet(PROG_PREFIX + acc.id, JSON.stringify(all)); return mig; }
+    return null;
+  }
+
+  /* Grava o resultado. level e score são recordes (ficam o maior); run/levels/points são incrementos. */
+  function record(slug, p) {
+    if (!slug) return null;
+    p = p || {};
+    var acc = load(), all = readProgress(acc.id);
+    var cur = all[slug] ? normEntry(all[slug]) : (legacyEntry(slug) || blankEntry());
+    if (p.level != null) cur.level = Math.max(cur.level, num(p.level));
+    if (p.score != null) cur.score = Math.max(cur.score, num(p.score));
+    if (p.run) cur.runs += 1;
+    if (p.levels) cur.totalLevels += num(p.levels);
+    if (p.points) cur.totalScore += num(p.points);
+    cur.lastAt = now(); if (!cur.firstAt) cur.firstAt = cur.lastAt;
+    all[slug] = cur;
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify(slug);
+    return cur;
+  }
+
+  function setName(name) { var a = load(); a.name = sanitizeName(name); save(a); notify(''); return a; }
+  function setAvatar(av) { var a = load(); if (AVATARS.indexOf(av) >= 0) { a.avatar = av; save(a); notify(''); } return a; }
+  function resetAccount() { var a = load(); a.name = ''; a.avatar = AVATARS[0]; save(a); notify(''); return a; }
+
+  function clearProgress() {
+    var acc = load();
+    lsDel(PROG_PREFIX + acc.id);
+    // recordes antigos do motor (caio365.<slug>.best) também saem, senão voltariam na próxima migração
+    try {
+      var kill = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && /^caio365\.(.+)\.best$/.test(k)) kill.push(k);
+      }
+      for (var j = 0; j < kill.length; j++) lsDel(kill[j]);
+    } catch (e) {}
+    notify('');
+  }
+
+  function totals(prog) {
+    prog = prog || progress();
+    var t = { games: 0, runs: 0, levels: 0, best: 0, points: 0 };
+    for (var slug in prog) {
+      if (!Object.prototype.hasOwnProperty.call(prog, slug)) continue;
+      var e = normEntry(prog[slug]);
+      if (!e.runs && !e.level && !e.score && !e.totalLevels) continue;
+      t.games++; t.runs += e.runs; t.levels += e.totalLevels; t.points += e.totalScore;
+      if (e.level > t.best) t.best = e.level;
+    }
+    return t;
+  }
+
+  function tag(acc) { acc = acc || load(); return '#' + acc.id.slice(0, 4).toUpperCase(); }
+
+  function exportCode() {
+    var a = load(), prog = progress(), clean = {};
+    for (var slug in prog) { if (Object.prototype.hasOwnProperty.call(prog, slug)) clean[slug] = normEntry(prog[slug]); }
+    return CODE_PREFIX + b64enc(JSON.stringify({ v: 1, name: a.name, avatar: a.avatar, progress: clean }));
+  }
+
+  /* Importa um código: junta com o progresso atual ficando o maior valor em cada campo (pode repetir sem inflar). */
+  function importCode(code) {
+    code = String(code == null ? '' : code).replace(/\s+/g, '');
+    if (code.indexOf(CODE_PREFIX) !== 0) return { ok: false, err: 'prefix' };
+    var p;
+    try { p = JSON.parse(b64dec(code.slice(CODE_PREFIX.length))); } catch (e) { return { ok: false, err: 'decode' }; }
+    if (!isObj(p) || !isObj(p.progress)) return { ok: false, err: 'format' };
+    var acc = load();
+    if (!acc.name && typeof p.name === 'string') acc.name = sanitizeName(p.name);
+    if ((!acc.avatar || acc.avatar === AVATARS[0]) && AVATARS.indexOf(p.avatar) >= 0) acc.avatar = p.avatar;
+    save(acc);
+    var all = readProgress(acc.id), n = 0;
+    for (var slug in p.progress) {
+      if (!Object.prototype.hasOwnProperty.call(p.progress, slug)) continue;
+      var e = normEntry(p.progress[slug]), cur = all[slug] ? normEntry(all[slug]) : blankEntry();
+      cur.level = Math.max(cur.level, e.level);
+      cur.score = Math.max(cur.score, e.score);
+      cur.runs = Math.max(cur.runs, e.runs);
+      cur.totalLevels = Math.max(cur.totalLevels, e.totalLevels);
+      cur.totalScore = Math.max(cur.totalScore, e.totalScore);
+      cur.firstAt = cur.firstAt && e.firstAt ? Math.min(cur.firstAt, e.firstAt) : (cur.firstAt || e.firstAt);
+      cur.lastAt = Math.max(cur.lastAt, e.lastAt);
+      all[slug] = cur; n++;
+    }
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify('');
+    return { ok: true, games: n };
+  }
+
+  function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+
+  return {
+    ACCOUNT_KEY: ACCOUNT_KEY, PROG_PREFIX: PROG_PREFIX, AVATARS: AVATARS, CODE_PREFIX: CODE_PREFIX, NAME_MAX: NAME_MAX,
+    load: load, setName: setName, setAvatar: setAvatar, resetAccount: resetAccount, tag: tag,
+    progress: progress, progressFor: progressFor, record: record, clearProgress: clearProgress, totals: totals,
+    exportCode: exportCode, importCode: importCode, onChange: onChange
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { Endless: Endless, Acc: Acc };
+
 /* ============================================================
    Micro engine — 365 Jogos (Caio)
    Um mini-motor para micro-jogos hiper-casuais de 1 a 3 minutos.
@@ -166,14 +440,48 @@ var Micro = (function () {
   var elapsed = 0, last = 0, frameNo = 0;
   var score = 0, best = 0, newBest = false;
   var endReason = '', endMsg = '', endAt = 0, overlayShown = false;
+  // modo endless (GAME.endless + GAME.buildLevel): andar sem teto, semente por (runSeed, andar), Conta 365
+  var isEndless = false, lvl = 1, runSeed = 0, lvlSeed = 0, lvlRng = null, lvlD = 1;
+  var lvlBest = 0, lvlBestStart = 0, scoreBestStart = 0, levelsCleared = 0;
+  var bannerT = 0, bannerTitle = '', bannerSub = '', BANNER_DUR = 0.9, runCounter = 0;
   // endMsg normalizado: { key, vars } (texto do jogo, traduzido na hora de mostrar) ou { raw, vars }
   function normMsg(msg, vars) {
     if (!msg) return '';
     if (typeof msg === 'string') {
       if (hasI18n() && lookup(msg) != null) return { key: msg, vars: vars || null };
+      // rede de segurança: jogo passou o texto JÁ traduzido (api.t('winMsg', {...})) em vez da chave —
+      // recupera chave + variáveis para o overlay continuar traduzindo na troca de idioma ao vivo
+      var rec = hasI18n() ? recoverMsg(msg, vars) : null;
+      if (rec) return rec;
       return { raw: msg, vars: vars || null };
     }
     return msg;
+  }
+  function recoverMsg(str, vars) {
+    var dict = GAME && GAME.i18n, langs = Object.keys(dict), seen = {}, i, k, p;
+    for (i = 0; i < langs.length; i++) {
+      var d = dict[langs[i]];
+      if (!d || typeof d !== 'object') continue;
+      for (k in d) {
+        if (seen[k] || typeof d[k] !== 'string') continue;
+        seen[k] = 1;
+        var tpl = d[k];
+        if (tpl.indexOf('{') < 0) { if (tpl === str) return { key: k, vars: vars || null }; continue; }
+        var parts = tpl.split(/\{(\w+)\}/), names = [], re = '';
+        for (p = 0; p < parts.length; p++) {
+          if (p % 2 === 0) re += parts[p].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          else { names.push(parts[p]); re += '(.+?)'; }
+        }
+        var m = new RegExp('^' + re + '$').exec(str);
+        if (m) {
+          var v = {};
+          for (p = 0; p < names.length; p++) v[names[p]] = m[p + 1];
+          if (vars) for (k in vars) v[k] = vars[k];
+          return { key: k, vars: v };
+        }
+      }
+    }
+    return null;
   }
   function fmtMsg(m) { return m.key ? t(m.key, m.vars) : subst(m.raw || '', m.vars); }
   var prevAct = false;
@@ -192,6 +500,12 @@ var Micro = (function () {
   }
   window.clamp = clamp; window.lerp = lerp; window.rand = rand; window.randInt = randInt;
   window.pick = pick; window.chance = chance;
+  // ponteiro grosso (toque) x fino (mouse/trackpad/caneta): escolhe o texto de controle certo.
+  // Só é "toque" quando (pointer: coarse) casa; navegador sem apontador (headless/desktop sem mouse
+  // detectado) não casa com nada e cai no padrão desktop (fine).
+  function isFinePointer() {
+    try { return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return true; }
+  }
 
   function storeGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function storeSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* sem storage */ } }
@@ -206,7 +520,10 @@ var Micro = (function () {
       dayOf: 'Dia {n} de 365', allGames: '← todos os jogos', seeAll: 'Ver todos os jogos',
       winTitle: 'Você conseguiu!', loseTitle: 'Fim de jogo', winMsg: 'Missão cumprida!', loseMsg: 'Não foi dessa vez.',
       scoreLabel: 'pontos', lang: 'Idioma', sound: 'Ligar ou desligar o som',
-      siteName: '365 Jogos', pause: 'Pausar'
+      siteName: '365 Jogos', pause: 'Pausar',
+      lvl: 'ANDAR {n}', lvlBest: '🏆 Recorde: Andar {n}', lvlNone: '🎯 Sem recorde ainda',
+      lvlReached: 'Andar {n}', lvlNext: 'Próximo: Andar {n}', lvlRec: 'Recorde: Andar {n} · {pts} pts',
+      lvlShort: 'Andar {n}'
     },
     en: {
       play: '▶ Play', paused: 'Paused', resume: '▶ Resume', again: '↻ Play again',
@@ -214,7 +531,10 @@ var Micro = (function () {
       dayOf: 'Day {n} of 365', allGames: '← all games', seeAll: 'See all games',
       winTitle: 'You did it!', loseTitle: 'Game over', winMsg: 'Mission accomplished!', loseMsg: 'Not this time.',
       scoreLabel: 'points', lang: 'Language', sound: 'Turn sound on or off',
-      siteName: '365 Games', pause: 'Pause'
+      siteName: '365 Games', pause: 'Pause',
+      lvl: 'LEVEL {n}', lvlBest: '🏆 Best: Level {n}', lvlNone: '🎯 No best yet',
+      lvlReached: 'Level {n}', lvlNext: 'Next: Level {n}', lvlRec: 'Best: Level {n} · {pts} pts',
+      lvlShort: 'Level {n}'
     },
     es: {
       play: '▶ Jugar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jugar de nuevo',
@@ -222,7 +542,10 @@ var Micro = (function () {
       dayOf: 'Día {n} de 365', allGames: '← todos los juegos', seeAll: 'Ver todos los juegos',
       winTitle: '¡Lo lograste!', loseTitle: 'Fin del juego', winMsg: '¡Misión cumplida!', loseMsg: 'No fue esta vez.',
       scoreLabel: 'puntos', lang: 'Idioma', sound: 'Activar o desactivar el sonido',
-      siteName: '365 Juegos', pause: 'Pausar'
+      siteName: '365 Juegos', pause: 'Pausar',
+      lvl: 'NIVEL {n}', lvlBest: '🏆 Récord: Nivel {n}', lvlNone: '🎯 Aún sin récord',
+      lvlReached: 'Nivel {n}', lvlNext: 'Siguiente: Nivel {n}', lvlRec: 'Récord: Nivel {n} · {pts} pts',
+      lvlShort: 'Nivel {n}'
     }
   };
   function normLang(s) {
@@ -359,6 +682,11 @@ var Micro = (function () {
       for (var i = 0; i < n.length; i++) this.tone(n[i], 0.2, { type: 'triangle', vol: 0.14, delay: i * 0.09 });
       this.tone(1319, 0.4, { type: 'triangle', vol: 0.12, delay: 0.38 });
     },
+    levelUp: function () {
+      this.tone(659, 0.1, { type: 'triangle', vol: 0.13 });
+      this.tone(988, 0.16, { type: 'triangle', vol: 0.13, delay: 0.08 });
+      this.tone(1319, 0.14, { type: 'triangle', vol: 0.09, delay: 0.16 });
+    },
     lose: function () {
       var n = [392, 330, 262, 196];
       for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, { type: 'sawtooth', vol: 0.08, delay: i * 0.1 });
@@ -374,7 +702,10 @@ var Micro = (function () {
     burst: function (x, y, o) {
       o = o || {};
       var n = o.count == null ? 12 : o.count;
-      var colors = Array.isArray(o.color) ? o.color : [o.color || '#ffffff'];
+      // cor: aceita `color` ou o alias `colors` (array ou string); nunca fica sem cor
+      var cIn = o.color != null ? o.color : o.colors;
+      var colors = Array.isArray(cIn) ? cIn : [cIn || '#ffffff'];
+      if (!colors.length) colors = ['#ffffff'];
       var baseSpeed = o.speed == null ? 80 : o.speed;
       for (var i = 0; i < n; i++) {
         var spread = o.spread == null ? Math.PI * 2 : o.spread;
@@ -512,7 +843,8 @@ var Micro = (function () {
     if (e.repeat) return;
     keysDown[e.code] = true; keysJust[e.code] = true;
     Sfx.resume();
-    if (e.code === 'Escape') {
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.cancelable) e.preventDefault();
       if (state === 'playing') pause();
       else if (state === 'paused') resume();
       return;
@@ -571,11 +903,18 @@ var Micro = (function () {
     input: input, sfx: Sfx, fx: fx,
     rand: rand, randInt: randInt, pick: pick, chance: chance, clamp: clamp, lerp: lerp,
     storage: { get: storeGet, set: storeSet },
-    setScore: function (n) { score = Math.max(0, Math.round(n) || 0); api.score = score; },
-    addScore: function (n) { score = Math.max(0, score + Math.round(n)); api.score = score; },
-    win: function (msg, vars) { if (state === 'playing') doEnd(true, msg, vars); },
-    lose: function (msg, vars) { if (state === 'playing') doEnd(false, msg, vars); },
+    // faixa superior (px lógicos) ocupada por #pause e #snd (44px em top:10 + 4px de folga):
+    // o HUD do jogo desenha a partir daqui (nada de HUD por baixo dos botões do motor)
+    safeTop: 58,
+    pointer: isFinePointer() ? 'fine' : 'coarse',
+    // placar só muda durante a partida: depois de win/lose o resultado e o recorde ficam congelados
+    setScore: function (n) { if (state !== 'playing') return; score = Math.max(0, Math.round(n) || 0); api.score = score; },
+    addScore: function (n) { if (state !== 'playing') return; var d = Math.round(n) || 0; if (!d) return; score = Math.max(0, score + d); api.score = score; },
+    // endless: win() = andar limpo (avança para o próximo); lose() encerra a partida. Legado: win() encerra como vitória.
+    win: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; if (isEndless) doNextLevel(msg, vars); else doEnd(true, msg, vars); },
+    lose: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; doEnd(false, msg, vars); },
     pause: pause,
+    endless: null,
     img: imgRec,
     spr: drawSpr,
     assetsReady: true
@@ -676,15 +1015,97 @@ var Micro = (function () {
     else if (state === 'paused' && overlayShown) showPause();
   }
 
+  // ---------- endless + Conta 365 ----------
+  function strHash(str) {
+    var h = 2166136261 >>> 0, i;
+    str = String(str == null ? '' : str);
+    for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function accId() { try { return (typeof Acc !== 'undefined') ? Acc.load().id : 'anon'; } catch (e) { return 'anon'; } }
+  // endereço do jogo na Conta 365 = pasta do jogo no site (slug), igual ao que o hub usa nos cards
+  function slug() { return api.slug || api.id || 'jogo'; }
+  function acctProg() { try { return (typeof Acc !== 'undefined') ? Acc.progressFor(slug()) : null; } catch (e) { return null; } }
+  function acctRecord(p) {
+    try { if (typeof Acc !== 'undefined') return Acc.record(slug(), p); } catch (e) {}
+    return null;
+  }
+  // prepara o andar `n`: semente determinística a partir de (runSeed, n), rng do andar e dificuldade D
+  function prepLevel(n) {
+    lvl = n;
+    lvlSeed = Endless.hash(runSeed, lvl);
+    lvlRng = Endless.rng(lvlSeed);
+    lvlD = Endless.diff(lvl);
+    if (api.endless) {
+      api.endless.level = lvl; api.endless.runSeed = runSeed; api.endless.seed = lvlSeed;
+      api.endless.rng = lvlRng; api.endless.D = lvlD; api.endless.best = lvlBest;
+    }
+  }
+  // andar limpo: avança o andar, sorteia a semente do próximo, grava o recorde e mostra o banner
+  function doNextLevel(msg, vars) {
+    levelsCleared++;
+    var next = lvl + 1;
+    prepLevel(next);
+    var rec = acctRecord({ level: next, score: score });
+    if (rec) { if (rec.level > lvlBest) lvlBest = rec.level; }
+    if (api.endless) api.endless.best = lvlBest;
+    if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, next, lvlRng);
+    bannerTitle = tr('lvl', { n: next });
+    bannerSub = msg ? fmtMsg(normMsg(msg, vars)) : '';
+    bannerT = BANNER_DUR;
+    Sfx.levelUp();
+  }
+  function drawBanner(c) {
+    if (bannerT <= 0) return;
+    var p = 1 - bannerT / BANNER_DUR;
+    var a = Math.min(1, p / 0.14, bannerT / 0.22);
+    if (a <= 0) return;
+    var ease = 1 - Math.pow(1 - Math.min(1, p / 0.32), 3);
+    var acc = GAME.accent || '#ffb347';
+    var cy = H * 0.4, bh = 140;
+    c.save();
+    var g = c.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+    g.addColorStop(0, 'rgba(4,6,14,0)'); g.addColorStop(0.2, 'rgba(4,6,14,.88)');
+    g.addColorStop(0.8, 'rgba(4,6,14,.88)'); g.addColorStop(1, 'rgba(4,6,14,0)');
+    c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, cy - bh / 2, W, bh);
+    c.fillStyle = acc; c.globalAlpha = a * 0.95;
+    var lw = W * (0.2 + 0.6 * ease);
+    c.fillRect(W / 2 - lw / 2, cy - 46, lw, 3);
+    c.fillRect(W / 2 - lw / 2, cy + 43, lw, 3);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 50px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    try { c.letterSpacing = '2px'; } catch (e) {}
+    var tw = c.measureText(bannerTitle).width || 1;
+    var sc = Math.min(1, (W - 64) / tw) * (1.16 - 0.16 * ease);
+    c.save(); c.translate(W / 2, cy - (bannerSub ? 13 : 0)); c.scale(sc, sc);
+    c.globalAlpha = a; c.shadowColor = acc; c.shadowBlur = 24;
+    c.fillStyle = '#ffffff'; c.fillText(bannerTitle, 0, 0);
+    c.restore();
+    if (bannerSub) {
+      c.globalAlpha = a; c.fillStyle = acc;
+      c.font = '800 18px ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      try { c.letterSpacing = '1.5px'; } catch (e) {}
+      var sub = String(bannerSub).toUpperCase();
+      var tw2 = c.measureText(sub).width || 1;
+      var sc2 = Math.min(1, (W - 56) / tw2);
+      c.save(); c.translate(W / 2, cy + 30); c.scale(sc2, sc2); c.fillText(sub, 0, 0); c.restore();
+    }
+    c.restore();
+  }
+
   function showTitle() {
     state = 'title'; api.state = 'title'; overlayShown = true;
     syncPauseBtn();
-    var howtoRaw = lookup('howto');
+    // tutorial por dispositivo: howtoFine (opcional) em mouse/teclado; howto em toque (e como padrão)
+    var howtoRaw = isFinePointer() ? lookup('howtoFine') : null;
+    if (howtoRaw == null) howtoRaw = lookup('howto');
     if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
     var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
     var day = GAME.day || window.__DAY__ || 0;
     var eyebrow = GAME.eyebrow || (day > 0 ? tr('dayOf', { n: day }) : '');
-    var bestHtml = best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest'));
+    var bestHtml = isEndless
+      ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
+      : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
     var title = lookup('title'), tagline = lookup('tagline');
     ui.innerHTML =
       '<div class="ov title">' +
@@ -705,6 +1126,28 @@ var Micro = (function () {
     overlayShown = true;
     var won = endReason === 'won';
     var label = lookup('scoreLabel') || tr('scoreLabel');
+    if (isEndless) {
+      // fim de partida endless: andar alcançado em destaque, recorde de andar/pontos, botão de jogar de novo
+      var eBest = newBest
+        ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+        : '<div class="best">' + esc(tr('lvlRec', { n: lvlBest, pts: best })) + '</div>';
+      var eMsg = endMsg ? fmtMsg(endMsg) : tr('loseMsg');
+      ui.innerHTML =
+        '<div class="ov end lose endless">' +
+          '<div class="card">' +
+            '<div class="big">' + (GAME.loseEmoji || '💥') + '</div>' +
+            '<div class="lvl-lbl">' + esc(tr('lvlReached', { n: '' }).trim()) + '</div>' +
+            '<div class="lvl-big">' + lvl + '</div>' +
+            '<p class="msg">' + esc(eMsg) + '</p>' +
+            '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+            eBest +
+            '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+            '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+          '</div>' +
+          langSwitchHtml() +
+        '</div>';
+      return;
+    }
     var bestHtml = newBest
       ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
       : '<div class="best">' + esc(tr('best')) + ' <b>' + best + '</b></div>';
@@ -736,8 +1179,20 @@ var Micro = (function () {
     prevAct = false;
     fx.clear();
     if (ui) ui.innerHTML = '';
-    if (typeof GAME.reset === 'function') GAME.reset(api);
     state = 'playing'; api.state = 'playing';
+    if (isEndless) {
+      // semente da partida: nova a cada run, misturada com a conta (mesma conta + mesmo contador = mesma sequência)
+      runCounter++;
+      runSeed = Endless.hash(((Date.now() & 0x7fffffff) ^ strHash(accId())) >>> 0, (runCounter * 2654435761) >>> 0);
+      levelsCleared = 0; bannerT = 0; bannerTitle = ''; bannerSub = '';
+      lvlBestStart = lvlBest; scoreBestStart = best;
+      prepLevel(1);
+      if (typeof GAME.reset === 'function') GAME.reset(api);
+      if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, 1, lvlRng);
+      var rec0 = acctRecord({ level: 1, score: 0 });
+      if (rec0 && rec0.level > lvlBest) lvlBest = rec0.level;
+      if (api.endless) api.endless.best = lvlBest;
+    } else if (typeof GAME.reset === 'function') GAME.reset(api);
     syncPauseBtn();
     last = performance.now();
   }
@@ -770,8 +1225,21 @@ var Micro = (function () {
     endReason = state;
     endMsg = normMsg(msg, vars);
     syncPauseBtn();
-    newBest = score > best;
-    if (newBest) { best = score; api.best = best; storeSet('caio365.' + api.id + '.best', best); }
+    if (isEndless) {
+      // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
+      var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
+      if (rec && rec.level > lvlBest) lvlBest = rec.level;
+      var newLvlRec = lvl > lvlBestStart;
+      var newPtsRec = score > scoreBestStart && score > 0;
+      newBest = newLvlRec || newPtsRec;
+      if (score > best) { best = score; api.best = best; }
+      storeSet('caio365.' + slug() + '.best', best);
+      if (api.endless) api.endless.best = lvlBest;
+    } else {
+      newBest = score > best;
+      if (newBest) { best = score; api.best = best; storeSet('caio365.' + slug() + '.best', best); }
+      acctRecord({ score: score, run: 1, points: score });
+    }
     overlayShown = false;
     var delay = GAME.outroDelay == null ? 0.55 : GAME.outroDelay;
     endAt = performance.now() + delay * 1000;
@@ -824,6 +1292,7 @@ var Micro = (function () {
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
     }
+    drawBanner(ctx);
   }
 
   function frame(now) {
@@ -835,8 +1304,10 @@ var Micro = (function () {
     beginFrame();
     if (state === 'playing') {
       elapsed += dt; api.time = elapsed;
-      if (typeof GAME.update === 'function') GAME.update(dt, api);
+      if (bannerT > 0) bannerT = Math.max(0, bannerT - dt);   // banner do andar novo congela a update; o draw continua
+      else if (typeof GAME.update === 'function') GAME.update(dt, api);
     }
+    if (state === 'paused' && bannerT > 0) bannerT = Math.max(0, bannerT - dt);
     if (state !== 'paused') updateFx(dt);
     render();
     if ((state === 'won' || state === 'lost') && !overlayShown && performance.now() >= endAt) showEnd();
@@ -853,12 +1324,27 @@ var Micro = (function () {
     ctx = canvas.getContext('2d');
     resize();
     api.id = GAME.id || 'jogo';
+    api.slug = (typeof window !== 'undefined' && window.__SLUG__) || GAME.slug || api.id;   // pasta do jogo no site (chave da Conta 365 e do hub)
     Sfx.on = storeGet('caio365.sound', '1') !== '0';
     updateSndBtn();
     api.lang = hasI18n() ? detectLang() : 'pt-BR';
     applyDocLang();
-    best = parseInt(storeGet('caio365.' + api.id + '.best', '0'), 10) || 0;
+    best = parseInt(storeGet('caio365.' + api.slug + '.best', '0'), 10) || 0;
+    // recorde antigo gravado pelo id do GAME (antes do slug) também conta na migração
+    if (api.id !== api.slug) best = Math.max(best, parseInt(storeGet('caio365.' + api.id + '.best', '0'), 10) || 0);
+    isEndless = !!(GAME.endless === true && typeof GAME.buildLevel === 'function' && typeof Endless !== 'undefined');
+    var pe = acctProg();   // migra o recorde legado para a Conta 365 na primeira leitura
+    if (pe) { if (pe.level > lvlBest) lvlBest = pe.level; if (pe.score > best) best = pe.score; }
     api.best = best;
+    if (isEndless) {
+      api.endless = {
+        level: 1, runSeed: 0, seed: 0, rng: null, D: 1, best: lvlBest, diff: Endless.diff,
+        next: function () { if (state === 'playing' && bannerT <= 0) doNextLevel(null, null); },
+        fail: function () { if (state === 'playing' && bannerT <= 0) doEnd(false, '', null); }
+      };
+      runSeed = Endless.hash(strHash(accId()), 0x365);   // semente decorativa do título (determinística)
+      prepLevel(1);
+    }
 
     window.addEventListener('resize', resize);
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -888,10 +1374,16 @@ var Micro = (function () {
       api: api, GAME: GAME,
       get state() { return state; },
       get score() { return score; },
-      get best() { return best; }
+      get best() { return best; },
+      get level() { return lvl; },
+      get endless() { return api.endless; },
+      get banner() { return bannerT; },
+      get bannerTitle() { return bannerTitle; },
+      get bannerSub() { return bannerSub; }
     };
 
     try { if (typeof GAME.reset === 'function') GAME.reset(api); } catch (e) { console.error(e); }
+    if (isEndless) { try { GAME.buildLevel(api, 1, lvlRng); } catch (e) { console.error(e); } }
     showTitle();
     requestAnimationFrame(frame);
   }
@@ -902,7 +1394,7 @@ var Micro = (function () {
 </script>
 <script>
 /* ARCO TURBO — Dia 1 dos 365 Jogos (estilo Archero)
-   Mova para desviar, pare para atirar e escolha 1 de 3 poderes a cada sala.
+   Mova para desviar, pare para atirar e escolha 1 de 3 poderes a cada andar.
    Todos os textos de interface passam por api.t() / GAME.i18n. */
 const GAME = {
   id: 'arco-turbo',
@@ -911,7 +1403,12 @@ const GAME = {
   howto: [
     '🕹️ Arraste em qualquer ponto para esquivar dos ataques.',
     '🏹 Solte o dedo para travar e metralhar o inimigo mais próximo.',
-    '🃏 Escolha 1 de 3 poderes a cada sala até derrubar o Rei Golem!'
+    '🃏 Escolha 1 de 3 poderes a cada andar — a masmorra não tem fim!'
+  ],
+  howtoFine: [
+    '🖱️ Clique e arraste no mapa para esquivar dos ataques.',
+    '🏹 Solte o botão para travar e metralhar o inimigo mais próximo.',
+    '🃏 Escolha 1 de 3 poderes a cada andar — a masmorra não tem fim!'
   ],
   accent: '#ffb703',
   bg: '#131722',
@@ -928,20 +1425,26 @@ const GAME = {
       howto: [
         '🕹️ Arraste em qualquer ponto para esquivar dos ataques.',
         '🏹 Solte o dedo para travar e metralhar o inimigo mais próximo.',
-        '🃏 Escolha 1 de 3 poderes a cada sala até derrubar o Rei Golem!'
+        '🃏 Escolha 1 de 3 poderes a cada andar — a masmorra não tem fim!'
+      ],
+      howtoFine: [
+        '🖱️ Clique e arraste no mapa para esquivar dos ataques.',
+        '🏹 Solte o botão para travar e metralhar o inimigo mais próximo.',
+        '🃏 Escolha 1 de 3 poderes a cada andar — a masmorra não tem fim!'
       ],
       scoreLabel: 'ouro',
       winTitle: 'MASMORRA LIMPA!',
       loseTitle: 'DERROTADO!',
       winMsg: 'Rei Golem derrotado com {hp} HP! (+{bonus} ouro bônus)',
-      loseMsg: 'Você caiu na Sala {room}/5 — tente outra build!',
-      roomHud: 'SALA {room}/5',
+      bossWarn: '⚠️ REI GOLEM SE APROXIMA!',
+      loseMsg: 'Você caiu no Andar {room} — tente outra build!',
+      roomHud: 'ANDAR {room}',
       bossName: 'REI GOLEM',
-      perfectRoom: '✨ SALA PERFEITA! +100',
+      perfectRoom: '✨ ANDAR PERFEITO! +100',
       draftTitle: 'ESCOLHA 1 PODER',
-      angelTitle: 'ANJO DA SALA',
+      angelTitle: 'ANJO DO ANDAR',
       angelHealName: 'Cura Divina',
-      angelHealDesc: 'Recupera +45 HP agora',
+      angelHealDesc: 'Recupera 45% do HP máximo',
       angelAtkName: 'Fúria do Arco',
       angelAtkDesc: '+30% dano em todas as flechas',
       p_double_name: 'Tiro Duplo',
@@ -959,7 +1462,13 @@ const GAME = {
       p_haste_name: 'Cadência +40%',
       p_haste_desc: 'Atira muito mais rápido',
       p_crit_name: 'Crítico + Vamp',
-      p_crit_desc: '+30% crit e +4 HP por abate'
+      p_crit_desc: '+30% crit e +4 HP por abate',
+      s_dmg_name: 'Ponta Afiada',
+      s_dmg_desc: '+12% dano em todas as flechas',
+      s_rate_name: 'Mãos Rápidas',
+      s_rate_desc: '+8% cadência de tiro',
+      s_hp_name: 'Coração Extra',
+      s_hp_desc: '+15 HP máximo e cura 15'
     },
     en: {
       title: 'Turbo Bow',
@@ -967,20 +1476,26 @@ const GAME = {
       howto: [
         '🕹️ Drag anywhere to dodge incoming attacks.',
         '🏹 Release to lock on and rapid-fire the nearest enemy.',
-        '🃏 Pick 1 of 3 skills after each room until the Golem King falls!'
+        '🃏 Pick 1 of 3 skills after each floor — the dungeon never ends!'
+      ],
+      howtoFine: [
+        '🖱️ Click and drag on the map to dodge incoming attacks.',
+        '🏹 Release the button to lock on and rapid-fire the nearest enemy.',
+        '🃏 Pick 1 of 3 skills after each floor — the dungeon never ends!'
       ],
       scoreLabel: 'gold',
       winTitle: 'DUNGEON CLEARED!',
       loseTitle: 'DEFEATED!',
       winMsg: 'Golem King defeated with {hp} HP left! (+{bonus} bonus gold)',
-      loseMsg: 'Fell in Room {room}/5 — try another skill combo!',
-      roomHud: 'ROOM {room}/5',
+      bossWarn: '⚠️ GOLEM KING APPROACHES!',
+      loseMsg: 'Fell on Floor {room} — try another skill combo!',
+      roomHud: 'FLOOR {room}',
       bossName: 'GOLEM KING',
-      perfectRoom: '✨ PERFECT ROOM! +100',
+      perfectRoom: '✨ PERFECT FLOOR! +100',
       draftTitle: 'PICK 1 SKILL',
-      angelTitle: 'ROOM ANGEL',
+      angelTitle: 'FLOOR ANGEL',
       angelHealName: 'Divine Heal',
-      angelHealDesc: 'Restore +45 HP now',
+      angelHealDesc: 'Restore 45% of max HP',
       angelAtkName: 'Bow Fury',
       angelAtkDesc: '+30% damage on all arrows',
       p_double_name: 'Double Shot',
@@ -998,7 +1513,13 @@ const GAME = {
       p_haste_name: 'Fire Rate +40%',
       p_haste_desc: 'Shoot much faster',
       p_crit_name: 'Crit + Leech',
-      p_crit_desc: '+30% crit & +4 HP on kill'
+      p_crit_desc: '+30% crit & +4 HP on kill',
+      s_dmg_name: 'Sharp Tip',
+      s_dmg_desc: '+12% damage on all arrows',
+      s_rate_name: 'Quick Hands',
+      s_rate_desc: '+8% fire rate',
+      s_hp_name: 'Extra Heart',
+      s_hp_desc: '+15 max HP and heal 15'
     },
     es: {
       title: 'Arco Turbo',
@@ -1006,20 +1527,26 @@ const GAME = {
       howto: [
         '🕹️ Arrastra en cualquier punto para esquivar ataques.',
         '🏹 Suelta el dedo para apuntar y disparar al enemigo más cercano.',
-        '🃏 ¡Elige 1 de 3 poderes tras cada sala hasta vencer al Rey Gólem!'
+        '🃏 ¡Elige 1 de 3 poderes tras cada piso — la mazmorra no tiene fin!'
+      ],
+      howtoFine: [
+        '🖱️ Haz clic y arrastra en el mapa para esquivar ataques.',
+        '🏹 Suelta el botón para apuntar y disparar al enemigo más cercano.',
+        '🃏 ¡Elige 1 de 3 poderes tras cada piso — la mazmorra no tiene fin!'
       ],
       scoreLabel: 'oro',
       winTitle: '¡MAZMORRA LIMPIA!',
       loseTitle: '¡DERROTADO!',
       winMsg: '¡Rey Gólem vencido con {hp} HP! (+{bonus} oro extra)',
-      loseMsg: 'Caíste en la Sala {room}/5 — ¡prueba otra combinación!',
-      roomHud: 'SALA {room}/5',
+      bossWarn: '¡⚠️ EL REY GÓLEM SE ACERCA!',
+      loseMsg: 'Caíste en el Piso {room} — ¡prueba otra combinación!',
+      roomHud: 'PISO {room}',
       bossName: 'REY GÓLEM',
-      perfectRoom: '✨ ¡SALA PERFECTA! +100',
+      perfectRoom: '✨ ¡PISO PERFECTO! +100',
       draftTitle: 'ELIGE 1 PODER',
-      angelTitle: 'ÁNGEL DE SALA',
+      angelTitle: 'ÁNGEL DEL PISO',
       angelHealName: 'Cura Divina',
-      angelHealDesc: 'Recupera +45 HP ahora',
+      angelHealDesc: 'Recupera 45% del HP máximo',
       angelAtkName: 'Furia del Arco',
       angelAtkDesc: '+30% daño en todas las flechas',
       p_double_name: 'Tiro Doble',
@@ -1037,9 +1564,17 @@ const GAME = {
       p_haste_name: 'Cadencia +40%',
       p_haste_desc: 'Dispara mucho más rápido',
       p_crit_name: 'Crítico + Vamp',
-      p_crit_desc: '+30% crít y +4 HP por baja'
+      p_crit_desc: '+30% crít y +4 HP por baja',
+      s_dmg_name: 'Punta Afilada',
+      s_dmg_desc: '+12% daño en todas las flechas',
+      s_rate_name: 'Manos Rápidas',
+      s_rate_desc: '+8% cadencia de disparo',
+      s_hp_name: 'Corazón Extra',
+      s_hp_desc: '+15 HP máximo y cura 15'
     }
   },
+  endless: true,
+  buildLevel: buildLevel,
   reset: reset,
   update: update,
   draw: draw
@@ -1059,40 +1594,67 @@ const PICK_COLOR = {
 };
 const GOLD = { slime: 25, bat: 25, archer: 35, mage: 35, knight: 50, boss: 500 };
 
-const ROOMS = {
-  1: { rocks: [[110, 410], [370, 410]], spawns: [
-    { t: 'slime', x: 120, y: 205, hp: 70 },
-    { t: 'slime', x: 360, y: 205, hp: 70 },
-    { t: 'slime', x: 195, y: 290, hp: 70 },
-    { t: 'slime', x: 285, y: 290, hp: 70 }
-  ] },
-  2: { rocks: [[160, 430], [320, 430]], spawns: [
-    { t: 'archer', x: 110, y: 200, hp: 85 },
-    { t: 'archer', x: 240, y: 168, hp: 85 },
-    { t: 'archer', x: 370, y: 200, hp: 85 },
-    { t: 'slime', x: 150, y: 300, hp: 75 },
-    { t: 'slime', x: 330, y: 300, hp: 75 }
-  ] },
-  3: { rocks: [[240, 350], [115, 485], [365, 485]], spawns: [
-    { t: 'bat', x: 90, y: 185, hp: 80 },
-    { t: 'bat', x: 240, y: 160, hp: 80 },
-    { t: 'bat', x: 390, y: 185, hp: 80 },
-    { t: 'mage', x: 150, y: 282, hp: 130 },
-    { t: 'mage', x: 330, y: 282, hp: 130 }
-  ] },
-  4: { rocks: [[135, 340], [345, 340], [135, 515], [345, 515]], spawns: [
-    { t: 'knight', x: 110, y: 200, hp: 180 },
-    { t: 'knight', x: 370, y: 200, hp: 180 },
-    { t: 'archer', x: 240, y: 150, hp: 110 },
-    { t: 'archer', x: 170, y: 272, hp: 110 },
-    { t: 'archer', x: 310, y: 272, hp: 110 },
-    { t: 'bat', x: 72, y: 262, hp: 86 },
-    { t: 'bat', x: 408, y: 262, hp: 86 }
-  ] },
-  5: { rocks: [[105, 540], [375, 540]], spawns: [
-    { t: 'boss', x: 240, y: 235, hp: 2000 }
-  ] }
+// ---------- geração procedural (endless) ----------
+// Tudo aqui depende só de (level, rng): mesmo runSeed + mesmo andar = mesma sala.
+const BOSS_EVERY = 5; // boss a cada 5 andares (5, 10, 15, ...)
+// ordem de desbloqueio: 1 slime · 2 arqueiro · 4 morcego · 7 mago · 11 cavaleiro (Endless.unlocked)
+const ENEMY_ORDER = ['slime', 'archer', 'bat', 'mage', 'knight'];
+const ENEMY_BASE = {
+  slime: { hp: 70, w: 3.0 }, archer: { hp: 85, w: 2.4 }, bat: { hp: 80, w: 2.0 },
+  mage: { hp: 130, w: 1.6 }, knight: { hp: 180, w: 1.5 }
 };
+// cartas de acúmulo: entram no lugar dos poderes únicos quando os 8 já foram pegos
+const STACKS = [
+  { id: 's_dmg', icon: 'atk', tKey: 's_dmg_name', dKey: 's_dmg_desc', color: '#fb923c' },
+  { id: 's_rate', icon: 'haste', tKey: 's_rate_name', dKey: 's_rate_desc', color: '#ec4899' },
+  { id: 's_hp', icon: 'heal', tKey: 's_hp_name', dKey: 's_hp_desc', color: '#4ade80' }
+];
+const ROCK_COLS = [88, 164, 240, 316, 392], ROCK_ROWS = [358, 442, 526];
+const SPAWN_COLS = [84, 158, 240, 322, 396], SPAWN_ROWS = [150, 222, 290];
+// cenário parado do título (não é nível: é só vitrine)
+const IDLE_ROCKS = [[110, 410], [370, 410]];
+const IDLE_SPAWNS = [{ x: 120, y: 205 }, { x: 360, y: 205 }, { x: 195, y: 290 }, { x: 285, y: 290 }];
+
+function genRocks(level, rng) {
+  var cells = [];
+  for (var r = 0; r < ROCK_ROWS.length; r++) for (var c = 0; c < ROCK_COLS.length; c++) {
+    if (ROCK_COLS[c] === 240 && ROCK_ROWS[r] === 526) continue; // garante a saída livre na frente do herói
+    cells.push([ROCK_COLS[c], ROCK_ROWS[r]]);
+  }
+  cells = rng.shuffle(cells);
+  var want = 2 + rng.int(2) + (level >= 8 ? 1 : 0); // 2–3 pedras; 4 a partir do andar 8
+  var out = [];
+  for (var i = 0; i < cells.length && out.length < want; i++) {
+    var x = cells[i][0] + rng.intRange(-10, 10), y = cells[i][1] + rng.intRange(-10, 10);
+    var ok = true;
+    for (var j = 0; j < out.length; j++) if (dist2(x, y, out[j][0], out[j][1]) < 96 * 96) { ok = false; break; }
+    if (ok) out.push([x, y]);
+  }
+  return out;
+}
+
+function genSlots(rng, count, bx, by, minBoss) {
+  var cells = [];
+  for (var r = 0; r < SPAWN_ROWS.length; r++) for (var c = 0; c < SPAWN_COLS.length; c++) {
+    var x = SPAWN_COLS[c], y = SPAWN_ROWS[r];
+    if (minBoss > 0 && dist2(x, y, bx, by) < minBoss * minBoss) continue;
+    cells.push([x, y]);
+  }
+  cells = rng.shuffle(cells);
+  var out = [];
+  for (var i = 0; i < cells.length && out.length < count; i++) {
+    out.push([cells[i][0] + rng.intRange(-8, 8), cells[i][1] + rng.intRange(-8, 8)]);
+  }
+  return out;
+}
+
+function pickEnemyType(level, rng) {
+  var n = Endless.unlocked(level, ENEMY_ORDER.length), total = 0, i;
+  for (i = 0; i < n; i++) total += ENEMY_BASE[ENEMY_ORDER[i]].w;
+  var r = rng.next() * total;
+  for (i = 0; i < n; i++) { r -= ENEMY_BASE[ENEMY_ORDER[i]].w; if (r < 0) return ENEMY_ORDER[i]; }
+  return ENEMY_ORDER[0];
+}
 
 var G = null;
 var hero = null;
@@ -1160,11 +1722,13 @@ function rayLenRock(x, y, ang, inset, rockRad) {
 
 // ---------- estado ----------
 function reset(api) {
+  // estado que persiste a corrida inteira (HP, poderes, cartas de acúmulo); o nível vem em buildLevel
   G = {
-    uid: 0, time: 0, room: 0, phase: 'fight', clearT: 0, roomDamaged: false,
+    uid: 0, time: 0, level: 0, phase: 'fight', clearT: 0, roomDamaged: false,
     enemies: [], arrows: [], proj: [], coins: [], pending: [], rocks: [], impacts: [],
-    taken: {}, atkBuff: false, cards: [], cardKind: '', sel: 0, cardLock: 0,
-    hoverOn: false, hoverX: 0, hoverY: 0, banner: null, winBonus: 0, boss: null,
+    taken: {}, atk: 0, stacks: { dmg: 0, rate: 0, hp: 0 }, cards: [], cardKind: '', sel: 0, cardLock: 0,
+    hoverOn: false, hoverX: 0, hoverY: 0, banner: null, winBonus: 0, boss: null, pendingWin: null,
+    hpMul: 1, dmgMul: 1, goldMul: 1, spd: 1,
     orbAng: 0, combo: 0, comboT: 0, fireT: 0.12, target: null, aim: -Math.PI / 2,
     justPicked: null, portalGlow: 0, gateOpen: 0
   };
@@ -1173,7 +1737,6 @@ function reset(api) {
     face: 1, moving: false, stepT: 0, aim: -Math.PI / 2, dead: false, joyX: 0, joyY: 0, joyOn: false
   };
   api.setScore(0);
-  startRoom(1, api);
 }
 
 function makeEnemy(type, x, y, hp, idx) {
@@ -1198,31 +1761,57 @@ function makeEnemy(type, x, y, hp, idx) {
 function jpColor(key) {
   if (key === 'angelHealName') return '#4ade80';
   if (key === 'angelAtkName') return '#fb923c';
+  if (key === 's_dmg_name') return '#fb923c';
+  if (key === 's_rate_name') return '#ec4899';
+  if (key === 's_hp_name') return '#4ade80';
   var id = key.slice(2, key.lastIndexOf('_'));
   return PICK_COLOR[id] || '#ffffff';
 }
 
-function startRoom(n, api) {
+// monta o andar: pedras, inimigos, escala de dificuldade por D/andar. O que é do jogador (HP, poderes) fica.
+function buildLevel(api, level, rng) {
   var g = G;
-  g.room = n; g.phase = 'fight'; g.clearT = 0; g.roomDamaged = false; g.gateOpen = 0;
+  if (!g) return;
+  var D = api.endless.D;
+  g.level = level;
+  g.phase = 'fight'; g.clearT = 0; g.roomDamaged = false; g.gateOpen = 0;
   g.enemies = []; g.arrows = []; g.proj = []; g.pending = []; g.coins = []; g.impacts = [];
   g.boss = null; g.target = null; g.banner = null; g.cardLock = 0; g.fireT = 0.12;
-  g.cards = []; g.hoverOn = false;
-  var r = ROOMS[n];
-  g.rocks = r.rocks.map(function (p) { return { x: p[0], y: p[1] }; });
+  g.cards = []; g.hoverOn = false; g.pendingWin = null;
+  // três parâmetros sobem sem teto com D: HP, dano e ouro. Velocidade e quantidade saturam (jogabilidade/leitura).
+  g.hpMul = (0.5 + 0.55 * D) * (1 + 0.05 * (level - 1));
+  g.dmgMul = 0.8 + 0.32 * D;
+  g.goldMul = 0.8 + 0.25 * D;
+  g.spd = Math.min(1.5, 1 + 0.03 * (level - 1)); // satura — permitido: jogabilidade
+  g.rocks = genRocks(level, rng).map(function (p) { return { x: p[0], y: p[1] }; });
   hero.x = 240; hero.y = 650; hero.inv = 0.8; hero.hurtFlash = 0; hero.moving = false;
   hero.stepT = 0; hero.dead = false; hero.face = 1; hero.aim = -Math.PI / 2; hero.joyOn = false;
-  api.fx.clear();
-  for (var i = 0; i < r.spawns.length; i++) {
-    var s = r.spawns[i];
-    var e = makeEnemy(s.t, s.x, s.y, s.hp, i);
+  if (api.fx) api.fx.clear();
+  var isBoss = level % BOSS_EVERY === 0;
+  var spawns = [], i;
+  if (isBoss) {
+    spawns.push({ t: 'boss', x: 240, y: 235 });
+    var extra = Math.min(5, Math.floor(level / BOSS_EVERY) - 1); // satura — permitido: secundário
+    var bslots = genSlots(rng, extra, 240, 235, 100);
+    for (i = 0; i < bslots.length; i++) spawns.push({ t: pickEnemyType(level, rng), x: bslots[i][0], y: bslots[i][1] });
+  } else {
+    var count = Math.min(13, 3 + Math.round(level * 0.6 + Math.sqrt(level) * 0.8)); // satura — permitido: secundário
+    var slots = genSlots(rng, count, 0, 0, 0);
+    for (i = 0; i < slots.length; i++) spawns.push({ t: pickEnemyType(level, rng), x: slots[i][0], y: slots[i][1] });
+  }
+  for (i = 0; i < spawns.length; i++) {
+    var s = spawns[i];
+    var e = makeEnemy(s.t, s.x, s.y, 1, i);
+    var hp = s.t === 'boss'
+      ? 2000 * (0.45 + 0.4 * D) * (1 + 0.05 * (level - 1))
+      : ENEMY_BASE[s.t].hp * g.hpMul;
+    e.hp = e.maxHp = Math.max(1, Math.round(hp));
+    e.dmg = Math.round(e.dmg * g.dmgMul);
+    e.gold = Math.round(e.gold * g.goldMul);
     g.enemies.push(e);
     if (s.t === 'boss') g.boss = e;
   }
-  if (n === 5) {
-    g.banner = { text: api.t('bossName'), t: 1.5, dur: 1.5, color: '#fb923c' };
-    api.fx.flash('#fb923c', 0.16);
-  }
+  if (isBoss) api.fx.flash('#fb923c', 0.16);
   if (g.justPicked) {
     var jp = g.justPicked; g.justPicked = null;
     var jc = jpColor(jp);
@@ -1232,8 +1821,8 @@ function startRoom(n, api) {
 }
 
 // ---------- combate ----------
-function fireInterval() { return BASE_INTERVAL * (G.taken.haste ? 0.71 : 1); }
-function baseDmg() { return BASE_DMG * (G.atkBuff ? 1.3 : 1) * (G.taken.pierce ? 1.15 : 1); }
+function fireInterval() { return BASE_INTERVAL * (G.taken.haste ? 0.71 : 1) * Math.pow(0.92, G.stacks.rate); }
+function baseDmg() { return BASE_DMG * (1 + 0.3 * G.atk) * (1 + 0.12 * G.stacks.dmg) * (G.taken.pierce ? 1.15 : 1); }
 function critChance() { return G.taken.crit ? 0.45 : 0.15; }
 function critMult() { return G.taken.crit ? 2.2 : 1.8; }
 
@@ -1550,12 +2139,13 @@ function hurtHero(dmg, api) {
   if (h.hp <= 0) {
     h.hp = 0; h.dead = true;
     api.fx.shake(12);
-    api.lose('loseMsg', { room: g.room });
+    api.lose('loseMsg', { room: g.level });
   }
 }
 
 function spawnProj(x, y, ang, sp, r, dmg, kind, life, col) {
-  G.proj.push({ x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: r, dmg: dmg, kind: kind || 'orb', life: life || 4.2, rot: 0, col: col || '#c7d2fe' });
+  var spd = sp * (G.spd || 1);
+  G.proj.push({ x: x, y: y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: r, dmg: dmg, kind: kind || 'orb', life: life || 4.2, rot: 0, col: col || '#c7d2fe' });
 }
 
 function updateProj(dt, api) {
@@ -1598,7 +2188,7 @@ function updateOrbs(dt, api) {
       var cr = en2.r + 10;
       if (dist2(ox, oy, en2.x, en2.y) < cr * cr) {
         en2.orbCd = 0.45;
-        applyDamage(en2, 26 * (g.atkBuff ? 1.3 : 1), false, api);
+        applyDamage(en2, 26 * (1 + 0.3 * g.atk) * (1 + 0.12 * g.stacks.dmg), false, api);
         if (g.taken.fire && !en2.dead) applyBurn(en2, api);
         break;
       }
@@ -1608,6 +2198,7 @@ function updateOrbs(dt, api) {
 
 // ---------- IA dos inimigos ----------
 function updateEnemy(e, dt, api) {
+  dt *= (G.spd || 1);
   e.age += dt;
   if (e.hitFlash > 0) e.hitFlash -= dt;
   tickBurn(e, dt, api);
@@ -1743,17 +2334,17 @@ function updateBoss(e, dt, api) {
       api.fx.burst(e.x, e.y, { count: 22, color: ['#fb923c', '#b45309', '#fde047'], speed: 280, life: 0.55, size: 5, shape: 'square', gravity: 200 });
       g.impacts.push({ x: e.x, y: e.y, r: 78, t: 0.32, max: 0.32, color: '#fb923c' });
       var hr = 78 + 6;
-      if (h.inv <= 0 && dist2(h.x, h.y, e.x, e.y) < hr * hr) hurtHero(30, api);
+      if (h.inv <= 0 && dist2(h.x, h.y, e.x, e.y) < hr * hr) hurtHero(30 * g.dmgMul, api);
       for (var k = 0; k < 6; k++) {
         var ra = k * Math.PI / 3 + 0.26;
-        spawnProj(e.x + Math.cos(ra) * 26, e.y + Math.sin(ra) * 26, ra, 230, 8, 22, 'rock', 4.2, '#c2410c');
+        spawnProj(e.x + Math.cos(ra) * 26, e.y + Math.sin(ra) * 26, ra, 230, 8, 22 * g.dmgMul, 'rock', 4.2, '#c2410c');
       }
     }
   } else if (e.state === 'spiral') {
     e.shotT -= dt;
     if (e.shotT <= 0) {
       var ang = e.spiralBase + e.shotsFired * 0.62 + e.shotsFired * 0.13;
-      spawnProj(e.x + Math.cos(ang) * (e.r * 0.86), e.y + Math.sin(ang) * (e.r * 0.86), ang, 245, 7, 20, 'orb', 4.2, '#fb923c');
+      spawnProj(e.x + Math.cos(ang) * (e.r * 0.86), e.y + Math.sin(ang) * (e.r * 0.86), ang, 245, 7, 20 * g.dmgMul, 'orb', 4.2, '#fb923c');
       api.sfx.tone(400 + e.shotsFired * 22, 0.05, { type: 'square', vol: 0.055 });
       e.shotsFired++; e.shotsLeft--;
       e.shotT = e.enraged ? 0.07 : 0.085;
@@ -1818,10 +2409,10 @@ function startClear(api) {
 }
 
 function openCards(api) {
-  var g = G;
+  var g = G, rng = api.endless.rng;
   g.banner = null; // a faixa de "sala perfeita" não pode cobrir as cartas
   g.phase = 'cards'; g.cardLock = 0.35; g.hoverOn = false;
-  if (g.room === 3) {
+  if (g.level === 3 || g.level % BOSS_EVERY === 0) {
     g.cardKind = 'angel'; g.sel = 0;
     g.cards = [
       { id: 'heal', tKey: 'angelHealName', dKey: 'angelHealDesc', color: '#4ade80' },
@@ -1829,12 +2420,26 @@ function openCards(api) {
     ];
     api.sfx.tone(660, 0.12, { type: 'triangle', vol: 0.1 }); api.sfx.tone(990, 0.18, { type: 'triangle', vol: 0.1, delay: 0.1 });
   } else {
-    g.cardKind = 'draft'; g.sel = 1;
-    var pool = PICK_IDS.filter(function (id) { return !g.taken[id]; });
-    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
-    g.cards = pool.slice(0, 3).map(function (id) { return { id: id, tKey: 'p_' + id + '_name', dKey: 'p_' + id + '_desc', color: PICK_COLOR[id] }; });
+    g.cardKind = 'draft';
+    var pool = rng.shuffle(PICK_IDS.filter(function (id) { return !g.taken[id]; }));
+    var cards = pool.slice(0, 3).map(function (id) { return { id: id, tKey: 'p_' + id + '_name', dKey: 'p_' + id + '_desc', color: PICK_COLOR[id] }; });
+    // acabaram os 8 poderes únicos: entram cartas de acúmulo (a oferta nunca fica vazia)
+    var stacks = rng.shuffle(STACKS);
+    for (var k = 0; k < stacks.length && cards.length < 3; k++) {
+      var st = stacks[k];
+      cards.push({ id: st.id, icon: st.icon, stack: true, tKey: st.tKey, dKey: st.dKey, color: st.color });
+    }
+    g.cards = cards;
+    g.sel = cards.length > 1 ? 1 : 0;
     api.sfx.tone(520, 0.09, { type: 'triangle', vol: 0.09 }); api.sfx.tone(780, 0.12, { type: 'triangle', vol: 0.09, delay: 0.08 });
   }
+}
+
+function applyStack(id) {
+  var g = G;
+  if (id === 's_dmg') g.stacks.dmg++;
+  else if (id === 's_rate') g.stacks.rate++;
+  else if (id === 's_hp') { g.stacks.hp++; hero.maxHp += 15; hero.hp = Math.min(hero.maxHp, hero.hp + 15); }
 }
 
 function cardRect(i, n) {
@@ -1855,15 +2460,21 @@ function chooseCard(i, api) {
   if (!c) return;
   api.sfx.pick();
   if (g.cardKind === 'angel') {
-    if (c.id === 'heal') hero.hp = Math.min(hero.maxHp, hero.hp + 45);
-    else g.atkBuff = true;
+    if (c.id === 'heal') hero.hp = Math.min(hero.maxHp, hero.hp + Math.max(45, Math.round(hero.maxHp * 0.45)));
+    else g.atk++;
+  } else if (c.stack) {
+    applyStack(c.id);
   } else {
     g.taken[c.id] = true;
   }
   g.justPicked = c.tKey;
   g.cards = [];
   g.phase = 'fight';
-  startRoom(g.room + 1, api);
+  var pw = g.pendingWin; g.pendingWin = null;
+  var next = api.endless.level + 1;
+  if (pw) api.win(pw.msg, pw.vars);
+  else if (next % BOSS_EVERY === 0) api.win('bossWarn'); // avisa o chefe no subtítulo do banner do próximo andar
+  else api.win();
 }
 
 function updateCards(dt, api) {
@@ -1912,10 +2523,11 @@ function update(dt, api) {
     if (g.clearT <= 0) {
       for (i = 0; i < g.coins.length; i++) api.addScore(g.coins[i].value);
       g.coins.length = 0;
-      if (g.room >= 5) {
+      if (g.level % BOSS_EVERY === 0) {
+        // bônus = 3x o HP mostrado na mensagem (inclui o +4 do Vampiro dado no abate)
+        g.winBonus = Math.ceil(h.hp) * 3;
         api.addScore(g.winBonus); // o bônus prometido na mensagem entra na pontuação
-        api.win('winMsg', { hp: Math.ceil(h.hp), bonus: g.winBonus });
-        return;
+        g.pendingWin = { msg: 'winMsg', vars: { hp: Math.ceil(h.hp), bonus: g.winBonus } };
       }
       openCards(api);
     }
@@ -2613,25 +3225,26 @@ function wrapText(c, text, maxW) {
 
 function drawHUD(c, api) {
   var g = G;
+  var ty = api.safeTop || 0; // faixa reservada para #pause/#snd: o HUD começa em ty
   c.save();
   // pílula da sala
-  var rt = api.t('roomHud', { room: g.room });
+  var rt = api.t('roomHud', { room: g.level });
   font(c, 800, 13);
   var tw = c.measureText(rt).width;
   var pw = tw + 26;
-  c.fillStyle = 'rgba(8,11,20,0.74)'; rr(c, 12, 12, pw, 28, 14); c.fill();
-  c.strokeStyle = 'rgba(255,255,255,0.14)'; c.lineWidth = 1.5; rr(c, 12, 12, pw, 28, 14); c.stroke();
+  c.fillStyle = 'rgba(8,11,20,0.74)'; rr(c, 12, ty, pw, 28, 14); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,0.14)'; c.lineWidth = 1.5; rr(c, 12, ty, pw, 28, 14); c.stroke();
   c.fillStyle = '#e2e8f0'; c.textAlign = 'left'; c.textBaseline = 'middle';
-  c.fillText(rt, 25, 27.5);
+  c.fillText(rt, 25, ty + 15.5);
   // ouro
   var sx = 12 + pw + 12;
-  c.fillStyle = '#b45309'; circle(c, sx + 8, 27, 8.5); c.fill();
-  c.fillStyle = '#fde047'; circle(c, sx + 8, 27, 6.6); c.fill();
-  c.fillStyle = '#fef9c3'; circle(c, sx + 6, 24.8, 2.2); c.fill();
+  c.fillStyle = '#b45309'; circle(c, sx + 8, ty + 15, 8.5); c.fill();
+  c.fillStyle = '#fde047'; circle(c, sx + 8, ty + 15, 6.6); c.fill();
+  c.fillStyle = '#fef9c3'; circle(c, sx + 6, ty + 12.8, 2.2); c.fill();
   font(c, 900, 19);
   c.fillStyle = '#fde047'; c.textAlign = 'left'; c.textBaseline = 'middle';
   var st = String(api.score);
-  c.save(); c.shadowColor = 'rgba(0,0,0,0.7)'; c.shadowBlur = 4; c.fillText(st, sx + 21, 27.5); c.restore();
+  c.save(); c.shadowColor = 'rgba(0,0,0,0.7)'; c.shadowBlur = 4; c.fillText(st, sx + 21, ty + 15.5); c.restore();
   // medalhas de talento
   var keys = [];
   for (var i = 0; i < PICK_IDS.length; i++) if (g.taken[PICK_IDS[i]]) keys.push(PICK_IDS[i]);
@@ -2639,18 +3252,18 @@ function drawHUD(c, api) {
   for (i = keys.length - 1; i >= 0; i--) {
     var id = keys[i], col = PICK_COLOR[id];
     var rx0 = bxs - 24;
-    c.fillStyle = 'rgba(8,11,20,0.8)'; circle(c, rx0 + 12, 26, 13); c.fill();
-    c.save(); c.globalAlpha = 0.26; c.fillStyle = col; circle(c, rx0 + 12, 26, 12); c.fill(); c.restore();
-    c.strokeStyle = col; c.lineWidth = 2; circle(c, rx0 + 12, 26, 11.5); c.stroke();
-    pickIcon(c, id, rx0 + 12, 26, 10.5, 'rgba(10,14,24,0.9)');
+    c.fillStyle = 'rgba(8,11,20,0.8)'; circle(c, rx0 + 12, ty + 14, 13); c.fill();
+    c.save(); c.globalAlpha = 0.26; c.fillStyle = col; circle(c, rx0 + 12, ty + 14, 12); c.fill(); c.restore();
+    c.strokeStyle = col; c.lineWidth = 2; circle(c, rx0 + 12, ty + 14, 11.5); c.stroke();
+    pickIcon(c, id, rx0 + 12, ty + 14, 10.5, 'rgba(10,14,24,0.9)');
     bxs = rx0 - 4;
   }
-  if (g.atkBuff) {
+  if (g.atk > 0) {
     var ax0 = bxs - 24;
-    c.fillStyle = 'rgba(8,11,20,0.8)'; circle(c, ax0 + 12, 26, 13); c.fill();
-    c.save(); c.globalAlpha = 0.26; c.fillStyle = '#fb923c'; circle(c, ax0 + 12, 26, 12); c.fill(); c.restore();
-    c.strokeStyle = '#fb923c'; c.lineWidth = 2; circle(c, ax0 + 12, 26, 11.5); c.stroke();
-    pickIcon(c, 'atk', ax0 + 12, 26, 10.5, 'rgba(10,14,24,0.9)');
+    c.fillStyle = 'rgba(8,11,20,0.8)'; circle(c, ax0 + 12, ty + 14, 13); c.fill();
+    c.save(); c.globalAlpha = 0.26; c.fillStyle = '#fb923c'; circle(c, ax0 + 12, ty + 14, 12); c.fill(); c.restore();
+    c.strokeStyle = '#fb923c'; c.lineWidth = 2; circle(c, ax0 + 12, ty + 14, 11.5); c.stroke();
+    pickIcon(c, 'atk', ax0 + 12, ty + 14, 10.5, 'rgba(10,14,24,0.9)');
   }
   // barra do chefe
   var b = g.boss;
@@ -2660,10 +3273,10 @@ function drawHUD(c, api) {
     var bn = api.t('bossName');
     c.fillStyle = 'rgba(8,11,20,0.74)';
     var nw = c.measureText(bn).width + 26;
-    rr(c, 240 - nw / 2, 46, nw, 20, 10); c.fill();
+    rr(c, 240 - nw / 2, ty + 34, nw, 20, 10); c.fill();
     c.fillStyle = b.enraged ? '#fca5a5' : '#fdba74';
-    c.fillText(bn, 240, 56.5);
-    var bx = 120, bw = 240, by = 71, bh = 10;
+    c.fillText(bn, 240, ty + 44.5);
+    var bx = 120, bw = 240, by = ty + 59, bh = 10;
     c.fillStyle = 'rgba(5,8,15,0.85)'; rr(c, bx - 2, by - 2, bw + 4, bh + 4, 7); c.fill();
     var frac = clampN(b.hp / b.maxHp, 0, 1);
     if (frac > 0) {
@@ -2730,7 +3343,7 @@ function drawCards(c, api) {
     c.fillStyle = 'rgba(255,255,255,0.2)'; c.beginPath(); c.arc(icx - 4, icy - 6, ir * 1.1, Math.PI, Math.PI * 1.5); c.lineTo(icx, icy); c.closePath(); c.fill();
     c.restore();
     c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1.5; circle(c, icx, icy, ir - 0.5); c.stroke();
-    pickIcon(c, card.id, icx, icy, 22, 'rgba(10,14,24,0.85)');
+    pickIcon(c, card.icon || card.id, icx, icy, 22, 'rgba(10,14,24,0.85)');
     // nome
     c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
     font(c, 900, 15);
@@ -2780,9 +3393,9 @@ function drawBanner(c) {
 function drawIdle(c, t) {
   drawFloor(c);
   drawWalls(c, t, 0);
-  var rk = ROOMS[1].rocks;
+  var rk = IDLE_ROCKS;
   for (var i = 0; i < rk.length; i++) drawRock(c, { x: rk[i][0], y: rk[i][1] });
-  var sp = ROOMS[1].spawns;
+  var sp = IDLE_SPAWNS;
   for (i = 0; i < sp.length; i++) {
     var e = {
       type: 'slime', uid: i + 1, x: sp[i].x, y: sp[i].y, r: 16, hp: 70, maxHp: 70,
@@ -2817,6 +3430,47 @@ function draw(ctx, api) {
   if (g.phase === 'cards') drawCards(c, api);
   c.restore();
 }
+
+// ---------- hooks de QA (describe/bots) ----------
+window.__qa = {
+  describe: function (level) {
+    var g = G;
+    var enemies = g.enemies.map(function (e) { return { type: e.type, x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), dmg: Math.round(e.dmg), gold: Math.round(e.gold) }; });
+    var totalHp = 0, maxHp = 0, dmg = 0, gold = 0, types = {};
+    for (var i = 0; i < enemies.length; i++) {
+      var e = enemies[i];
+      totalHp += e.hp; if (e.hp > maxHp) maxHp = e.hp; dmg += e.dmg; gold += e.gold; types[e.type] = (types[e.type] || 0) + 1;
+    }
+    var rocks = g.rocks.map(function (r) { return [Math.round(r.x), Math.round(r.y)]; });
+    return {
+      level: level, boss: !!g.boss, enemies: enemies.length, types: types,
+      hpMul: Math.round(g.hpMul * 100) / 100, dmgMul: Math.round(g.dmgMul * 100) / 100, goldMul: Math.round(g.goldMul * 100) / 100,
+      spd: Math.round(g.spd * 100) / 100, totalHp: Math.round(totalHp), maxHp: Math.round(maxHp), dmg: dmg, gold: gold, rocks: rocks.length,
+      sig: enemies.map(function (e) { return e.type + '@' + e.x + ',' + e.y + ':' + e.hp; }).join('|') + '#' + rocks.map(function (r) { return r[0] + ',' + r[1]; }).join(';')
+    };
+  }
+};
+window.__arco = {
+  snap: function () {
+    if (!G) return null;
+    var alive = [];
+    for (var i = 0; i < G.enemies.length; i++) {
+      var e = G.enemies[i];
+      if (!e.dead) alive.push({ type: e.type, x: e.x, y: e.y, r: e.r, hp: e.hp, maxHp: e.maxHp, dmg: e.dmg, state: e.state || '', timer: e.timer || 0, age: e.age, enraged: !!e.enraged, touch: !!e.touch,
+        hopX: e.hopX, hopY: e.hopY, chargeDir: e.chargeDir, chargeLeft: e.chargeLeft, slamX: e.slamX, slamY: e.slamY, homeX: e.homeX, homeY: e.homeY, aim: e.aim });
+    }
+    var proj = [];
+    for (var j = 0; j < G.proj.length; j++) { var p = G.proj[j]; proj.push({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, r: p.r, dmg: p.dmg, kind: p.kind, life: p.life }); }
+    return {
+      phase: G.phase, level: G.level, cardKind: G.cardKind, cardLock: G.cardLock, sel: G.sel,
+      cards: G.cards.map(function (c) { return c.id; }),
+      hero: { x: hero.x, y: hero.y, hp: hero.hp, maxHp: hero.maxHp, inv: hero.inv, dead: hero.dead, moving: hero.moving },
+      enemies: alive, proj: proj, rocks: G.rocks.map(function (r) { return { x: r.x, y: r.y }; }),
+      arrows: G.arrows.length, coins: G.coins.length, score: window.__micro.score, taken: Object.keys(G.taken),
+      atk: G.atk, stacks: { dmg: G.stacks.dmg, rate: G.stacks.rate, hp: G.stacks.hp }, hoverOn: !!G.hoverOn
+    };
+  }
+};
 
 </script>
 <script>Micro.boot(GAME);</script>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Multiplica — 365 Jogos</title>
-<meta name="description" content="Guie sua tropa pelos portais certos, multiplique os soldados e derrube a torre.">
+<meta name="description" content="Guie sua tropa pelos portais, multiplique os soldados e derrube a torre. Os andares não têm fim.">
 <meta name="theme-color" content="#080b1c">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
@@ -17,14 +17,14 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:url" content="https://bezerra-lucas.github.io/365-jogos/2026-12-27-piloto-multiplica/">
 <meta property="og:title" content="Multiplica — 365 Jogos">
-<meta property="og:description" content="Guie sua tropa pelos portais certos, multiplique os soldados e derrube a torre.">
+<meta property="og:description" content="Guie sua tropa pelos portais, multiplique os soldados e derrube a torre. Os andares não têm fim.">
 <meta property="og:image" content="https://bezerra-lucas.github.io/365-jogos/2026-12-27-piloto-multiplica/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Multiplica — 365 Jogos: card com a capa do jogo num celular">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Multiplica — 365 Jogos">
-<meta name="twitter:description" content="Guie sua tropa pelos portais certos, multiplique os soldados e derrube a torre.">
+<meta name="twitter:description" content="Guie sua tropa pelos portais, multiplique os soldados e derrube a torre. Os andares não têm fim.">
 <meta name="twitter:image" content="https://bezerra-lucas.github.io/365-jogos/2026-12-27-piloto-multiplica/og.png">
 <style>
 /* ============================================================
@@ -50,20 +50,21 @@ body {
   #stage { border-radius: 30px; outline: 1px solid rgba(255,255,255,.09); }
 }
 #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* botões do motor: alvo de toque 44x44 na faixa superior (top 10 + 44 = 54; o jogo reserva api.safeTop = 58) */
 #snd {
-  position: absolute; top: 10px; right: 10px; z-index: 30; width: 40px; height: 40px; border-radius: 50%;
-  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 18px; cursor: pointer;
+  position: absolute; top: 10px; right: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 20px; cursor: pointer;
   display: grid; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
 }
 #snd:active { transform: scale(.92); }
-/* pausa discreta: só no toque (celular), abaixo do selo da sala, fora da arena */
+/* pausa visível em qualquer aparelho (toque, mouse e teclado): mesmo alvo 44x44 do som, no canto oposto */
 #pause {
-  position: absolute; top: 48px; left: 10px; z-index: 30; width: 36px; height: 36px; border-radius: 50%;
-  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 14px; cursor: pointer;
+  position: absolute; top: 10px; left: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 17px; cursor: pointer;
   display: none; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
   touch-action: manipulation;
 }
-@media (pointer: coarse) { #pause.show { display: grid; } }
+#pause.show { display: grid; }
 #pause:active { transform: scale(.92); }
 #ui { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
 #ui > * { pointer-events: auto; }
@@ -124,12 +125,21 @@ body {
 }
 .lang-sw button {
   appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
-  font: inherit; font-size: 11px; font-weight: 800; letter-spacing: .09em; padding: 6px 11px; border-radius: 999px;
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .09em; padding: 0 12px; border-radius: 999px;
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
   transition: background .12s ease, color .12s ease, transform .08s ease;
 }
 .lang-sw button:hover { color: var(--ink); }
 .lang-sw button:active { transform: scale(.93); }
 .lang-sw button.on { background: var(--accent); color: #10121e; }
+
+/* modo endless: "ANDAR N" em destaque na tela de fim */
+.ov.end .lvl-lbl { font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.ov.end .lvl-big {
+  font-size: clamp(64px, 19vw, 92px); font-weight: 900; line-height: .92; letter-spacing: -.04em; color: var(--accent);
+  text-shadow: 0 0 34px color-mix(in srgb, var(--accent) 55%, transparent); font-variant-numeric: tabular-nums; margin: 2px 0 10px;
+}
+.ov.end.endless .big { font-size: 40px; margin-bottom: 4px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
 
 :root{--accent:#ffb347;--bg:#080b1c}
 
@@ -145,8 +155,272 @@ body {
   </div>
 </div>
 <script>window.__DAY__ = 0;</script>
+<script>window.__SLUG__ = "2026-12-27-piloto-multiplica";</script>
 <script>window.__ASSETS__ = {};</script>
 <script>
+/* 365 Jogos — núcleo da progressão endless + Conta 365.
+   Sem dependências. Roda no navegador (global Endless / Acc) e no Node (module.exports) pros testes. */
+var Endless = (function () {
+  'use strict';
+
+  /* hash(a,b) -> uint32. Determinístico, sem estado. Mesmo (runSeed, andar) = mesmo andar em qualquer aparelho. */
+  function hash(a, b) {
+    var h = ((a >>> 0) ^ Math.imul(((b >>> 0) + 0x9e3779b9) | 0, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  /* rng(seed) -> gerador determinístico (mulberry32). Só ele pode sortear dentro de buildLevel. */
+  function rng(seed) {
+    var a = seed >>> 0;
+    function next() {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    var r = {
+      next: next,
+      /* inteiro em [0, n) */
+      int: function (n) { n = Math.floor(n); return n <= 1 ? 0 : Math.floor(next() * n); },
+      /* float em [a, b) */
+      range: function (lo, hi) { return lo + (hi - lo) * next(); },
+      /* inteiro em [a, b], inclusive nas duas pontas */
+      intRange: function (lo, hi) { lo = Math.ceil(lo); hi = Math.floor(hi); return hi <= lo ? lo : lo + Math.floor(next() * (hi - lo + 1)); },
+      pick: function (arr) { return arr[r.int(arr.length)]; },
+      /* embaralha uma cópia (Fisher-Yates), não mexe no original */
+      shuffle: function (arr) {
+        var out = arr.slice();
+        for (var i = out.length - 1; i > 0; i--) { var j = r.int(i + 1); var t = out[i]; out[i] = out[j]; out[j] = t; }
+        return out;
+      },
+      chance: function (p) { return next() < p; }
+    };
+    return r;
+  }
+
+  /* Dificuldade global D(andar). D(1) = 1, estritamente crescente, sem teto.
+     D(l) = 1 + 0.35(l-1) + 0.06(l-1)^1.35  (refs: l=5 -> 3.26, 10 -> 4.26, 20 -> 12.3, 100 -> 75.3, 1000 -> 1649) */
+  function diff(level) {
+    var l = Math.floor(Number(level)) || 1;
+    if (l < 1) l = 1;
+    var x = l - 1;
+    if (x <= 0) return 1;
+    return 1 + 0.35 * x + 0.06 * Math.pow(x, 1.35);
+  }
+
+  /* Padrões/peças desbloqueiam em degraus triangulares: 1, 2, 4, 7, 11, 16, 22, ... */
+  function unlockAt(i) { i = Math.max(0, Math.floor(i) || 0); return 1 + (i * (i + 1)) / 2; }
+
+  /* Quantos padrões estão liberados no andar: 0..n */
+  function unlocked(level, n) {
+    var l = Math.floor(Number(level)) || 1, c = 0;
+    for (var i = 0; i < n; i++) if (l >= unlockAt(i)) c++;
+    return c;
+  }
+
+  return { hash: hash, rng: rng, diff: diff, unlockAt: unlockAt, unlocked: unlocked };
+})();
+
+/* Conta 365 — primeiro local (localStorage), com código de exportar/importar pra levar o progresso entre aparelhos.
+   Chaves: caio365.account.v1  e  caio365.progress.v1.<accId> */
+var Acc = (function () {
+  'use strict';
+  var ACCOUNT_KEY = 'caio365.account.v1';
+  var PROG_PREFIX = 'caio365.progress.v1.';
+  var AVATARS = ['🎮', '👾', '🕹️', '🚀', '🦊', '🐙', '⭐', '🔥', '🧩', '🌀'];
+  var CODE_PREFIX = 'C365.';
+  var NAME_MAX = 24;
+  var listeners = [];
+
+  function now() { return Date.now(); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function num(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+
+  function randId() {
+    var s = '';
+    for (var i = 0; i < 8; i++) s += Math.floor(Math.random() * 36).toString(36);
+    return s;
+  }
+
+  function b64enc(str) {
+    var bytes = unescape(encodeURIComponent(str));
+    return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64dec(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+
+  function sanitizeName(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX); }
+
+  function blankAccount() {
+    return { id: randId(), name: '', avatar: AVATARS[0], createdAt: now() };
+  }
+
+  function load() {
+    var raw = lsGet(ACCOUNT_KEY), a = null;
+    try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
+    if (!isObj(a) || typeof a.id !== 'string' || !a.id) { a = blankAccount(); lsSet(ACCOUNT_KEY, JSON.stringify(a)); return a; }
+    a.name = sanitizeName(a.name);
+    if (AVATARS.indexOf(a.avatar) < 0) a.avatar = AVATARS[0];
+    if (!a.createdAt) a.createdAt = now();
+    return a;
+  }
+
+  function save(acc) { lsSet(ACCOUNT_KEY, JSON.stringify(acc)); return acc; }
+
+  function readProgress(accId) {
+    var raw = lsGet(PROG_PREFIX + accId), p = null;
+    try { p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    return isObj(p) ? p : {};
+  }
+
+  function progress() { return readProgress(load().id); }
+
+  function blankEntry() { return { level: 0, score: 0, runs: 0, totalLevels: 0, totalScore: 0, firstAt: 0, lastAt: 0 }; }
+
+  function normEntry(e) {
+    var o = blankEntry();
+    if (!isObj(e)) return o;
+    o.level = num(e.level); o.score = num(e.score); o.runs = num(e.runs);
+    o.totalLevels = num(e.totalLevels); o.totalScore = num(e.totalScore);
+    o.firstAt = num(e.firstAt); o.lastAt = num(e.lastAt);
+    return o;
+  }
+
+  /* Recorde antigo do motor (caio365.<slug>.best) vira o score da conta quando o progresso ainda está vazio. */
+  function legacyEntry(slug) {
+    var best = num(lsGet('caio365.' + slug + '.best'));
+    if (!best) return null;
+    var e = blankEntry(); e.score = best; e.firstAt = e.lastAt = now();
+    return e;
+  }
+
+  function notify(slug) {
+    var prog = progress();
+    for (var i = 0; i < listeners.length; i++) { try { listeners[i](prog, slug || ''); } catch (e) {} }
+    try {
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'caio365:progress', slug: slug || '' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  /* Progresso de um jogo (migra o recorde antigo na primeira leitura). */
+  function progressFor(slug) {
+    var acc = load(), all = readProgress(acc.id);
+    if (all[slug]) { all[slug] = normEntry(all[slug]); return all[slug]; }
+    var mig = legacyEntry(slug);
+    if (mig) { all[slug] = mig; lsSet(PROG_PREFIX + acc.id, JSON.stringify(all)); return mig; }
+    return null;
+  }
+
+  /* Grava o resultado. level e score são recordes (ficam o maior); run/levels/points são incrementos. */
+  function record(slug, p) {
+    if (!slug) return null;
+    p = p || {};
+    var acc = load(), all = readProgress(acc.id);
+    var cur = all[slug] ? normEntry(all[slug]) : (legacyEntry(slug) || blankEntry());
+    if (p.level != null) cur.level = Math.max(cur.level, num(p.level));
+    if (p.score != null) cur.score = Math.max(cur.score, num(p.score));
+    if (p.run) cur.runs += 1;
+    if (p.levels) cur.totalLevels += num(p.levels);
+    if (p.points) cur.totalScore += num(p.points);
+    cur.lastAt = now(); if (!cur.firstAt) cur.firstAt = cur.lastAt;
+    all[slug] = cur;
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify(slug);
+    return cur;
+  }
+
+  function setName(name) { var a = load(); a.name = sanitizeName(name); save(a); notify(''); return a; }
+  function setAvatar(av) { var a = load(); if (AVATARS.indexOf(av) >= 0) { a.avatar = av; save(a); notify(''); } return a; }
+  function resetAccount() { var a = load(); a.name = ''; a.avatar = AVATARS[0]; save(a); notify(''); return a; }
+
+  function clearProgress() {
+    var acc = load();
+    lsDel(PROG_PREFIX + acc.id);
+    // recordes antigos do motor (caio365.<slug>.best) também saem, senão voltariam na próxima migração
+    try {
+      var kill = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && /^caio365\.(.+)\.best$/.test(k)) kill.push(k);
+      }
+      for (var j = 0; j < kill.length; j++) lsDel(kill[j]);
+    } catch (e) {}
+    notify('');
+  }
+
+  function totals(prog) {
+    prog = prog || progress();
+    var t = { games: 0, runs: 0, levels: 0, best: 0, points: 0 };
+    for (var slug in prog) {
+      if (!Object.prototype.hasOwnProperty.call(prog, slug)) continue;
+      var e = normEntry(prog[slug]);
+      if (!e.runs && !e.level && !e.score && !e.totalLevels) continue;
+      t.games++; t.runs += e.runs; t.levels += e.totalLevels; t.points += e.totalScore;
+      if (e.level > t.best) t.best = e.level;
+    }
+    return t;
+  }
+
+  function tag(acc) { acc = acc || load(); return '#' + acc.id.slice(0, 4).toUpperCase(); }
+
+  function exportCode() {
+    var a = load(), prog = progress(), clean = {};
+    for (var slug in prog) { if (Object.prototype.hasOwnProperty.call(prog, slug)) clean[slug] = normEntry(prog[slug]); }
+    return CODE_PREFIX + b64enc(JSON.stringify({ v: 1, name: a.name, avatar: a.avatar, progress: clean }));
+  }
+
+  /* Importa um código: junta com o progresso atual ficando o maior valor em cada campo (pode repetir sem inflar). */
+  function importCode(code) {
+    code = String(code == null ? '' : code).replace(/\s+/g, '');
+    if (code.indexOf(CODE_PREFIX) !== 0) return { ok: false, err: 'prefix' };
+    var p;
+    try { p = JSON.parse(b64dec(code.slice(CODE_PREFIX.length))); } catch (e) { return { ok: false, err: 'decode' }; }
+    if (!isObj(p) || !isObj(p.progress)) return { ok: false, err: 'format' };
+    var acc = load();
+    if (!acc.name && typeof p.name === 'string') acc.name = sanitizeName(p.name);
+    if ((!acc.avatar || acc.avatar === AVATARS[0]) && AVATARS.indexOf(p.avatar) >= 0) acc.avatar = p.avatar;
+    save(acc);
+    var all = readProgress(acc.id), n = 0;
+    for (var slug in p.progress) {
+      if (!Object.prototype.hasOwnProperty.call(p.progress, slug)) continue;
+      var e = normEntry(p.progress[slug]), cur = all[slug] ? normEntry(all[slug]) : blankEntry();
+      cur.level = Math.max(cur.level, e.level);
+      cur.score = Math.max(cur.score, e.score);
+      cur.runs = Math.max(cur.runs, e.runs);
+      cur.totalLevels = Math.max(cur.totalLevels, e.totalLevels);
+      cur.totalScore = Math.max(cur.totalScore, e.totalScore);
+      cur.firstAt = cur.firstAt && e.firstAt ? Math.min(cur.firstAt, e.firstAt) : (cur.firstAt || e.firstAt);
+      cur.lastAt = Math.max(cur.lastAt, e.lastAt);
+      all[slug] = cur; n++;
+    }
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify('');
+    return { ok: true, games: n };
+  }
+
+  function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+
+  return {
+    ACCOUNT_KEY: ACCOUNT_KEY, PROG_PREFIX: PROG_PREFIX, AVATARS: AVATARS, CODE_PREFIX: CODE_PREFIX, NAME_MAX: NAME_MAX,
+    load: load, setName: setName, setAvatar: setAvatar, resetAccount: resetAccount, tag: tag,
+    progress: progress, progressFor: progressFor, record: record, clearProgress: clearProgress, totals: totals,
+    exportCode: exportCode, importCode: importCode, onChange: onChange
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { Endless: Endless, Acc: Acc };
+
 /* ============================================================
    Micro engine — 365 Jogos (Caio)
    Um mini-motor para micro-jogos hiper-casuais de 1 a 3 minutos.
@@ -166,14 +440,48 @@ var Micro = (function () {
   var elapsed = 0, last = 0, frameNo = 0;
   var score = 0, best = 0, newBest = false;
   var endReason = '', endMsg = '', endAt = 0, overlayShown = false;
+  // modo endless (GAME.endless + GAME.buildLevel): andar sem teto, semente por (runSeed, andar), Conta 365
+  var isEndless = false, lvl = 1, runSeed = 0, lvlSeed = 0, lvlRng = null, lvlD = 1;
+  var lvlBest = 0, lvlBestStart = 0, scoreBestStart = 0, levelsCleared = 0;
+  var bannerT = 0, bannerTitle = '', bannerSub = '', BANNER_DUR = 0.9, runCounter = 0;
   // endMsg normalizado: { key, vars } (texto do jogo, traduzido na hora de mostrar) ou { raw, vars }
   function normMsg(msg, vars) {
     if (!msg) return '';
     if (typeof msg === 'string') {
       if (hasI18n() && lookup(msg) != null) return { key: msg, vars: vars || null };
+      // rede de segurança: jogo passou o texto JÁ traduzido (api.t('winMsg', {...})) em vez da chave —
+      // recupera chave + variáveis para o overlay continuar traduzindo na troca de idioma ao vivo
+      var rec = hasI18n() ? recoverMsg(msg, vars) : null;
+      if (rec) return rec;
       return { raw: msg, vars: vars || null };
     }
     return msg;
+  }
+  function recoverMsg(str, vars) {
+    var dict = GAME && GAME.i18n, langs = Object.keys(dict), seen = {}, i, k, p;
+    for (i = 0; i < langs.length; i++) {
+      var d = dict[langs[i]];
+      if (!d || typeof d !== 'object') continue;
+      for (k in d) {
+        if (seen[k] || typeof d[k] !== 'string') continue;
+        seen[k] = 1;
+        var tpl = d[k];
+        if (tpl.indexOf('{') < 0) { if (tpl === str) return { key: k, vars: vars || null }; continue; }
+        var parts = tpl.split(/\{(\w+)\}/), names = [], re = '';
+        for (p = 0; p < parts.length; p++) {
+          if (p % 2 === 0) re += parts[p].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          else { names.push(parts[p]); re += '(.+?)'; }
+        }
+        var m = new RegExp('^' + re + '$').exec(str);
+        if (m) {
+          var v = {};
+          for (p = 0; p < names.length; p++) v[names[p]] = m[p + 1];
+          if (vars) for (k in vars) v[k] = vars[k];
+          return { key: k, vars: v };
+        }
+      }
+    }
+    return null;
   }
   function fmtMsg(m) { return m.key ? t(m.key, m.vars) : subst(m.raw || '', m.vars); }
   var prevAct = false;
@@ -192,6 +500,12 @@ var Micro = (function () {
   }
   window.clamp = clamp; window.lerp = lerp; window.rand = rand; window.randInt = randInt;
   window.pick = pick; window.chance = chance;
+  // ponteiro grosso (toque) x fino (mouse/trackpad/caneta): escolhe o texto de controle certo.
+  // Só é "toque" quando (pointer: coarse) casa; navegador sem apontador (headless/desktop sem mouse
+  // detectado) não casa com nada e cai no padrão desktop (fine).
+  function isFinePointer() {
+    try { return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return true; }
+  }
 
   function storeGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function storeSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* sem storage */ } }
@@ -206,7 +520,10 @@ var Micro = (function () {
       dayOf: 'Dia {n} de 365', allGames: '← todos os jogos', seeAll: 'Ver todos os jogos',
       winTitle: 'Você conseguiu!', loseTitle: 'Fim de jogo', winMsg: 'Missão cumprida!', loseMsg: 'Não foi dessa vez.',
       scoreLabel: 'pontos', lang: 'Idioma', sound: 'Ligar ou desligar o som',
-      siteName: '365 Jogos', pause: 'Pausar'
+      siteName: '365 Jogos', pause: 'Pausar',
+      lvl: 'ANDAR {n}', lvlBest: '🏆 Recorde: Andar {n}', lvlNone: '🎯 Sem recorde ainda',
+      lvlReached: 'Andar {n}', lvlNext: 'Próximo: Andar {n}', lvlRec: 'Recorde: Andar {n} · {pts} pts',
+      lvlShort: 'Andar {n}'
     },
     en: {
       play: '▶ Play', paused: 'Paused', resume: '▶ Resume', again: '↻ Play again',
@@ -214,7 +531,10 @@ var Micro = (function () {
       dayOf: 'Day {n} of 365', allGames: '← all games', seeAll: 'See all games',
       winTitle: 'You did it!', loseTitle: 'Game over', winMsg: 'Mission accomplished!', loseMsg: 'Not this time.',
       scoreLabel: 'points', lang: 'Language', sound: 'Turn sound on or off',
-      siteName: '365 Games', pause: 'Pause'
+      siteName: '365 Games', pause: 'Pause',
+      lvl: 'LEVEL {n}', lvlBest: '🏆 Best: Level {n}', lvlNone: '🎯 No best yet',
+      lvlReached: 'Level {n}', lvlNext: 'Next: Level {n}', lvlRec: 'Best: Level {n} · {pts} pts',
+      lvlShort: 'Level {n}'
     },
     es: {
       play: '▶ Jugar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jugar de nuevo',
@@ -222,7 +542,10 @@ var Micro = (function () {
       dayOf: 'Día {n} de 365', allGames: '← todos los juegos', seeAll: 'Ver todos los juegos',
       winTitle: '¡Lo lograste!', loseTitle: 'Fin del juego', winMsg: '¡Misión cumplida!', loseMsg: 'No fue esta vez.',
       scoreLabel: 'puntos', lang: 'Idioma', sound: 'Activar o desactivar el sonido',
-      siteName: '365 Juegos', pause: 'Pausar'
+      siteName: '365 Juegos', pause: 'Pausar',
+      lvl: 'NIVEL {n}', lvlBest: '🏆 Récord: Nivel {n}', lvlNone: '🎯 Aún sin récord',
+      lvlReached: 'Nivel {n}', lvlNext: 'Siguiente: Nivel {n}', lvlRec: 'Récord: Nivel {n} · {pts} pts',
+      lvlShort: 'Nivel {n}'
     }
   };
   function normLang(s) {
@@ -359,6 +682,11 @@ var Micro = (function () {
       for (var i = 0; i < n.length; i++) this.tone(n[i], 0.2, { type: 'triangle', vol: 0.14, delay: i * 0.09 });
       this.tone(1319, 0.4, { type: 'triangle', vol: 0.12, delay: 0.38 });
     },
+    levelUp: function () {
+      this.tone(659, 0.1, { type: 'triangle', vol: 0.13 });
+      this.tone(988, 0.16, { type: 'triangle', vol: 0.13, delay: 0.08 });
+      this.tone(1319, 0.14, { type: 'triangle', vol: 0.09, delay: 0.16 });
+    },
     lose: function () {
       var n = [392, 330, 262, 196];
       for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, { type: 'sawtooth', vol: 0.08, delay: i * 0.1 });
@@ -374,7 +702,10 @@ var Micro = (function () {
     burst: function (x, y, o) {
       o = o || {};
       var n = o.count == null ? 12 : o.count;
-      var colors = Array.isArray(o.color) ? o.color : [o.color || '#ffffff'];
+      // cor: aceita `color` ou o alias `colors` (array ou string); nunca fica sem cor
+      var cIn = o.color != null ? o.color : o.colors;
+      var colors = Array.isArray(cIn) ? cIn : [cIn || '#ffffff'];
+      if (!colors.length) colors = ['#ffffff'];
       var baseSpeed = o.speed == null ? 80 : o.speed;
       for (var i = 0; i < n; i++) {
         var spread = o.spread == null ? Math.PI * 2 : o.spread;
@@ -512,7 +843,8 @@ var Micro = (function () {
     if (e.repeat) return;
     keysDown[e.code] = true; keysJust[e.code] = true;
     Sfx.resume();
-    if (e.code === 'Escape') {
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.cancelable) e.preventDefault();
       if (state === 'playing') pause();
       else if (state === 'paused') resume();
       return;
@@ -571,11 +903,18 @@ var Micro = (function () {
     input: input, sfx: Sfx, fx: fx,
     rand: rand, randInt: randInt, pick: pick, chance: chance, clamp: clamp, lerp: lerp,
     storage: { get: storeGet, set: storeSet },
-    setScore: function (n) { score = Math.max(0, Math.round(n) || 0); api.score = score; },
-    addScore: function (n) { score = Math.max(0, score + Math.round(n)); api.score = score; },
-    win: function (msg, vars) { if (state === 'playing') doEnd(true, msg, vars); },
-    lose: function (msg, vars) { if (state === 'playing') doEnd(false, msg, vars); },
+    // faixa superior (px lógicos) ocupada por #pause e #snd (44px em top:10 + 4px de folga):
+    // o HUD do jogo desenha a partir daqui (nada de HUD por baixo dos botões do motor)
+    safeTop: 58,
+    pointer: isFinePointer() ? 'fine' : 'coarse',
+    // placar só muda durante a partida: depois de win/lose o resultado e o recorde ficam congelados
+    setScore: function (n) { if (state !== 'playing') return; score = Math.max(0, Math.round(n) || 0); api.score = score; },
+    addScore: function (n) { if (state !== 'playing') return; var d = Math.round(n) || 0; if (!d) return; score = Math.max(0, score + d); api.score = score; },
+    // endless: win() = andar limpo (avança para o próximo); lose() encerra a partida. Legado: win() encerra como vitória.
+    win: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; if (isEndless) doNextLevel(msg, vars); else doEnd(true, msg, vars); },
+    lose: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; doEnd(false, msg, vars); },
     pause: pause,
+    endless: null,
     img: imgRec,
     spr: drawSpr,
     assetsReady: true
@@ -676,15 +1015,97 @@ var Micro = (function () {
     else if (state === 'paused' && overlayShown) showPause();
   }
 
+  // ---------- endless + Conta 365 ----------
+  function strHash(str) {
+    var h = 2166136261 >>> 0, i;
+    str = String(str == null ? '' : str);
+    for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function accId() { try { return (typeof Acc !== 'undefined') ? Acc.load().id : 'anon'; } catch (e) { return 'anon'; } }
+  // endereço do jogo na Conta 365 = pasta do jogo no site (slug), igual ao que o hub usa nos cards
+  function slug() { return api.slug || api.id || 'jogo'; }
+  function acctProg() { try { return (typeof Acc !== 'undefined') ? Acc.progressFor(slug()) : null; } catch (e) { return null; } }
+  function acctRecord(p) {
+    try { if (typeof Acc !== 'undefined') return Acc.record(slug(), p); } catch (e) {}
+    return null;
+  }
+  // prepara o andar `n`: semente determinística a partir de (runSeed, n), rng do andar e dificuldade D
+  function prepLevel(n) {
+    lvl = n;
+    lvlSeed = Endless.hash(runSeed, lvl);
+    lvlRng = Endless.rng(lvlSeed);
+    lvlD = Endless.diff(lvl);
+    if (api.endless) {
+      api.endless.level = lvl; api.endless.runSeed = runSeed; api.endless.seed = lvlSeed;
+      api.endless.rng = lvlRng; api.endless.D = lvlD; api.endless.best = lvlBest;
+    }
+  }
+  // andar limpo: avança o andar, sorteia a semente do próximo, grava o recorde e mostra o banner
+  function doNextLevel(msg, vars) {
+    levelsCleared++;
+    var next = lvl + 1;
+    prepLevel(next);
+    var rec = acctRecord({ level: next, score: score });
+    if (rec) { if (rec.level > lvlBest) lvlBest = rec.level; }
+    if (api.endless) api.endless.best = lvlBest;
+    if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, next, lvlRng);
+    bannerTitle = tr('lvl', { n: next });
+    bannerSub = msg ? fmtMsg(normMsg(msg, vars)) : '';
+    bannerT = BANNER_DUR;
+    Sfx.levelUp();
+  }
+  function drawBanner(c) {
+    if (bannerT <= 0) return;
+    var p = 1 - bannerT / BANNER_DUR;
+    var a = Math.min(1, p / 0.14, bannerT / 0.22);
+    if (a <= 0) return;
+    var ease = 1 - Math.pow(1 - Math.min(1, p / 0.32), 3);
+    var acc = GAME.accent || '#ffb347';
+    var cy = H * 0.4, bh = 140;
+    c.save();
+    var g = c.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+    g.addColorStop(0, 'rgba(4,6,14,0)'); g.addColorStop(0.2, 'rgba(4,6,14,.88)');
+    g.addColorStop(0.8, 'rgba(4,6,14,.88)'); g.addColorStop(1, 'rgba(4,6,14,0)');
+    c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, cy - bh / 2, W, bh);
+    c.fillStyle = acc; c.globalAlpha = a * 0.95;
+    var lw = W * (0.2 + 0.6 * ease);
+    c.fillRect(W / 2 - lw / 2, cy - 46, lw, 3);
+    c.fillRect(W / 2 - lw / 2, cy + 43, lw, 3);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 50px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    try { c.letterSpacing = '2px'; } catch (e) {}
+    var tw = c.measureText(bannerTitle).width || 1;
+    var sc = Math.min(1, (W - 64) / tw) * (1.16 - 0.16 * ease);
+    c.save(); c.translate(W / 2, cy - (bannerSub ? 13 : 0)); c.scale(sc, sc);
+    c.globalAlpha = a; c.shadowColor = acc; c.shadowBlur = 24;
+    c.fillStyle = '#ffffff'; c.fillText(bannerTitle, 0, 0);
+    c.restore();
+    if (bannerSub) {
+      c.globalAlpha = a; c.fillStyle = acc;
+      c.font = '800 18px ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      try { c.letterSpacing = '1.5px'; } catch (e) {}
+      var sub = String(bannerSub).toUpperCase();
+      var tw2 = c.measureText(sub).width || 1;
+      var sc2 = Math.min(1, (W - 56) / tw2);
+      c.save(); c.translate(W / 2, cy + 30); c.scale(sc2, sc2); c.fillText(sub, 0, 0); c.restore();
+    }
+    c.restore();
+  }
+
   function showTitle() {
     state = 'title'; api.state = 'title'; overlayShown = true;
     syncPauseBtn();
-    var howtoRaw = lookup('howto');
+    // tutorial por dispositivo: howtoFine (opcional) em mouse/teclado; howto em toque (e como padrão)
+    var howtoRaw = isFinePointer() ? lookup('howtoFine') : null;
+    if (howtoRaw == null) howtoRaw = lookup('howto');
     if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
     var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
     var day = GAME.day || window.__DAY__ || 0;
     var eyebrow = GAME.eyebrow || (day > 0 ? tr('dayOf', { n: day }) : '');
-    var bestHtml = best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest'));
+    var bestHtml = isEndless
+      ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
+      : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
     var title = lookup('title'), tagline = lookup('tagline');
     ui.innerHTML =
       '<div class="ov title">' +
@@ -705,6 +1126,28 @@ var Micro = (function () {
     overlayShown = true;
     var won = endReason === 'won';
     var label = lookup('scoreLabel') || tr('scoreLabel');
+    if (isEndless) {
+      // fim de partida endless: andar alcançado em destaque, recorde de andar/pontos, botão de jogar de novo
+      var eBest = newBest
+        ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+        : '<div class="best">' + esc(tr('lvlRec', { n: lvlBest, pts: best })) + '</div>';
+      var eMsg = endMsg ? fmtMsg(endMsg) : tr('loseMsg');
+      ui.innerHTML =
+        '<div class="ov end lose endless">' +
+          '<div class="card">' +
+            '<div class="big">' + (GAME.loseEmoji || '💥') + '</div>' +
+            '<div class="lvl-lbl">' + esc(tr('lvlReached', { n: '' }).trim()) + '</div>' +
+            '<div class="lvl-big">' + lvl + '</div>' +
+            '<p class="msg">' + esc(eMsg) + '</p>' +
+            '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+            eBest +
+            '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+            '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+          '</div>' +
+          langSwitchHtml() +
+        '</div>';
+      return;
+    }
     var bestHtml = newBest
       ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
       : '<div class="best">' + esc(tr('best')) + ' <b>' + best + '</b></div>';
@@ -736,8 +1179,20 @@ var Micro = (function () {
     prevAct = false;
     fx.clear();
     if (ui) ui.innerHTML = '';
-    if (typeof GAME.reset === 'function') GAME.reset(api);
     state = 'playing'; api.state = 'playing';
+    if (isEndless) {
+      // semente da partida: nova a cada run, misturada com a conta (mesma conta + mesmo contador = mesma sequência)
+      runCounter++;
+      runSeed = Endless.hash(((Date.now() & 0x7fffffff) ^ strHash(accId())) >>> 0, (runCounter * 2654435761) >>> 0);
+      levelsCleared = 0; bannerT = 0; bannerTitle = ''; bannerSub = '';
+      lvlBestStart = lvlBest; scoreBestStart = best;
+      prepLevel(1);
+      if (typeof GAME.reset === 'function') GAME.reset(api);
+      if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, 1, lvlRng);
+      var rec0 = acctRecord({ level: 1, score: 0 });
+      if (rec0 && rec0.level > lvlBest) lvlBest = rec0.level;
+      if (api.endless) api.endless.best = lvlBest;
+    } else if (typeof GAME.reset === 'function') GAME.reset(api);
     syncPauseBtn();
     last = performance.now();
   }
@@ -770,8 +1225,21 @@ var Micro = (function () {
     endReason = state;
     endMsg = normMsg(msg, vars);
     syncPauseBtn();
-    newBest = score > best;
-    if (newBest) { best = score; api.best = best; storeSet('caio365.' + api.id + '.best', best); }
+    if (isEndless) {
+      // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
+      var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
+      if (rec && rec.level > lvlBest) lvlBest = rec.level;
+      var newLvlRec = lvl > lvlBestStart;
+      var newPtsRec = score > scoreBestStart && score > 0;
+      newBest = newLvlRec || newPtsRec;
+      if (score > best) { best = score; api.best = best; }
+      storeSet('caio365.' + slug() + '.best', best);
+      if (api.endless) api.endless.best = lvlBest;
+    } else {
+      newBest = score > best;
+      if (newBest) { best = score; api.best = best; storeSet('caio365.' + slug() + '.best', best); }
+      acctRecord({ score: score, run: 1, points: score });
+    }
     overlayShown = false;
     var delay = GAME.outroDelay == null ? 0.55 : GAME.outroDelay;
     endAt = performance.now() + delay * 1000;
@@ -824,6 +1292,7 @@ var Micro = (function () {
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
     }
+    drawBanner(ctx);
   }
 
   function frame(now) {
@@ -835,8 +1304,10 @@ var Micro = (function () {
     beginFrame();
     if (state === 'playing') {
       elapsed += dt; api.time = elapsed;
-      if (typeof GAME.update === 'function') GAME.update(dt, api);
+      if (bannerT > 0) bannerT = Math.max(0, bannerT - dt);   // banner do andar novo congela a update; o draw continua
+      else if (typeof GAME.update === 'function') GAME.update(dt, api);
     }
+    if (state === 'paused' && bannerT > 0) bannerT = Math.max(0, bannerT - dt);
     if (state !== 'paused') updateFx(dt);
     render();
     if ((state === 'won' || state === 'lost') && !overlayShown && performance.now() >= endAt) showEnd();
@@ -853,12 +1324,27 @@ var Micro = (function () {
     ctx = canvas.getContext('2d');
     resize();
     api.id = GAME.id || 'jogo';
+    api.slug = (typeof window !== 'undefined' && window.__SLUG__) || GAME.slug || api.id;   // pasta do jogo no site (chave da Conta 365 e do hub)
     Sfx.on = storeGet('caio365.sound', '1') !== '0';
     updateSndBtn();
     api.lang = hasI18n() ? detectLang() : 'pt-BR';
     applyDocLang();
-    best = parseInt(storeGet('caio365.' + api.id + '.best', '0'), 10) || 0;
+    best = parseInt(storeGet('caio365.' + api.slug + '.best', '0'), 10) || 0;
+    // recorde antigo gravado pelo id do GAME (antes do slug) também conta na migração
+    if (api.id !== api.slug) best = Math.max(best, parseInt(storeGet('caio365.' + api.id + '.best', '0'), 10) || 0);
+    isEndless = !!(GAME.endless === true && typeof GAME.buildLevel === 'function' && typeof Endless !== 'undefined');
+    var pe = acctProg();   // migra o recorde legado para a Conta 365 na primeira leitura
+    if (pe) { if (pe.level > lvlBest) lvlBest = pe.level; if (pe.score > best) best = pe.score; }
     api.best = best;
+    if (isEndless) {
+      api.endless = {
+        level: 1, runSeed: 0, seed: 0, rng: null, D: 1, best: lvlBest, diff: Endless.diff,
+        next: function () { if (state === 'playing' && bannerT <= 0) doNextLevel(null, null); },
+        fail: function () { if (state === 'playing' && bannerT <= 0) doEnd(false, '', null); }
+      };
+      runSeed = Endless.hash(strHash(accId()), 0x365);   // semente decorativa do título (determinística)
+      prepLevel(1);
+    }
 
     window.addEventListener('resize', resize);
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -888,10 +1374,16 @@ var Micro = (function () {
       api: api, GAME: GAME,
       get state() { return state; },
       get score() { return score; },
-      get best() { return best; }
+      get best() { return best; },
+      get level() { return lvl; },
+      get endless() { return api.endless; },
+      get banner() { return bannerT; },
+      get bannerTitle() { return bannerTitle; },
+      get bannerSub() { return bannerSub; }
     };
 
     try { if (typeof GAME.reset === 'function') GAME.reset(api); } catch (e) { console.error(e); }
+    if (isEndless) { try { GAME.buildLevel(api, 1, lvlRng); } catch (e) { console.error(e); } }
     showTitle();
     requestAnimationFrame(frame);
   }
@@ -901,16 +1393,19 @@ var Micro = (function () {
 
 </script>
 <script>
-/* MULTIPLICA — piloto dos 365 Jogos (estilo Mob Control)
-   Arraste a tropa pelos portais (×, +, −, ÷) e derrube a torre no final. */
+/* MULTIPLICA — piloto dos 365 Jogos (estilo Mob Control), modo endless.
+   Arraste a tropa pelos portais (×, +, −, ÷) e derrube a torre de cada andar.
+   Cada andar é gerado pela seed da partida: mais fileiras, contas maiores, torre mais forte, menos tempo. */
 const GAME = {
   id: 'multiplica',
+  endless: true,
+  buildLevel: buildLevel,
   title: 'Multiplica',
-  tagline: 'Guie sua tropa pelos portais certos, multiplique os soldados e derrube a torre.',
+  tagline: 'Guie sua tropa pelos portais, multiplique os soldados e derrube a torre. Os andares não têm fim.',
   howto: [
     '👆 Arraste o dedo (ou o mouse) para o lado, ou use ← →',
     '✖️ Passe pelo portal da esquerda ou da direita — cada um faz uma conta com sua tropa',
-    '🏰 Chegue com bastante gente e derrube a torre antes do tempo acabar'
+    '🏰 Derrube a torre para avançar de andar: cada um vem maior e mais difícil'
   ],
   accent: '#ffb347',
   bg: '#080b1c',
@@ -942,10 +1437,14 @@ const BOSS_FIRE = 1.5;
 
 const OP_COLOR = { '+': '#2f7bff', 'x': '#12a56d', '-': '#e63956', '/': '#8b5cf6' };
 const OP_SIGN = { '+': '+', 'x': '×', '-': '−', '/': '÷' };
-const ROWS = [
-  ['+8', '+5'], ['x2', '+10'], ['+12', '-10'], ['-15', 'x2'],
-  ['x2', '+20'], ['+20', '/2'], ['x2', '-25'], ['/2', '+25'],
-  ['+30', 'x2'], ['-30', '+35'], ['x2', '+40'], ['+50', 'x3']
+// contas boas (+, ×) e ruins (−, ÷) por nível de desbloqueio: Endless.unlockAt(i) = 1, 2, 4, 7, 11, 16, 22…
+const GOOD_POOL = [
+  ['+', 8], ['+', 5], ['x', 2], ['+', 10], ['+', 12], ['+', 20], ['x', 2], ['+', 25],
+  ['+', 30], ['+', 40], ['x', 3], ['+', 50], ['+', 70], ['x', 3], ['+', 90], ['x', 4], ['+', 140], ['x', 5]
+];
+const BAD_POOL = [
+  ['-', 10], ['-', 15], ['/', 2], ['-', 25], ['-', 30], ['/', 2], ['-', 40], ['/', 3],
+  ['-', 60], ['/', 3], ['-', 80], ['/', 4], ['-', 120], ['/', 5]
 ];
 
 var S = null;
@@ -965,34 +1464,79 @@ function rr(c, x, y, w, h, r) {
   c.closePath();
 }
 
-function makeGates() {
-  const gates = [];
-  for (let i = 0; i < ROWS.length; i++) {
-    let l = parseOp(ROWS[i][0]), r = parseOp(ROWS[i][1]);
-    if (Math.random() < 0.5) { const tmp = l; l = r; r = tmp; }
-    gates.push({ y: -PH - 20 - i * SPAWN, l: l, r: r, done: false, fade: 1 });
-  }
-  return gates;
-}
-
-function makeDots() {
+function makeDots(rng) {
   const dots = [];
   for (let i = 0; i < 46; i++) {
-    dots.push({ x: Math.random() * W, y: Math.random() * H, s: 1 + Math.random() * 2.4, a: 0.1 + Math.random() * 0.35, sp: 0.4 + Math.random() * 1.2 });
+    dots.push({ x: rng.next() * W, y: rng.next() * H, s: 1 + rng.next() * 2.4, a: 0.1 + rng.next() * 0.35, sp: 0.4 + rng.next() * 1.2 });
   }
   return dots;
 }
 
+/* gera as contas de um andar: números crescem com o andar (sem teto) e o pool desbloqueia aos poucos.
+   Cada fileira tem SEMPRE pelo menos uma conta boa (+) ou (×): o andar nunca é impossível. */
+function genOp(side, level, rng, scale) {
+  const pool = side === 'good' ? GOOD_POOL : BAD_POOL;
+  const n = Endless.unlocked(level, pool.length);
+  const def = pool[rng.int(n)];
+  const v = def[0] === 'x' || def[0] === '/' ? def[1] : Math.max(2, Math.round(def[1] * scale));
+  return { t: def[0], v: v };
+}
+
+function makeGates(level, rng, spawn, D) {
+  const rows = 8 + Math.round(level * 1.2 + Math.sqrt(level) * 1.6);
+  // os números das contas sobem sem teto junto com o andar
+  const scale = 1 + 0.3 * (level - 1) + 0.06 * Math.pow(level - 1, 1.2);
+  const gates = [];
+  for (let i = 0; i < rows; i++) {
+    let good = genOp('good', level, rng, scale), bad = genOp('bad', level, rng, scale);
+    let g;
+    if (rng.chance(0.16)) {
+      // fileira generosa: as duas opções ajudam (a segunda vale menos)
+      const g2 = genOp('good', level, rng, scale * 0.6);
+      g = { good: good, bad: g2 };
+    } else {
+      // fileira normal: uma boa e uma ruim, em lado sorteado
+      g = { good: good, bad: bad };
+    }
+    const swap = rng.chance(0.5);
+    gates.push({ y: -PH - 20 - i * spawn, l: swap ? g.bad : g.good, r: swap ? g.good : g.bad, done: false, fade: 1 });
+  }
+  return gates;
+}
+
 function reset(api) {
+  // estado que dura a PARTIDA inteira (tropas restantes sobrevivem de um andar para o outro)
   S = {
     cx: W / 2, count: START_COUNT, pop: 0,
-    phase: 'gates', gates: makeGates(), done: 0, total: ROWS.length,
+    phase: 'gates', gates: [], done: 0, total: 0, level: 1,
     scroll: 0, time: 0,
     bullets: [], orbs: [], acc: 0,
-    boss: null, dots: makeDots(), maxFlash: 0
+    boss: null, dots: makeDots(Endless.rng(1)), maxFlash: 0,
+    cap: MAXC, speed: SPEED, spawn: SPAWN, fireIv: BOSS_FIRE, bossTime: BOSS_TIME, orbVy: 640, bossHp: BOSS_HP
   };
-  api.setScore(START_COUNT);
-  api.fx.clear();
+  if (api && api.fx) api.fx.clear();
+}
+
+/* conteúdo do andar: chamado pelo motor no começo e a cada andar limpo (S.count continua de onde parou) */
+function buildLevel(api, level, rng) {
+  if (!S) reset(api);
+  const D = api.endless.D;
+  S.level = level;
+  S.dots = makeDots(rng);
+  // tropa máxima do andar cresce sem teto com a dificuldade
+  S.cap = Math.round(MAXC * (0.8 + 0.6 * D) + 40 * (level - 1));
+  // fileiras, velocidade e espaçamento
+  S.speed = SPEED * Math.min(1.75, 1 + 0.055 * (level - 1)); // satura — permitido: jogabilidade (tempo de reação mínimo entre fileiras)
+  S.spawn = SPAWN + 4 * (level - 1);
+  S.gates = makeGates(level, rng, S.spawn, D);
+  S.total = S.gates.length; S.done = 0;
+  S.phase = 'gates';
+  S.bullets.length = 0; S.orbs.length = 0; S.acc = 0; S.boss = null; S.pop = 0;
+  // torre do andar: HP e ritmo de tiro sobem sem teto
+  S.bossHp = Math.round(BOSS_HP * (0.55 + 0.85 * D) * (1 + 0.1 * (level - 1)));
+  S.bossTime = BOSS_TIME + level * 1.3 + Math.sqrt(level) * 2;
+  S.fireIv = BOSS_FIRE / (1 + 0.09 * (level - 1)); // satura — permitido: jogabilidade (cadência de tiro da torre, com piso de 0,36 s em update)
+  S.orbVy = 640 * (1 + 0.045 * (level - 1)); // satura — permitido: jogabilidade (velocidade do orbe, com teto em update)
 }
 
 /* posição de um soldado no bando (espiral de girassol) */
@@ -1006,8 +1550,7 @@ function unitPos(i, count, t, pop) {
 }
 
 function setCount(n, api) {
-  S.count = Math.max(0, Math.min(MAXC, n));
-  api.setScore(S.count);
+  S.count = Math.max(0, Math.min(S.cap, n));
 }
 
 function blowUp(api, msg) {
@@ -1028,7 +1571,7 @@ function applyOp(op, gate, side) {
   else if (op.t === 'x') n = Math.round(before * op.v);
   else if (op.t === '-') n = before - op.v;
   else if (op.t === '/') n = Math.ceil(before / op.v);
-  n = Math.max(0, Math.min(MAXC, n));
+  n = Math.max(0, Math.min(S.cap, n));
   S.pop = 1;
   const x = side === 'l' ? PGAP + PW / 2 : W / 2 + PGAP + PW / 2;
   const good = isGood(op);
@@ -1046,11 +1589,13 @@ function applyOp(op, gate, side) {
   } else {
     api.sfx.tone(280, 0.2, { type: 'square', vol: 0.08, slide: 0.45 });
   }
-  if (n >= MAXC && before < MAXC) {
+  if (n >= S.cap && before < S.cap) {
     S.maxFlash = 1;
     api.fx.float(S.cx, CY - 110, 'MÁXIMO!', { color: '#ffd166', size: 28, life: 0.9, vy: -60 });
   }
   setCount(n, api);
+  // pontos por portal atravessado (cresce com o andar)
+  api.addScore(Math.round((2 + S.level) * (good ? 1 : 0.35) + n * 0.02));
   return n;
 }
 
@@ -1075,7 +1620,7 @@ function update(dt, api) {
   S.cx = clamp(S.cx, lo, hi);
 
   // --- cenário rolando ---
-  const sc = S.phase === 'gates' ? SPEED : 70;
+  const sc = S.phase === 'gates' ? S.speed : 70;
   S.scroll += sc * dt;
   for (let i = 0; i < S.dots.length; i++) {
     const d = S.dots[i];
@@ -1087,8 +1632,8 @@ function update(dt, api) {
   if (S.phase === 'gates') {
     for (let i = 0; i < S.gates.length; i++) {
       const g = S.gates[i];
-      if (g.done) { g.y += SPEED * dt; g.fade = Math.max(0, g.fade - dt * 4.5); continue; }
-      g.y += SPEED * dt;
+      if (g.done) { g.y += S.speed * dt; g.fade = Math.max(0, g.fade - dt * 4.5); continue; }
+      g.y += S.speed * dt;
       if (g.y + PH >= CY - 44) {
         g.done = true; S.done++;
         const side = S.cx < W / 2 ? 'l' : 'r';
@@ -1099,7 +1644,7 @@ function update(dt, api) {
     }
     if (S.done >= S.total) {
       S.phase = 'boss';
-      S.boss = { x: W / 2, y: -140, targetY: 226, w: 178, h: 122, hp: BOSS_HP, max: BOSS_HP, flash: 0, t: 0, fireT: 1.1, active: false, dead: false };
+      S.boss = { x: W / 2, y: -140, targetY: 226, w: 178, h: 122, hp: S.bossHp, max: S.bossHp, flash: 0, t: 0, fireT: 1.1, active: false, dead: false };
       S.gates.length = 0;
     }
     return;
@@ -1119,8 +1664,8 @@ function update(dt, api) {
   // tiro da torre
   b.fireT -= dt;
   if (b.fireT <= 0) {
-    b.fireT = BOSS_FIRE;
-    S.orbs.push({ x: b.x + rand(-52, 52), y: b.y + b.h - 6, vy: 640, r: 16, spin: 0 });
+    b.fireT = Math.max(0.36, S.fireIv);
+    S.orbs.push({ x: b.x + rand(-52, 52), y: b.y + b.h - 6, vy: Math.min(b.vy || S.orbVy, 1180), r: 16, spin: 0 });
     api.sfx.tone(240, 0.16, { type: 'square', vol: 0.08, slide: 0.5 });
   }
 
@@ -1151,8 +1696,9 @@ function update(dt, api) {
   }
 
   // tiros da tropa
-  if (S.bullets.length < 170) {
-    const bps = clamp(S.count * 0.35, 5, 40);
+  if (S.bullets.length < 170 + S.level * 24 && S.bullets.length < 900) {
+    // cadência sobe com a tropa e com o andar (sem teto)
+    const bps = Math.max(5, S.count * 0.35 * (1 + 0.08 * (S.level - 1)));
     S.acc += bps * dt;
     while (S.acc >= 1) {
       S.acc -= 1;
@@ -1186,12 +1732,12 @@ function update(dt, api) {
     api.fx.shake(24);
     api.fx.flash('#ffffff', 0.6);
     api.sfx.hit();
-    api.addScore(50);
-    api.win('A torre caiu! +50 de bônus pela vitória.');
+    api.addScore(50 * S.level + Math.round(S.count * 0.5));
+    api.win('Torre derrubada!');
     return;
   }
   // tempo esgotado?
-  if (b.t >= BOSS_TIME) {
+  if (b.t >= S.bossTime) {
     api.fx.shake(10);
     api.fx.flash('#ff2d55', 0.25);
     api.lose('A torre resistiu ao ataque. Junte mais soldados nos portais e tente de novo!');
@@ -1286,8 +1832,10 @@ function drawCrowd(c) {
   c.fillStyle = 'rgba(0,0,0,0.35)';
   c.beginPath(); c.ellipse(S.cx, CY + R * 0.72 + 10, R * 0.95, R * 0.28, 0, 0, 6.2832); c.fill();
   const pop = S.pop;
-  // desenha de trás pra frente (i maior = mais na frente? não: desenha por y)
-  for (let i = n - 1; i >= 0; i--) {
+  // desenha no máximo 520 soldados (só o desenho satura; a contagem e a força da tropa continuam subindo)
+  const shown = Math.min(n, 520);
+  // desenha de trás pra frente
+  for (let i = shown - 1; i >= 0; i--) {
     const ang = i * 2.39996323;
     const r = (4.2 + 5.3 * Math.sqrt(i)) * (1 + pop * 0.12);
     const x = S.cx + Math.cos(ang) * r + Math.sin(S.time * 7 + i * 0.8) * 1.0;
@@ -1391,8 +1939,8 @@ function drawBoss(c) {
 }
 
 function drawHud(c, api) {
-  // ---- barra do topo ----
-  const bx = 34, by = 30, bw = W - 68, bh = 13;
+  // ---- barra do topo (abaixo da faixa do motor #pause/#snd) ----
+  const bx = 34, by = (api.safeTop || 0) + 20, bw = W - 68, bh = 13;
   c.save();
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillStyle = 'rgba(255,255,255,0.10)';
@@ -1406,8 +1954,12 @@ function drawHud(c, api) {
       rr(c, bx, by, Math.max(bh, bw * p), bh, 7); c.fill();
     }
     c.font = '800 12px ui-rounded, system-ui, sans-serif';
-    c.fillStyle = 'rgba(200,210,255,0.75)';
-    c.fillText('CAMINHO ATÉ A TORRE', W / 2, by - 11);
+    const lbl1 = 'ANDAR ' + S.level + ' · CAMINHO ATÉ A TORRE';
+    const w1 = c.measureText(lbl1).width + 18;
+    c.fillStyle = 'rgba(6,9,24,0.78)';
+    rr(c, W / 2 - w1 / 2, by - 20, w1, 18, 9); c.fill();
+    c.fillStyle = 'rgba(215,225,255,0.92)';
+    c.fillText(lbl1, W / 2, by - 11);
   } else if (S.boss && !S.boss.dead) {
     const p = clamp(S.boss.hp / S.boss.max, 0, 1);
     const bg = c.createLinearGradient(bx, 0, bx + bw, 0);
@@ -1415,9 +1967,13 @@ function drawHud(c, api) {
     c.fillStyle = bg;
     rr(c, bx, by, Math.max(bh, bw * p), bh, 7); c.fill();
     c.font = '800 12px ui-rounded, system-ui, sans-serif';
-    const left = Math.max(0, BOSS_TIME - S.boss.t).toFixed(1);
-    c.fillStyle = S.boss.t > BOSS_TIME - 4 ? '#ff8f9e' : 'rgba(255,200,210,0.9)';
-    c.fillText('TORRE · ' + left + 's', W / 2, by - 11);
+    const left = Math.max(0, S.bossTime - S.boss.t).toFixed(1);
+    const lbl2 = 'ANDAR ' + S.level + ' · TORRE ' + left + 's';
+    const w2 = c.measureText(lbl2).width + 18;
+    c.fillStyle = 'rgba(6,9,24,0.78)';
+    rr(c, W / 2 - w2 / 2, by - 20, w2, 18, 9); c.fill();
+    c.fillStyle = S.boss.t > S.bossTime - 4 ? '#ff8f9e' : 'rgba(255,210,220,0.95)';
+    c.fillText(lbl2, W / 2, by - 11);
   }
   c.restore();
 
@@ -1458,6 +2014,15 @@ function draw(c, api) {
   drawBullets(c);
   drawOrbs(c);
   drawHud(c, api);
+}
+
+// gancho de QA: estado do andar para o bot de teste
+if (typeof window !== 'undefined') {
+  window.__multiplica = { S: function () { return S; }, CY: CY, PW: PW, PGAP: PGAP };
+  window.__qa = { describe: function () {
+    return { rows: S.gates.length, total: S.total, cap: S.cap, speed: +S.speed.toFixed(2), spawn: S.spawn, bossHp: S.bossHp, bossTime: +S.bossTime.toFixed(2), fireIv: +S.fireIv.toFixed(3), orbVy: +S.orbVy.toFixed(1),
+      gates: S.gates.map(function (g) { return g.l.t + g.l.v + '|' + g.r.t + g.r.v; }).join(',') };
+  } };
 }
 
 </script>
