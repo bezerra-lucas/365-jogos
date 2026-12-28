@@ -1526,7 +1526,7 @@ var Micro = (function () {
     if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
     var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
     var day = GAME.day || window.__DAY__ || 0;
-    var eyebrow = GAME.eyebrow || (day > 0 ? tr('dayOf', { n: day }) : '');
+    var eyebrow = lookup('eyebrow') || (day > 0 ? tr('dayOf', { n: day }) : '');
     var bestHtml = isEndless
       ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
       : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
@@ -1613,8 +1613,6 @@ var Micro = (function () {
       prepLevel(1);
       if (typeof GAME.reset === 'function') GAME.reset(api);
       if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, 1, lvlRng);
-      var rec0 = acctRecord({ level: 1, score: 0 });
-      if (rec0 && rec0.level > lvlBest) lvlBest = rec0.level;
       if (api.endless) api.endless.best = lvlBest;
     } else if (typeof GAME.reset === 'function') GAME.reset(api);
     syncPauseBtn();
@@ -1653,9 +1651,11 @@ var Micro = (function () {
       // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
       var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
       if (rec && rec.level > lvlBest) lvlBest = rec.level;
-      var newLvlRec = lvl > lvlBestStart;
+      // recorde de andar só vale se subiu além do recorde anterior (ou além do Andar 1) e se ao menos limpou um andar;
+      // e nada com 0 pts celebra (morrer no Andar 1 ou 2 zerado não é "NOVO RECORDE")
+      var newLvlRec = lvl > Math.max(lvlBestStart, 1) && levelsCleared > 0;
       var newPtsRec = score > scoreBestStart && score > 0;
-      newBest = newLvlRec || newPtsRec;
+      newBest = (newLvlRec || newPtsRec) && score > 0;
       if (score > best) { best = score; api.best = best; }
       storeSet('caio365.' + slug() + '.best', best);
       if (api.endless) api.endless.best = lvlBest;
@@ -1836,14 +1836,14 @@ var GAME = (function () {
   var LEFT = 12, RIGHT = 468, CEIL = 76, DANGER_Y = 632;
   var COL0 = 16, COLW = 56, ROW0 = 100, ROWH = 38, BR_W = 52, BR_H = 34;
   var PIVOT_X = 240, PIVOT_Y = 716, HERO_Y = 712, PED_Y = 742;
-  var BALL_R = 7, BALL_SPEED = 820, CAP = 40, MAX_ANGLE = 78 * D2R;
+  var BALL_R = 7, BALL_SPEED = 590, CAP = 40, MAX_ANGLE = 78 * D2R;
   var CORE_C = 3, CORE_X = 184, CORE_TOP_R = 2, CORE_W = 108, CORE_H = 72, CORE_HP = 80;
   var RAYS = [26, 41, 56, 71], RING_BALLS = 8;
   var BANK_DMG = [0, 2, 4];
   var CRIT_CH = [0, 0.20, 0.35];
   var CRIT_PCT = [0, 20, 35];
   var CRACK_DMG = [0, 2, 3];
-  var MAX_BALL_T = 2.4, MAX_WALLS = 5, MAGNET_SPEED = 1600, ABSORB_D = 16, LAUNCH_OFF = 10;
+  var MAX_BALL_T = 2.4, MAX_WALLS = 3, MAGNET_SPEED = 1600, ABSORB_D = 16, LAUNCH_OFF = 10;
   var ENTER_DUR = 0.35, ENTER_DROP = 40, DESC_DUR = 0.14, DESC_DROP = 38;
   var CLEAR_DUR = 0.7, PICK_DUR = 0.3, DIE_DUR = 0.45, WIN_DUR = 0.55, STOMP_DUR = 0.1;
   var MAX_FLOATS = 24;
