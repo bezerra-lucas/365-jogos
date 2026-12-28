@@ -942,7 +942,7 @@ var Micro = (function () {
       scoreLabel: 'pontos', lang: 'Idioma', sound: 'Ligar ou desligar o som',
       siteName: '365 Jogos', pause: 'Pausar',
       lvl: 'ANDAR {n}', lvlBest: '🏆 Recorde: Andar {n}', lvlNone: '🎯 Sem recorde ainda',
-      lvlReached: 'Andar {n}', lvlNext: 'Próximo: Andar {n}', lvlRec: 'Recorde: Andar {n} · {pts} pts',
+      lvlReached: 'Andar {n}', lvlNext: 'Próximo: Andar {n}', lvlRec: '🏆 Recorde: Andar {n} · {pts} pts',
       lvlShort: 'Andar {n}'
     },
     en: {
@@ -953,7 +953,7 @@ var Micro = (function () {
       scoreLabel: 'points', lang: 'Language', sound: 'Turn sound on or off',
       siteName: '365 Games', pause: 'Pause',
       lvl: 'LEVEL {n}', lvlBest: '🏆 Best: Level {n}', lvlNone: '🎯 No best yet',
-      lvlReached: 'Level {n}', lvlNext: 'Next: Level {n}', lvlRec: 'Best: Level {n} · {pts} pts',
+      lvlReached: 'Level {n}', lvlNext: 'Next: Level {n}', lvlRec: '🏆 Best: Level {n} · {pts} pts',
       lvlShort: 'Level {n}'
     },
     es: {
@@ -964,7 +964,7 @@ var Micro = (function () {
       scoreLabel: 'puntos', lang: 'Idioma', sound: 'Activar o desactivar el sonido',
       siteName: '365 Juegos', pause: 'Pausar',
       lvl: 'NIVEL {n}', lvlBest: '🏆 Récord: Nivel {n}', lvlNone: '🎯 Aún sin récord',
-      lvlReached: 'Nivel {n}', lvlNext: 'Siguiente: Nivel {n}', lvlRec: 'Récord: Nivel {n} · {pts} pts',
+      lvlReached: 'Nivel {n}', lvlNext: 'Siguiente: Nivel {n}', lvlRec: '🏆 Récord: Nivel {n} · {pts} pts',
       lvlShort: 'Nivel {n}'
     }
   };
@@ -1528,7 +1528,9 @@ var Micro = (function () {
     var day = GAME.day || window.__DAY__ || 0;
     var eyebrow = lookup('eyebrow') || (day > 0 ? tr('dayOf', { n: day }) : '');
     var bestHtml = isEndless
-      ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
+      ? (lvlBest > 0
+          ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '')
+          : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b> ' + esc(tr('scoreLabel')) : esc(tr('lvlNone'))))
       : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
     var title = lookup('title'), tagline = lookup('tagline');
     ui.innerHTML =
@@ -1554,7 +1556,13 @@ var Micro = (function () {
       // fim de partida endless: andar alcançado em destaque, recorde de andar/pontos, botão de jogar de novo
       var eBest = newBest
         ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
-        : '<div class="best">' + esc(tr('lvlRec', { n: lvlBest, pts: best })) + '</div>';
+        : (lvlBest > 0 && best > 0
+            ? '<div class="best">' + esc(tr('lvlRec', { n: lvlBest, pts: best })) + '</div>'
+            : (lvlBest > 0
+                ? '<div class="best">' + esc(tr('lvlBest', { n: lvlBest })) + '</div>'
+                : (best > 0
+                    ? '<div class="best">' + esc(tr('best')) + ' <b>' + best + '</b> ' + esc(tr('scoreLabel')) + '</div>'
+                    : '<div class="best">' + esc(tr('noBest')) + '</div>')));
       var eMsg = endMsg ? fmtMsg(endMsg) : tr('loseMsg');
       ui.innerHTML =
         '<div class="ov end lose endless">' +
@@ -1574,7 +1582,9 @@ var Micro = (function () {
     }
     var bestHtml = newBest
       ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
-      : '<div class="best">' + esc(tr('best')) + ' <b>' + best + '</b></div>';
+      : (best > 0
+          ? '<div class="best">' + esc(tr('best')) + ' <b>' + best + '</b></div>'
+          : '<div class="best">' + esc(tr('noBest')) + '</div>');
     var emoji = won ? (GAME.winEmoji || '🏆') : (GAME.loseEmoji || '💥');
     var h2 = won ? (lookup('winTitle') || tr('winTitle')) : (lookup('loseTitle') || tr('loseTitle'));
     var msg = endMsg ? fmtMsg(endMsg) : (won ? tr('winMsg') : tr('loseMsg'));
@@ -1649,7 +1659,8 @@ var Micro = (function () {
     syncPauseBtn();
     if (isEndless) {
       // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
-      var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
+      // (derrota sem limpar andar nem pontuar não grava recorde: level/score vão nulos e o Acc só soma a partida)
+      var rec = acctRecord({ level: levelsCleared > 0 ? lvl : null, score: score > 0 ? score : null, run: 1, levels: levelsCleared, points: score });
       if (rec && rec.level > lvlBest) lvlBest = rec.level;
       // recorde de andar só vale se subiu além do recorde anterior (ou além do Andar 1) e se ao menos limpou um andar;
       // e nada com 0 pts celebra (morrer no Andar 1 ou 2 zerado não é "NOVO RECORDE")
@@ -1657,12 +1668,12 @@ var Micro = (function () {
       var newPtsRec = score > scoreBestStart && score > 0;
       newBest = (newLvlRec || newPtsRec) && score > 0;
       if (score > best) { best = score; api.best = best; }
-      storeSet('caio365.' + slug() + '.best', best);
+      if (best > 0) storeSet('caio365.' + slug() + '.best', best); // sem recorde não grava chave legada zerada
       if (api.endless) api.endless.best = lvlBest;
     } else {
-      newBest = score > best;
+      newBest = won && score > best && score > 0;
       if (newBest) { best = score; api.best = best; storeSet('caio365.' + slug() + '.best', best); }
-      acctRecord({ score: score, run: 1, points: score });
+      acctRecord({ score: newBest ? score : null, run: 1, points: score });
     }
     overlayShown = false;
     var delay = GAME.outroDelay == null ? 0.55 : GAME.outroDelay;
