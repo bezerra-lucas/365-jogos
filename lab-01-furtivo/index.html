@@ -1,0 +1,1910 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Furtivo — 365 Jogos</title>
+<meta name="description" content="Stealth de bolso: roube as joias do andar e saia sem ser visto. Os andares não têm fim.">
+<meta name="theme-color" content="#0f380f">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Furtivo">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="365 Jogos">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://bezerra-lucas.github.io/365-jogos/lab-01-furtivo/">
+<meta property="og:title" content="Furtivo — 365 Jogos">
+<meta property="og:description" content="Stealth de bolso: roube as joias do andar e saia sem ser visto. Os andares não têm fim.">
+<meta property="og:image" content="https://bezerra-lucas.github.io/365-jogos/lab-01-furtivo/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Furtivo — 365 Jogos: card com a capa do jogo num celular">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Furtivo — 365 Jogos">
+<meta name="twitter:description" content="Stealth de bolso: roube as joias do andar e saia sem ser visto. Os andares não têm fim.">
+<meta name="twitter:image" content="https://bezerra-lucas.github.io/365-jogos/lab-01-furtivo/og.png">
+<style>
+/* ============================================================
+   365 Jogos — estilo base do micro-jogo (engine)
+   ============================================================ */
+:root { --accent: #ffb347; --bg: #070a16; --ink: #f5f7ff; --muted: #a9b0cc; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #05060c; overflow: hidden; overscroll-behavior: none; }
+body {
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  user-select: none; -webkit-user-select: none;
+}
+#app {
+  position: fixed; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(1200px 800px at 50% 0%, #151b36 0%, #070912 55%, #04050a 100%);
+}
+#stage {
+  position: relative; height: min(100dvh, calc(100vw * 5 / 3)); aspect-ratio: 3 / 5;
+  overflow: hidden; background: var(--bg); box-shadow: 0 30px 80px rgba(0,0,0,.6);
+}
+@media (min-width: 560px) and (min-height: 860px) {
+  #stage { border-radius: 30px; outline: 1px solid rgba(255,255,255,.09); }
+}
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* botões do motor: alvo de toque 44x44 na faixa superior (top 10 + 44 = 54; o jogo reserva api.safeTop = 58) */
+#snd {
+  position: absolute; top: 10px; right: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 20px; cursor: pointer;
+  display: grid; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
+}
+#snd:active { transform: scale(.92); }
+/* pausa visível em qualquer aparelho (toque, mouse e teclado): mesmo alvo 44x44 do som, no canto oposto */
+#pause {
+  position: absolute; top: 10px; left: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 17px; cursor: pointer;
+  display: none; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
+  touch-action: manipulation;
+}
+#pause.show { display: grid; }
+#pause:active { transform: scale(.92); }
+#ui { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+
+.ov {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 28px 24px; text-align: center; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, rgba(18,22,46,.80) 0%, rgba(6,8,16,.95) 100%);
+  backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  animation: fadeIn .22s ease both;
+}
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.95) } to { opacity: 1; transform: none } }
+.ov .card { display: flex; flex-direction: column; align-items: center; max-width: 390px; animation: pop .38s cubic-bezier(.2,.9,.3,1.25) both; }
+.eyebrow {
+  font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent); padding: 6px 12px; border-radius: 999px; margin-bottom: 14px;
+}
+.ov h1 { margin: 0 0 10px; font-size: clamp(36px, 10vw, 50px); line-height: .98; font-weight: 900; letter-spacing: -.03em; text-wrap: balance; }
+.tagline { margin: 0 0 18px; font-size: 16px; line-height: 1.35; color: var(--muted); text-wrap: balance; }
+.howto { list-style: none; margin: 0 0 24px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.howto li {
+  font-size: 14px; font-weight: 700; color: var(--ink); background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.09); padding: 8px 14px; border-radius: 12px;
+}
+.btn {
+  appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 900; font-size: 21px; color: #10121e;
+  background: var(--accent); padding: 15px 36px; border-radius: 999px; touch-action: manipulation;
+  box-shadow: 0 8px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 14px 30px color-mix(in srgb, var(--accent) 35%, transparent);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.btn:active { transform: translateY(5px); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 6px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.best { margin-top: 16px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.best b { color: var(--ink); }
+.top-link {
+  position: absolute; top: 12px; left: 12px; z-index: 2; color: var(--muted); text-decoration: none;
+  font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 999px; background: rgba(255,255,255,.06);
+}
+.top-link:hover { color: #fff; }
+
+.ov.end .big { font-size: 58px; line-height: 1; margin-bottom: 10px; filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)); }
+.ov.end h2 { margin: 0 0 8px; font-size: clamp(30px, 8.4vw, 42px); font-weight: 900; letter-spacing: -.02em; line-height: 1.02; }
+.ov.end .msg { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.4; max-width: 310px; }
+.score { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.score .num { font-size: 68px; font-weight: 900; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.score .lbl { font-size: 14px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
+.ov.end .best { margin: 0 0 22px; }
+.ov.end .best.new { color: var(--accent); font-weight: 900; font-size: 15px; animation: pulse .7s ease infinite alternate; }
+@keyframes pulse { from { transform: scale(1) } to { transform: scale(1.1) } }
+.link { margin-top: 14px; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 700; padding: 6px 10px; }
+.link:hover { color: #fff; }
+.ov.paused h2 { margin: 0 0 18px; font-size: 32px; font-weight: 900; }
+.lang-sw {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3;
+  display: flex; gap: 2px; padding: 3px; border-radius: 999px;
+  background: rgba(10,12,24,.62); border: 1px solid rgba(255,255,255,.10);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.lang-sw button {
+  appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .09em; padding: 0 12px; border-radius: 999px;
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  transition: background .12s ease, color .12s ease, transform .08s ease;
+}
+.lang-sw button:hover { color: var(--ink); }
+.lang-sw button:active { transform: scale(.93); }
+.lang-sw button.on { background: var(--accent); color: #10121e; }
+
+/* modo endless: "ANDAR N" em destaque na tela de fim */
+.ov.end .lvl-lbl { font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.ov.end .lvl-big {
+  font-size: clamp(64px, 19vw, 92px); font-weight: 900; line-height: .92; letter-spacing: -.04em; color: var(--accent);
+  text-shadow: 0 0 34px color-mix(in srgb, var(--accent) 55%, transparent); font-variant-numeric: tabular-nums; margin: 2px 0 10px;
+}
+.ov.end.endless .big { font-size: 40px; margin-bottom: 4px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
+
+:root{--accent:#8bac0f;--bg:#0f380f}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <button id="snd" type="button" aria-label="Ligar ou desligar o som" aria-pressed="true">🔊</button>
+    <button id="pause" type="button" aria-label="Pausar">⏸</button>
+    <div id="ui"></div>
+  </div>
+</div>
+<script>window.__DAY__ = 0;</script>
+<script>window.__SLUG__ = "lab-01-furtivo";</script>
+<script>window.__ASSETS__ = {"crate":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABMUlEQVR42u2ZXQrDIBCEc4NcJY89T67Tq/SOLX0IlcX9M67OFhcklIqdL9MdBbdt1ap+tT/2d4YhAjxfv4EimGpSAconCkD5dDlwnEd1XHO573vNcTtABwKAqwdK274LcE+vuLvrNAPMckAKkyYA+rnVAboe91tSEkI7YIlx2B6oiU/TA5z4bgBaD9Tme3qAii/nQzsgvfkuANp/V5qnrSO9eboOlANc0kzdyLQe0MRLPQfjgFX8UAc8PcBlvGWdqQ5oGQ9xmJN6QIpJ6gBUD1gzHvI4bREPC2AVDwngEQ8HoB3KoAHubFLTAbRNChqgxyY1BUATDw1gPQ5DAkRk/DCAqIwfAhCZ8eEA0RkfCjAi44cARGZ8OEB0xocApL3gSH/F9HeXfOmuWVNfdK9a5a8P7XKitnePQy4AAAAASUVORK5CYII=","door":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAwCAYAAADuFn/PAAABYUlEQVR42u2b4Q3CIBBGu0FX6U/ncR1HcAVHcDeNMWcIASrlgIM+kguxUNL2u5cPqF0WCoVCsVXWy/qyHjNfPwIgAAL8Ot4e4WjdJu25AqTGax0IMKIA23ULhtxcqzZpR4DBBLg/v2N+aolev4sEkAfj1hL+cWsEuA+hZ31aAnpnvgQEQAAeAAEQgAdAQKSW0OoHAQkPcI/FHlqob854eAAE2PWAksw+SgoEQAAeYIYA9wJTAQGVCPBvJhQaAuABnQXIyeBSAvbOVyVABtUiIPQSRYuAf1esJR4QO7+KB/iDaxBQS4DpCNgzSosE5GbqEQ9ouhcEAZN6QK1Z0BQeUHsaWkuAaQkYeR2Qk+mxFW4OGSoeMKoAmivZ0hWyOQFabEWUzHZyyRjKA3ruhkJA5/cBeAAE8D4AD+B/Qef0AI1MP9IfAiDAhgfUzvTU7AgCIAAPgAAI4PsACIAAvg+Qa30DEEXtVKGo6/8AAAAASUVORK5CYII=","gem":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAYCAYAAAC8/X7cAAAAxUlEQVR42u2Xiw2AIAwF2cB13NERXMER3E3TmJqmQUDbp6I0IUSFO6qRTwh/i67vlif5Jj915oIafIo/ztt9ri/DEUmU8rODjzVgID2jeph8k4DyJVwKpMQigvFlZ4ZrgRa9hh8DSwHVFgmUn4JLAZezEig/B48JzkjQ/Pq/wCcSKP3JLsNv4CclsVnCMo2i+O4CvcLDEziS6IXGshKj+bskJ+C2dI3kuySh9ypemzkkv+7dqH5LUuB9HkDyX3Eiawm0AMQKWIUxlQk7it4AAAAASUVORK5CYII=","guard":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAYAAABOzvzpAAABbklEQVR42u2Z0Q3DIAxEvUFWyWfn6TodoSt0hO6WClVEFEE4gs2RNEhWpHz4nc6YABG5xjWu0TKm27T8Dd/B0DgVP07+eKXDSgiV7xOHTx/P9ze2BLSKYPOT066mAq0CqPzY+a2nRU+y+VJyHK1Ea/VZfGjVdT1otSKz+bIFzUUPA3rxBYWiQmoFsfk/gy1gGANyFanpy8PxQyAqwL/T2gky+bKnBzUPKmz+mohpAJO/Jprv8xJGqce0DWDxqzcn7CN51wsJVwnmhUh3fjwNU3FKPgK2FELl74FriqDy3fHSJQqfuU+PhQg2P+l+TwE0fngZEVcg9Q1OgXPvEVFsvpSSh9WoEYB+s9n8YgWQ0DCAxYcrsEdAvGcfkQ9XoDQFU/tzf5ePGMDiq1Wg1QAWX60HcwLQFmDx1VbhvSc0Nt9sCh6FL8gmw/J3dW1+ugGWMwDJr24AWolRjsPdf4+FBoQCe7eC5w9zTdbbgFa9H+0lZCLpCVbfAAAAAElFTkSuQmCC","hero":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAAoCAYAAAA2cfJIAAACHUlEQVR42u2c0W3EIAyGs0FWucfO03U6QlfoCN0tFQ9IlLOxMSYQ+JGsU3I6f475YxJI7jjQ0NDQzO38OC/wN+F//ZxXAEbLt6OBvxA/QFI499krEPDH8lXKuyMJ4A/ic45rDPyH8j3gLQGAP4AfS0qprPQMYlf+9+955ebFpnyTSrMc+Ovz1ZwA8N87XCsADZ/y3VRyAjRacJZut5yBO/NrBFDLVwtAk4QI5YwLwmvcW5WvHQIsfHEI0CZBgvfuhNX56ZlM+bDyc7/mJMQAKGWl+6jgPa6AV+drBSCV9y4CSNUnJYAKorUDduCXBEDxOQHkfJMApCTUlkCP++DV+VNVAAhgXgHccg1QUwpLpc97KnRlPtVRHnxXAVjuQ73nwlflawSQ8qV9LgKQ7o2lmSivhx524HMd1cpvFkCcIqUsOOS+81yO3oHPdVQr31UAuTPKenbAynyNACx8lQBK5YsbS0pWW/7AH8v/twwaV8Q4BdUY+M/gH7nC8gDS8Sb99EwA+OP4bAAUTAuvCQL8sfxiAC0K9EgA+P35ZACWiw/KB/jz8490mpEKwKLA9Pfgz80vKtA6BnmdAeD354slqEWB4M/PxxiMa4DygsMdZwD44/imJ2Tzmau734wBvy//MQmQnqTx4FOMbQRwyxgE/nR81XJl0/yzE7/3+/HSwxYua+6z57+UhO5/UDCYr/G/8vFDABDA3AKYoT1VAH+hyxmbAyH7CgAAAABJRU5ErkJggg==","wall":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAyklEQVR42u2YwQmAMBAE7cBWfFqP7diKPSo+fAgqktyup87jCEK8MCzo5Jq2b+c3VwNAJoBxiitH31OAbuiqV0ffQ4B1U0Q5+pJAygQAAODvAOu6baxd1X1PE4g+RNX3ewlgowAYdVqly9U6/fR33majKtu02WjaBAAAAIAPAWwCdfR8ZZt33i99DrVRlW1a7gMq36+6D2CjACSaTqs03DYbVVmsbS6k+gGSQPoEAAAgAMDlMiXnWWejKosNuQ9E+HzJecgcAADsawF/CHxb9yZZ0QAAAABJRU5ErkJggg=="};</script>
+<script>
+/* 365 Jogos — núcleo da progressão endless + Conta 365.
+   Sem dependências. Roda no navegador (global Endless / Acc) e no Node (module.exports) pros testes. */
+var Endless = (function () {
+  'use strict';
+
+  /* hash(a,b) -> uint32. Determinístico, sem estado. Mesmo (runSeed, andar) = mesmo andar em qualquer aparelho. */
+  function hash(a, b) {
+    var h = ((a >>> 0) ^ Math.imul(((b >>> 0) + 0x9e3779b9) | 0, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  /* rng(seed) -> gerador determinístico (mulberry32). Só ele pode sortear dentro de buildLevel. */
+  function rng(seed) {
+    var a = seed >>> 0;
+    function next() {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    var r = {
+      next: next,
+      /* inteiro em [0, n) */
+      int: function (n) { n = Math.floor(n); return n <= 1 ? 0 : Math.floor(next() * n); },
+      /* float em [a, b) */
+      range: function (lo, hi) { return lo + (hi - lo) * next(); },
+      /* inteiro em [a, b], inclusive nas duas pontas */
+      intRange: function (lo, hi) { lo = Math.ceil(lo); hi = Math.floor(hi); return hi <= lo ? lo : lo + Math.floor(next() * (hi - lo + 1)); },
+      pick: function (arr) { return arr[r.int(arr.length)]; },
+      /* embaralha uma cópia (Fisher-Yates), não mexe no original */
+      shuffle: function (arr) {
+        var out = arr.slice();
+        for (var i = out.length - 1; i > 0; i--) { var j = r.int(i + 1); var t = out[i]; out[i] = out[j]; out[j] = t; }
+        return out;
+      },
+      chance: function (p) { return next() < p; }
+    };
+    return r;
+  }
+
+  /* Dificuldade global D(andar). D(1) = 1, estritamente crescente, sem teto.
+     D(l) = 1 + 0.35(l-1) + 0.06(l-1)^1.35  (refs: l=5 -> 3.26, 10 -> 4.26, 20 -> 12.3, 100 -> 75.3, 1000 -> 1649) */
+  function diff(level) {
+    var l = Math.floor(Number(level)) || 1;
+    if (l < 1) l = 1;
+    var x = l - 1;
+    if (x <= 0) return 1;
+    return 1 + 0.35 * x + 0.06 * Math.pow(x, 1.35);
+  }
+
+  /* Padrões/peças desbloqueiam em degraus triangulares: 1, 2, 4, 7, 11, 16, 22, ... */
+  function unlockAt(i) { i = Math.max(0, Math.floor(i) || 0); return 1 + (i * (i + 1)) / 2; }
+
+  /* Quantos padrões estão liberados no andar: 0..n */
+  function unlocked(level, n) {
+    var l = Math.floor(Number(level)) || 1, c = 0;
+    for (var i = 0; i < n; i++) if (l >= unlockAt(i)) c++;
+    return c;
+  }
+
+  return { hash: hash, rng: rng, diff: diff, unlockAt: unlockAt, unlocked: unlocked };
+})();
+
+/* Conta 365 — primeiro local (localStorage), com código de exportar/importar pra levar o progresso entre aparelhos.
+   Chaves: caio365.account.v1  e  caio365.progress.v1.<accId> */
+var Acc = (function () {
+  'use strict';
+  var ACCOUNT_KEY = 'caio365.account.v1';
+  var PROG_PREFIX = 'caio365.progress.v1.';
+  var AVATARS = ['🎮', '👾', '🕹️', '🚀', '🦊', '🐙', '⭐', '🔥', '🧩', '🌀'];
+  var CODE_PREFIX = 'C365.';
+  var NAME_MAX = 24;
+  var listeners = [];
+
+  function now() { return Date.now(); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function num(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+
+  function randId() {
+    var s = '';
+    for (var i = 0; i < 8; i++) s += Math.floor(Math.random() * 36).toString(36);
+    return s;
+  }
+
+  function b64enc(str) {
+    var bytes = unescape(encodeURIComponent(str));
+    return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64dec(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+
+  function sanitizeName(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX); }
+
+  function blankAccount() {
+    return { id: randId(), name: '', avatar: AVATARS[0], createdAt: now() };
+  }
+
+  function load() {
+    var raw = lsGet(ACCOUNT_KEY), a = null;
+    try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
+    if (!isObj(a) || typeof a.id !== 'string' || !a.id) { a = blankAccount(); lsSet(ACCOUNT_KEY, JSON.stringify(a)); return a; }
+    a.name = sanitizeName(a.name);
+    if (AVATARS.indexOf(a.avatar) < 0) a.avatar = AVATARS[0];
+    if (!a.createdAt) a.createdAt = now();
+    return a;
+  }
+
+  function save(acc) { lsSet(ACCOUNT_KEY, JSON.stringify(acc)); return acc; }
+
+  function readProgress(accId) {
+    var raw = lsGet(PROG_PREFIX + accId), p = null;
+    try { p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    return isObj(p) ? p : {};
+  }
+
+  function progress() { return readProgress(load().id); }
+
+  function blankEntry() { return { level: 0, score: 0, runs: 0, totalLevels: 0, totalScore: 0, firstAt: 0, lastAt: 0 }; }
+
+  function normEntry(e) {
+    var o = blankEntry();
+    if (!isObj(e)) return o;
+    o.level = num(e.level); o.score = num(e.score); o.runs = num(e.runs);
+    o.totalLevels = num(e.totalLevels); o.totalScore = num(e.totalScore);
+    o.firstAt = num(e.firstAt); o.lastAt = num(e.lastAt);
+    return o;
+  }
+
+  /* Recorde antigo do motor (caio365.<slug>.best) vira o score da conta quando o progresso ainda está vazio. */
+  function legacyEntry(slug) {
+    var best = num(lsGet('caio365.' + slug + '.best'));
+    if (!best) return null;
+    var e = blankEntry(); e.score = best; e.firstAt = e.lastAt = now();
+    return e;
+  }
+
+  function notify(slug) {
+    var prog = progress();
+    for (var i = 0; i < listeners.length; i++) { try { listeners[i](prog, slug || ''); } catch (e) {} }
+    try {
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'caio365:progress', slug: slug || '' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  /* Progresso de um jogo (migra o recorde antigo na primeira leitura). */
+  function progressFor(slug) {
+    var acc = load(), all = readProgress(acc.id);
+    if (all[slug]) { all[slug] = normEntry(all[slug]); return all[slug]; }
+    var mig = legacyEntry(slug);
+    if (mig) { all[slug] = mig; lsSet(PROG_PREFIX + acc.id, JSON.stringify(all)); return mig; }
+    return null;
+  }
+
+  /* Grava o resultado. level e score são recordes (ficam o maior); run/levels/points são incrementos. */
+  function record(slug, p) {
+    if (!slug) return null;
+    p = p || {};
+    var acc = load(), all = readProgress(acc.id);
+    var cur = all[slug] ? normEntry(all[slug]) : (legacyEntry(slug) || blankEntry());
+    if (p.level != null) cur.level = Math.max(cur.level, num(p.level));
+    if (p.score != null) cur.score = Math.max(cur.score, num(p.score));
+    if (p.run) cur.runs += 1;
+    if (p.levels) cur.totalLevels += num(p.levels);
+    if (p.points) cur.totalScore += num(p.points);
+    cur.lastAt = now(); if (!cur.firstAt) cur.firstAt = cur.lastAt;
+    all[slug] = cur;
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify(slug);
+    return cur;
+  }
+
+  function setName(name) { var a = load(); a.name = sanitizeName(name); save(a); notify(''); return a; }
+  function setAvatar(av) { var a = load(); if (AVATARS.indexOf(av) >= 0) { a.avatar = av; save(a); notify(''); } return a; }
+  function resetAccount() { var a = load(); a.name = ''; a.avatar = AVATARS[0]; save(a); notify(''); return a; }
+
+  function clearProgress() {
+    var acc = load();
+    lsDel(PROG_PREFIX + acc.id);
+    // recordes antigos do motor (caio365.<slug>.best) também saem, senão voltariam na próxima migração
+    try {
+      var kill = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && /^caio365\.(.+)\.best$/.test(k)) kill.push(k);
+      }
+      for (var j = 0; j < kill.length; j++) lsDel(kill[j]);
+    } catch (e) {}
+    notify('');
+  }
+
+  function totals(prog) {
+    prog = prog || progress();
+    var t = { games: 0, runs: 0, levels: 0, best: 0, points: 0 };
+    for (var slug in prog) {
+      if (!Object.prototype.hasOwnProperty.call(prog, slug)) continue;
+      var e = normEntry(prog[slug]);
+      if (!e.runs && !e.level && !e.score && !e.totalLevels) continue;
+      t.games++; t.runs += e.runs; t.levels += e.totalLevels; t.points += e.totalScore;
+      if (e.level > t.best) t.best = e.level;
+    }
+    return t;
+  }
+
+  function tag(acc) { acc = acc || load(); return '#' + acc.id.slice(0, 4).toUpperCase(); }
+
+  function exportCode() {
+    var a = load(), prog = progress(), clean = {};
+    for (var slug in prog) { if (Object.prototype.hasOwnProperty.call(prog, slug)) clean[slug] = normEntry(prog[slug]); }
+    return CODE_PREFIX + b64enc(JSON.stringify({ v: 1, name: a.name, avatar: a.avatar, progress: clean }));
+  }
+
+  /* Importa um código: junta com o progresso atual ficando o maior valor em cada campo (pode repetir sem inflar). */
+  function importCode(code) {
+    code = String(code == null ? '' : code).replace(/\s+/g, '');
+    if (code.indexOf(CODE_PREFIX) !== 0) return { ok: false, err: 'prefix' };
+    var p;
+    try { p = JSON.parse(b64dec(code.slice(CODE_PREFIX.length))); } catch (e) { return { ok: false, err: 'decode' }; }
+    if (!isObj(p) || !isObj(p.progress)) return { ok: false, err: 'format' };
+    var acc = load();
+    if (!acc.name && typeof p.name === 'string') acc.name = sanitizeName(p.name);
+    if ((!acc.avatar || acc.avatar === AVATARS[0]) && AVATARS.indexOf(p.avatar) >= 0) acc.avatar = p.avatar;
+    save(acc);
+    var all = readProgress(acc.id), n = 0;
+    for (var slug in p.progress) {
+      if (!Object.prototype.hasOwnProperty.call(p.progress, slug)) continue;
+      var e = normEntry(p.progress[slug]), cur = all[slug] ? normEntry(all[slug]) : blankEntry();
+      cur.level = Math.max(cur.level, e.level);
+      cur.score = Math.max(cur.score, e.score);
+      cur.runs = Math.max(cur.runs, e.runs);
+      cur.totalLevels = Math.max(cur.totalLevels, e.totalLevels);
+      cur.totalScore = Math.max(cur.totalScore, e.totalScore);
+      cur.firstAt = cur.firstAt && e.firstAt ? Math.min(cur.firstAt, e.firstAt) : (cur.firstAt || e.firstAt);
+      cur.lastAt = Math.max(cur.lastAt, e.lastAt);
+      all[slug] = cur; n++;
+    }
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify('');
+    return { ok: true, games: n };
+  }
+
+  function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+
+  return {
+    ACCOUNT_KEY: ACCOUNT_KEY, PROG_PREFIX: PROG_PREFIX, AVATARS: AVATARS, CODE_PREFIX: CODE_PREFIX, NAME_MAX: NAME_MAX,
+    load: load, setName: setName, setAvatar: setAvatar, resetAccount: resetAccount, tag: tag,
+    progress: progress, progressFor: progressFor, record: record, clearProgress: clearProgress, totals: totals,
+    exportCode: exportCode, importCode: importCode, onChange: onChange
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { Endless: Endless, Acc: Acc };
+
+/* ============================================================
+   Micro engine — 365 Jogos (Caio)
+   Um mini-motor para micro-jogos hiper-casuais de 1 a 3 minutos.
+   O jogo define `const GAME = { ... }` e o shell chama Micro.boot(GAME).
+   O motor cuida de: canvas responsivo (480×800 lógicos), loop, input
+   (toque/mouse/teclado), áudio sintetizado (WebAudio), partículas,
+   screen shake, flash, recorde (localStorage), telas de título/fim/pausa.
+   ============================================================ */
+var Micro = (function () {
+  'use strict';
+
+  var W = 480, H = 800;
+  var GAME = null;
+  var canvas, ctx, ui, sndBtn, pauseBtn;
+  var dpr = 1;
+  var state = 'title';            // title | playing | paused | won | lost
+  var elapsed = 0, last = 0, frameNo = 0;
+  var score = 0, best = 0, newBest = false;
+  var endReason = '', endMsg = '', endAt = 0, overlayShown = false;
+  // modo endless (GAME.endless + GAME.buildLevel): andar sem teto, semente por (runSeed, andar), Conta 365
+  var isEndless = false, lvl = 1, runSeed = 0, lvlSeed = 0, lvlRng = null, lvlD = 1;
+  var lvlBest = 0, lvlBestStart = 0, scoreBestStart = 0, levelsCleared = 0;
+  var bannerT = 0, bannerTitle = '', bannerSub = '', BANNER_DUR = 0.9, runCounter = 0;
+  // endMsg normalizado: { key, vars } (texto do jogo, traduzido na hora de mostrar) ou { raw, vars }
+  function normMsg(msg, vars) {
+    if (!msg) return '';
+    if (typeof msg === 'string') {
+      if (hasI18n() && lookup(msg) != null) return { key: msg, vars: vars || null };
+      // rede de segurança: jogo passou o texto JÁ traduzido (api.t('winMsg', {...})) em vez da chave —
+      // recupera chave + variáveis para o overlay continuar traduzindo na troca de idioma ao vivo
+      var rec = hasI18n() ? recoverMsg(msg, vars) : null;
+      if (rec) return rec;
+      return { raw: msg, vars: vars || null };
+    }
+    return msg;
+  }
+  function recoverMsg(str, vars) {
+    var dict = GAME && GAME.i18n, langs = Object.keys(dict), seen = {}, i, k, p;
+    for (i = 0; i < langs.length; i++) {
+      var d = dict[langs[i]];
+      if (!d || typeof d !== 'object') continue;
+      for (k in d) {
+        if (seen[k] || typeof d[k] !== 'string') continue;
+        seen[k] = 1;
+        var tpl = d[k];
+        if (tpl.indexOf('{') < 0) { if (tpl === str) return { key: k, vars: vars || null }; continue; }
+        var parts = tpl.split(/\{(\w+)\}/), names = [], re = '';
+        for (p = 0; p < parts.length; p++) {
+          if (p % 2 === 0) re += parts[p].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          else { names.push(parts[p]); re += '(.+?)'; }
+        }
+        var m = new RegExp('^' + re + '$').exec(str);
+        if (m) {
+          var v = {};
+          for (p = 0; p < names.length; p++) v[names[p]] = m[p + 1];
+          if (vars) for (k in vars) v[k] = vars[k];
+          return { key: k, vars: v };
+        }
+      }
+    }
+    return null;
+  }
+  function fmtMsg(m) { return m.key ? t(m.key, m.vars) : subst(m.raw || '', m.vars); }
+  var prevAct = false;
+
+  // ---------- helpers ----------
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function rand(a, b) { if (b === undefined) { b = a; a = 0; } return a + Math.random() * (b - a); }
+  function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function chance(p) { return Math.random() < p; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  window.clamp = clamp; window.lerp = lerp; window.rand = rand; window.randInt = randInt;
+  window.pick = pick; window.chance = chance;
+  // ponteiro grosso (toque) x fino (mouse/trackpad/caneta): escolhe o texto de controle certo.
+  // Só é "toque" quando (pointer: coarse) casa; navegador sem apontador (headless/desktop sem mouse
+  // detectado) não casa com nada e cai no padrão desktop (fine).
+  function isFinePointer() {
+    try { return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return true; }
+  }
+
+  function storeGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function storeSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* sem storage */ } }
+
+  // ---------- i18n ----------
+  var LANGS = ['pt-BR', 'en', 'es'];
+  var LANG_LABEL = { 'pt-BR': 'PT', en: 'EN', es: 'ES' };
+  var UI = {
+    'pt-BR': {
+      play: '▶ Jogar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jogar de novo',
+      newBest: '★ NOVO RECORDE!', best: '🏆 Recorde:', noBest: '🎯 Sem recorde ainda',
+      dayOf: 'Dia {n} de 365', allGames: '← todos os jogos', seeAll: 'Ver todos os jogos',
+      winTitle: 'Você conseguiu!', loseTitle: 'Fim de jogo', winMsg: 'Missão cumprida!', loseMsg: 'Não foi dessa vez.',
+      scoreLabel: 'pontos', lang: 'Idioma', sound: 'Ligar ou desligar o som',
+      siteName: '365 Jogos', pause: 'Pausar',
+      lvl: 'ANDAR {n}', lvlBest: '🏆 Recorde: Andar {n}', lvlNone: '🎯 Sem recorde ainda',
+      lvlReached: 'Andar {n}', lvlNext: 'Próximo: Andar {n}', lvlRec: 'Recorde: Andar {n} · {pts} pts',
+      lvlShort: 'Andar {n}'
+    },
+    en: {
+      play: '▶ Play', paused: 'Paused', resume: '▶ Resume', again: '↻ Play again',
+      newBest: '★ NEW BEST!', best: '🏆 Best:', noBest: '🎯 No best yet',
+      dayOf: 'Day {n} of 365', allGames: '← all games', seeAll: 'See all games',
+      winTitle: 'You did it!', loseTitle: 'Game over', winMsg: 'Mission accomplished!', loseMsg: 'Not this time.',
+      scoreLabel: 'points', lang: 'Language', sound: 'Turn sound on or off',
+      siteName: '365 Games', pause: 'Pause',
+      lvl: 'LEVEL {n}', lvlBest: '🏆 Best: Level {n}', lvlNone: '🎯 No best yet',
+      lvlReached: 'Level {n}', lvlNext: 'Next: Level {n}', lvlRec: 'Best: Level {n} · {pts} pts',
+      lvlShort: 'Level {n}'
+    },
+    es: {
+      play: '▶ Jugar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jugar de nuevo',
+      newBest: '★ ¡NUEVO RÉCORD!', best: '🏆 Récord:', noBest: '🎯 Aún sin récord',
+      dayOf: 'Día {n} de 365', allGames: '← todos los juegos', seeAll: 'Ver todos los juegos',
+      winTitle: '¡Lo lograste!', loseTitle: 'Fin del juego', winMsg: '¡Misión cumplida!', loseMsg: 'No fue esta vez.',
+      scoreLabel: 'puntos', lang: 'Idioma', sound: 'Activar o desactivar el sonido',
+      siteName: '365 Juegos', pause: 'Pausar',
+      lvl: 'NIVEL {n}', lvlBest: '🏆 Récord: Nivel {n}', lvlNone: '🎯 Aún sin récord',
+      lvlReached: 'Nivel {n}', lvlNext: 'Siguiente: Nivel {n}', lvlRec: 'Récord: Nivel {n} · {pts} pts',
+      lvlShort: 'Nivel {n}'
+    }
+  };
+  function normLang(s) {
+    s = String(s || '').toLowerCase();
+    if (s.indexOf('pt') === 0) return 'pt-BR';
+    if (s.indexOf('es') === 0) return 'es';
+    if (s === 'en' || s.indexOf('en-') === 0 || s.indexOf('en_') === 0) return 'en';
+    return '';
+  }
+  function detectLang() {
+    try {
+      var m = /[?&]lang=([^&#]*)/.exec(window.location.search || '');
+      if (m) {
+        var q = normLang(decodeURIComponent(m[1].replace(/\+/g, ' ')));
+        if (q) return q;
+      }
+    } catch (e) {}
+    var st = normLang(storeGet('caio365.lang', ''));
+    if (st) return st;
+    var nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    return normLang(nav) || 'en';
+  }
+  function hasI18n() {
+    return !!(GAME && GAME.i18n && typeof GAME.i18n === 'object' && !Array.isArray(GAME.i18n) && Object.keys(GAME.i18n).length);
+  }
+  // valor traduzido do jogo: GAME.i18n[lang] → en → pt-BR → campo direto de GAME (jogos legados)
+  function lookup(key) {
+    var dict = GAME && GAME.i18n, v;
+    if (dict && typeof dict === 'object') {
+      var l = dict[api.lang], en = dict.en, pt = dict['pt-BR'];
+      if (l && l[key] != null) v = l[key];
+      else if (en && en[key] != null) v = en[key];
+      else if (pt && pt[key] != null) v = pt[key];
+    }
+    if (v == null && GAME && GAME[key] != null) v = GAME[key];
+    return v;
+  }
+  function subst(s, vars) {
+    if (typeof s !== 'string' || !vars) return s;
+    return s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? String(vars[k]) : m; });
+  }
+  function t(key, vars) {
+    var v = lookup(key);
+    if (v == null) v = key;
+    return subst(v, vars);
+  }
+  // texto do shell (botões, pausa, fim) no idioma atual
+  function tr(key, vars) {
+    var d = UI[api.lang], p = UI['pt-BR'];
+    var s = d && d[key] != null ? d[key] : p[key];
+    return subst(s, vars);
+  }
+  function langSwitchHtml() {
+    if (!hasI18n()) return '';
+    var b = '';
+    for (var i = 0; i < LANGS.length; i++) {
+      var l = LANGS[i], on = l === api.lang;
+      b += '<button type="button" data-lang="' + l + '"' + (on ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + LANG_LABEL[l] + '</button>';
+    }
+    return '<div class="lang-sw" role="group" aria-label="' + esc(tr('lang')) + '">' + b + '</div>';
+  }
+  function applyDocLang() {
+    try {
+      document.documentElement.lang = api.lang;
+      var tt = lookup('title');
+      if (tt) {
+        document.title = tt + ' — ' + tr('siteName');
+        var md = document.querySelector('meta[name="description"]');
+        var tg = lookup('tagline');
+        if (md && tg) md.setAttribute('content', tg);
+      }
+      if (sndBtn) sndBtn.setAttribute('aria-label', tr('sound'));
+      if (pauseBtn) pauseBtn.setAttribute('aria-label', tr('pause'));
+    } catch (e) {}
+  }
+
+  // ---------- áudio sintetizado ----------
+  var Sfx = {
+    ctx: null, master: null, on: true,
+    init: function () {
+      if (this.ctx) return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.85;
+        this.master.connect(this.ctx.destination);
+      } catch (e) { this.ctx = null; }
+    },
+    resume: function () {
+      this.init();
+      if (this.ctx && this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) {} }
+    },
+    tone: function (freq, dur, opt) {
+      if (!this.on) return; this.resume(); if (!this.ctx) return;
+      opt = opt || {};
+      var c = this.ctx, t0 = c.currentTime + (opt.delay || 0);
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = opt.type || 'square';
+      o.frequency.setValueAtTime(freq, t0);
+      if (opt.slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * opt.slide), t0 + dur);
+      var vol = opt.vol == null ? 0.12 : opt.vol;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(this.master);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    },
+    noise: function (dur, opt) {
+      if (!this.on) return; this.resume(); if (!this.ctx) return;
+      opt = opt || {};
+      var c = this.ctx, t0 = c.currentTime + (opt.delay || 0);
+      var len = Math.max(1, Math.floor(c.sampleRate * dur));
+      var buf = c.createBuffer(1, len, c.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var src = c.createBufferSource(); src.buffer = buf;
+      var f = c.createBiquadFilter(); f.type = opt.filterType || 'lowpass'; f.frequency.value = opt.filter || 1200;
+      var g = c.createGain();
+      var vol = opt.vol == null ? 0.15 : opt.vol;
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(f); f.connect(g); g.connect(this.master);
+      src.start(t0); src.stop(t0 + dur + 0.03);
+    },
+    // sons prontos
+    click: function () { this.tone(560, 0.06, { type: 'triangle', vol: 0.1 }); },
+    pick: function () { this.tone(880, 0.07, { type: 'triangle', vol: 0.13 }); this.tone(1320, 0.11, { type: 'triangle', vol: 0.11, delay: 0.055 }); },
+    jump: function () { this.tone(300, 0.12, { type: 'square', vol: 0.09, slide: 2.4 }); },
+    hit: function () { this.noise(0.22, { vol: 0.22, filter: 700 }); this.tone(150, 0.22, { type: 'sawtooth', vol: 0.14, slide: 0.4 }); },
+    win: function () {
+      var n = [523, 659, 784, 1047];
+      for (var i = 0; i < n.length; i++) this.tone(n[i], 0.2, { type: 'triangle', vol: 0.14, delay: i * 0.09 });
+      this.tone(1319, 0.4, { type: 'triangle', vol: 0.12, delay: 0.38 });
+    },
+    levelUp: function () {
+      this.tone(659, 0.1, { type: 'triangle', vol: 0.13 });
+      this.tone(988, 0.16, { type: 'triangle', vol: 0.13, delay: 0.08 });
+      this.tone(1319, 0.14, { type: 'triangle', vol: 0.09, delay: 0.16 });
+    },
+    lose: function () {
+      var n = [392, 330, 262, 196];
+      for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, { type: 'sawtooth', vol: 0.08, delay: i * 0.1 });
+    }
+  };
+
+  // ---------- partículas / efeitos ----------
+  var particles = [], floats = [];
+  var fx = {
+    shakeAmt: 0, flashColor: '#fff', flashAlpha: 0,
+    shake: function (a) { this.shakeAmt = Math.max(this.shakeAmt, a); },
+    flash: function (color, alpha) { this.flashColor = color || '#fff'; this.flashAlpha = Math.max(this.flashAlpha, alpha == null ? 0.5 : alpha); },
+    burst: function (x, y, o) {
+      o = o || {};
+      var n = o.count == null ? 12 : o.count;
+      // cor: aceita `color` ou o alias `colors` (array ou string); nunca fica sem cor
+      var cIn = o.color != null ? o.color : o.colors;
+      var colors = Array.isArray(cIn) ? cIn : [cIn || '#ffffff'];
+      if (!colors.length) colors = ['#ffffff'];
+      var baseSpeed = o.speed == null ? 80 : o.speed;
+      for (var i = 0; i < n; i++) {
+        var spread = o.spread == null ? Math.PI * 2 : o.spread;
+        var ang = o.angle != null ? o.angle + rand(-spread / 2, spread / 2) : rand(0, Math.PI * 2);
+        var sp = rand(o.speedMin == null ? baseSpeed : o.speedMin, o.speedMax == null ? baseSpeed * 1.6 : o.speedMax);
+        var life = rand(o.lifeMin == null ? (o.life == null ? 0.5 : o.life) * 0.6 : o.lifeMin, o.lifeMax == null ? (o.life == null ? 0.5 : o.life) * 1.2 : o.lifeMax);
+        particles.push({
+          x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+          life: life, maxLife: life, size: o.size == null ? 4 : o.size,
+          color: pick(colors), grav: o.gravity == null ? 0 : o.gravity, drag: o.drag == null ? 0.97 : o.drag,
+          shape: o.shape || 'circle', rot: rand(0, 6.28), vr: rand(-8, 8)
+        });
+      }
+      if (particles.length > 700) particles.splice(0, particles.length - 700);
+    },
+    float: function (x, y, text, opt) {
+      opt = opt || {};
+      floats.push({
+        x: x, y: y, text: String(text), color: opt.color || '#ffffff', size: opt.size || 24,
+        life: opt.life || 0.8, maxLife: opt.life || 0.8, vy: opt.vy == null ? -70 : opt.vy
+      });
+    },
+    clear: function () { particles.length = 0; floats.length = 0; this.shakeAmt = 0; this.flashAlpha = 0; }
+  };
+
+  function updateFx(dt) {
+    fx.shakeAmt *= Math.exp(-9 * dt);
+    if (fx.shakeAmt < 0.15) fx.shakeAmt = 0;
+    fx.flashAlpha = Math.max(0, fx.flashAlpha - dt * 2.2);
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.vy += p.grav * dt;
+      var drag = Math.pow(p.drag, dt * 60);
+      p.vx *= drag; p.vy *= drag;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    }
+    for (var j = floats.length - 1; j >= 0; j--) {
+      var f = floats[j];
+      f.life -= dt;
+      if (f.life <= 0) { floats.splice(j, 1); continue; }
+      f.y += f.vy * dt;
+      f.vy *= Math.pow(0.9, dt * 60);
+    }
+  }
+
+  function drawFx(c) {
+    var i, p, f, a;
+    for (i = 0; i < particles.length; i++) {
+      p = particles[i];
+      a = clamp(p.life / p.maxLife, 0, 1);
+      c.globalAlpha = a;
+      c.fillStyle = p.color;
+      if (p.shape === 'square') {
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillRect(-p.size / 2, -p.size / 2, p.size, p.size); c.restore();
+      } else if (p.shape === 'spark') {
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillRect(-p.size * 1.4, -p.size * 0.25, p.size * 2.8, p.size * 0.5); c.restore();
+      } else {
+        c.beginPath(); c.arc(p.x, p.y, Math.max(0.5, p.size * (0.4 + 0.6 * a)), 0, 6.2832); c.fill();
+      }
+    }
+    c.globalAlpha = 1;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (i = 0; i < floats.length; i++) {
+      f = floats[i];
+      a = Math.min(1, f.life / (f.maxLife * 0.45));
+      var pop = 1 + Math.max(0, (f.life - f.maxLife + 0.12) / 0.12) * 0.5;
+      c.globalAlpha = a;
+      c.font = '900 ' + Math.round(f.size * pop) + 'px ui-rounded, system-ui, sans-serif';
+      c.lineWidth = Math.max(3, f.size * 0.18); c.strokeStyle = 'rgba(5,8,20,0.85)'; c.lineJoin = 'round';
+      c.strokeText(f.text, f.x, f.y);
+      c.fillStyle = f.color; c.fillText(f.text, f.x, f.y);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // ---------- input ----------
+  var keysDown = Object.create(null);
+  var keysJust = Object.create(null);
+  var ptr = { held: false, id: null, x: W / 2, y: H / 2, sx: W / 2, sy: H / 2, downJust: false, upJust: false, swipe: null };
+  var input = {
+    held: false, pressed: false, confirm: false, released: false, tap: null,
+    down: { left: false, right: false, up: false, down: false },
+    dirPressed: { left: false, right: false, up: false, down: false },
+    pointer: { x: W / 2, y: H / 2, px: W / 2, py: H / 2, dx: 0, dy: 0, held: false, startX: W / 2, startY: H / 2 },
+    swipe: null, keys: keysDown
+  };
+  var DIR_KEYS = {
+    left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
+    up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS']
+  };
+  var ACTION_KEYS = ['Space', 'Enter', 'NumpadEnter'];
+  var GAME_CODES = { Space: 1, Enter: 1, NumpadEnter: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1 };
+
+  function mapPointer(e) {
+    var r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / Math.max(1, r.width) * W, y: (e.clientY - r.top) / Math.max(1, r.height) * H };
+  }
+  function onPointerDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    Sfx.resume();
+    var p = mapPointer(e);
+    ptr.held = true; ptr.id = e.pointerId;
+    ptr.x = p.x; ptr.y = p.y; ptr.sx = p.x; ptr.sy = p.y;
+    ptr.downJust = true;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    if (e.cancelable) e.preventDefault();
+  }
+  function onPointerMove(e) {
+    if (ptr.held) {
+      if (e.pointerId !== ptr.id) return;
+      var p = mapPointer(e);
+      ptr.x = p.x; ptr.y = p.y;
+      return;
+    }
+    // hover sem clique (mouse/caneta): atualiza a posição do ponteiro para menus e cartas
+    if (e.pointerType === 'touch') return;
+    var q = mapPointer(e);
+    ptr.x = clamp(q.x, 0, W); ptr.y = clamp(q.y, 0, H);
+    ptr.sx = ptr.x; ptr.sy = ptr.y;
+  }
+  function onPointerUp(e) {
+    if (!ptr.held || (e.pointerId !== undefined && ptr.id !== null && e.pointerId !== ptr.id)) return;
+    ptr.held = false; ptr.id = null; ptr.upJust = true;
+    var dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy;
+    if (Math.abs(dx) > 28 || Math.abs(dy) > 28) {
+      ptr.swipe = { x: dx > 28 ? 1 : dx < -28 ? -1 : 0, y: dy > 28 ? 1 : dy < -28 ? -1 : 0 };
+    }
+  }
+  function onKeyDown(e) {
+    if (GAME_CODES[e.code] && e.cancelable) e.preventDefault();
+    if (e.repeat) return;
+    keysDown[e.code] = true; keysJust[e.code] = true;
+    Sfx.resume();
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.cancelable) e.preventDefault();
+      if (state === 'playing') pause();
+      else if (state === 'paused') resume();
+      return;
+    }
+    if (ACTION_KEYS.indexOf(e.code) >= 0) {
+      if (state === 'title') { e.preventDefault(); startRun(); }
+      else if ((state === 'won' || state === 'lost') && overlayShown) { e.preventDefault(); startRun(); }
+      else if (state === 'paused' && overlayShown) { e.preventDefault(); resume(); }
+    }
+  }
+  function onKeyUp(e) { keysDown[e.code] = false; }
+
+  function beginFrame() {
+    var k = keysDown;
+    var pdown = ptr.held;
+    var actNow = pdown || !!k.Space || !!k.ArrowUp || !!k.KeyW || !!k.Enter || !!k.NumpadEnter;
+    input.held = pdown || !!k.Space || !!k.ArrowUp || !!k.KeyW;
+    input.pressed = ptr.downJust || !!keysJust.Space || !!keysJust.ArrowUp || !!keysJust.KeyW || !!keysJust.Enter || !!keysJust.NumpadEnter;
+    // confirmação de menu/carta: só Espaço/Enter/clique — W e ↑ são direção de movimento
+    input.confirm = ptr.downJust || !!keysJust.Space || !!keysJust.Enter || !!keysJust.NumpadEnter;
+    input.released = prevAct && !actNow;
+    prevAct = actNow;
+    input.tap = ptr.downJust ? { x: ptr.x, y: ptr.y } : null;
+
+    var dirs = { left: false, right: false, up: false, down: false };
+    for (var d in DIR_KEYS) {
+      for (var i = 0; i < DIR_KEYS[d].length; i++) if (k[DIR_KEYS[d][i]]) dirs[d] = true;
+    }
+    if (ptr.held) {
+      var dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy;
+      if (dx < -22) dirs.left = true; else if (dx > 22) dirs.right = true;
+      if (dy < -22) dirs.up = true; else if (dy > 22) dirs.down = true;
+    }
+    for (var dd in dirs) {
+      input.dirPressed[dd] = dirs[dd] && !input.down[dd];
+      input.down[dd] = dirs[dd];
+    }
+    var p = input.pointer;
+    p.px = p.x; p.py = p.y;
+    p.x = ptr.x; p.y = ptr.y;
+    p.dx = p.x - p.px; p.dy = p.y - p.py;
+    p.held = ptr.held; p.startX = ptr.sx; p.startY = ptr.sy;
+    input.swipe = ptr.swipe ? { x: ptr.swipe.x, y: ptr.swipe.y } : null;
+  }
+
+  function clearEdges() {
+    keysJust = Object.create(null);
+    ptr.downJust = false; ptr.upJust = false; ptr.swipe = null;
+  }
+
+  // ---------- API exposta para o jogo ----------
+  var api = {
+    W: W, H: H, w: W, h: H,
+    id: 'jogo', state: 'title', score: 0, best: 0, lang: 'pt-BR', time: 0, frame: 0,
+    t: t,
+    input: input, sfx: Sfx, fx: fx,
+    rand: rand, randInt: randInt, pick: pick, chance: chance, clamp: clamp, lerp: lerp,
+    storage: { get: storeGet, set: storeSet },
+    // faixa superior (px lógicos) ocupada por #pause e #snd (44px em top:10 + 4px de folga):
+    // o HUD do jogo desenha a partir daqui (nada de HUD por baixo dos botões do motor)
+    safeTop: 58,
+    pointer: isFinePointer() ? 'fine' : 'coarse',
+    // placar só muda durante a partida: depois de win/lose o resultado e o recorde ficam congelados
+    setScore: function (n) { if (state !== 'playing') return; score = Math.max(0, Math.round(n) || 0); api.score = score; },
+    addScore: function (n) { if (state !== 'playing') return; var d = Math.round(n) || 0; if (!d) return; score = Math.max(0, score + d); api.score = score; },
+    // endless: win() = andar limpo (avança para o próximo); lose() encerra a partida. Legado: win() encerra como vitória.
+    win: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; if (isEndless) doNextLevel(msg, vars); else doEnd(true, msg, vars); },
+    lose: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; doEnd(false, msg, vars); },
+    pause: pause,
+    endless: null,
+    img: imgRec,
+    spr: drawSpr,
+    assetsReady: true
+  };
+
+  // ---------- sprites (assets embutidos pelo build como data URI) ----------
+  // O jogo guarda PNGs em <pasta>/assets/*.png; o build vira { nome: 'data:image/png;base64,...' }
+  // em window.__ASSETS__. O jogo desenha com api.spr('nome', x, y, { s, flip, rot, a, frame, cols, ... }).
+  var ASSETS = {};
+  var assetsLeft = 0;
+  (function () {
+    var src = (typeof window !== 'undefined' && window.__ASSETS__) || {};
+    for (var k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      (function (name, uri) {
+        var rec = { img: new Image(), w: 0, h: 0, ok: false };
+        ASSETS[name] = rec;
+        assetsLeft++;
+        rec.img.onload = function () {
+          rec.w = rec.img.naturalWidth; rec.h = rec.img.naturalHeight; rec.ok = rec.w > 0;
+          assetsLeft--; api.assetsReady = assetsLeft <= 0;
+        };
+        rec.img.onerror = function () { assetsLeft--; api.assetsReady = assetsLeft <= 0; };
+        rec.img.src = uri;
+      })(k, src[k]);
+    }
+    api.assetsReady = assetsLeft <= 0;
+  })();
+
+  function imgRec(name) {
+    var a = ASSETS[name];
+    return a && a.ok ? a : null;
+  }
+
+  // silhueta branca do asset (flash de dano), montada uma vez e reaproveitada
+  function whiteSheet(a) {
+    if (a.white) return a.white;
+    var c = document.createElement('canvas');
+    c.width = a.w; c.height = a.h;
+    var g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(a.img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, a.w, a.h);
+    a.white = c;
+    return c;
+  }
+
+  // Desenha um sprite (ou um quadro de uma folha) com nearest-neighbor.
+  // o: s (escala), w/h (tamanho final), flip (espelha), rot (radianos), a (alpha 0..1),
+  //    ax/ay (âncora 0..1, padrão centro), frame (índice), cols/rows (grade da folha), sx/sy/sw/sh (recorte),
+  //    white (0..1: flash de dano; 1 = silhueta branca pura).
+  // Devolve false enquanto a imagem não carregou (o jogo pode desenhar um substituto).
+  function drawSpr(name, x, y, o) {
+    var a = ASSETS[name];
+    if (!a || !a.ok || !ctx) return false;
+    o = o || {};
+    var cols = o.cols || 1, rows = o.rows || 1;
+    var sw = o.sw != null ? o.sw : Math.floor(a.w / cols);
+    var sh = o.sh != null ? o.sh : Math.floor(a.h / rows);
+    var fi = o.frame || 0;
+    var fx = fi % cols, fy = Math.floor(fi / cols) % rows;
+    var sx = (o.sx != null ? o.sx : 0) + fx * sw;
+    var sy = (o.sy != null ? o.sy : 0) + fy * sh;
+    var s = o.s != null ? o.s : 1;
+    var dw = o.w != null ? o.w : sw * s, dh = o.h != null ? o.h : sh * s;
+    var ax = o.ax != null ? o.ax : 0.5, ay = o.ay != null ? o.ay : 0.5;
+    // pixel-snap: em escala inteira e sem rotação, encosta o canto no pixel do aparelho
+    var px = x, py = y;
+    if (!o.rot) { px = Math.round(x * dpr) / dpr; py = Math.round(y * dpr) / dpr; }
+    var wf = o.white || 0;
+    function blit(src, wa) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (o.a != null) ctx.globalAlpha *= o.a;
+      if (wa != null) ctx.globalAlpha *= wa;
+      ctx.translate(px, py);
+      if (o.rot) ctx.rotate(o.rot);
+      if (o.flip) ctx.scale(-1, 1);
+      ctx.drawImage(src, sx, sy, sw, sh, -dw * ax, -dh * ay, dw, dh);
+      ctx.restore();
+    }
+    if (wf < 1) blit(a.img, null);
+    if (wf > 0) blit(whiteSheet(a), wf >= 1 ? null : Math.min(1, wf));
+    return true;
+  }
+
+  // ---------- estados ----------
+  function setLang(l) {
+    if (LANGS.indexOf(l) < 0 || l === api.lang) return;
+    api.lang = l;
+    storeSet('caio365.lang', l);
+    applyDocLang();
+    Sfx.click();
+    if (state === 'title') showTitle();
+    else if ((state === 'won' || state === 'lost') && overlayShown) showEnd();
+    else if (state === 'paused' && overlayShown) showPause();
+  }
+
+  // ---------- endless + Conta 365 ----------
+  function strHash(str) {
+    var h = 2166136261 >>> 0, i;
+    str = String(str == null ? '' : str);
+    for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function accId() { try { return (typeof Acc !== 'undefined') ? Acc.load().id : 'anon'; } catch (e) { return 'anon'; } }
+  // endereço do jogo na Conta 365 = pasta do jogo no site (slug), igual ao que o hub usa nos cards
+  function slug() { return api.slug || api.id || 'jogo'; }
+  function acctProg() { try { return (typeof Acc !== 'undefined') ? Acc.progressFor(slug()) : null; } catch (e) { return null; } }
+  function acctRecord(p) {
+    try { if (typeof Acc !== 'undefined') return Acc.record(slug(), p); } catch (e) {}
+    return null;
+  }
+  // prepara o andar `n`: semente determinística a partir de (runSeed, n), rng do andar e dificuldade D
+  function prepLevel(n) {
+    lvl = n;
+    lvlSeed = Endless.hash(runSeed, lvl);
+    lvlRng = Endless.rng(lvlSeed);
+    lvlD = Endless.diff(lvl);
+    if (api.endless) {
+      api.endless.level = lvl; api.endless.runSeed = runSeed; api.endless.seed = lvlSeed;
+      api.endless.rng = lvlRng; api.endless.D = lvlD; api.endless.best = lvlBest;
+    }
+  }
+  // andar limpo: avança o andar, sorteia a semente do próximo, grava o recorde e mostra o banner
+  function doNextLevel(msg, vars) {
+    levelsCleared++;
+    var next = lvl + 1;
+    prepLevel(next);
+    var rec = acctRecord({ level: next, score: score });
+    if (rec) { if (rec.level > lvlBest) lvlBest = rec.level; }
+    if (api.endless) api.endless.best = lvlBest;
+    if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, next, lvlRng);
+    bannerTitle = tr('lvl', { n: next });
+    bannerSub = msg ? fmtMsg(normMsg(msg, vars)) : '';
+    bannerT = BANNER_DUR;
+    Sfx.levelUp();
+  }
+  function drawBanner(c) {
+    if (bannerT <= 0) return;
+    var p = 1 - bannerT / BANNER_DUR;
+    var a = Math.min(1, p / 0.14, bannerT / 0.22);
+    if (a <= 0) return;
+    var ease = 1 - Math.pow(1 - Math.min(1, p / 0.32), 3);
+    var acc = GAME.accent || '#ffb347';
+    var cy = H * 0.4, bh = 140;
+    c.save();
+    var g = c.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+    g.addColorStop(0, 'rgba(4,6,14,0)'); g.addColorStop(0.2, 'rgba(4,6,14,.88)');
+    g.addColorStop(0.8, 'rgba(4,6,14,.88)'); g.addColorStop(1, 'rgba(4,6,14,0)');
+    c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, cy - bh / 2, W, bh);
+    c.fillStyle = acc; c.globalAlpha = a * 0.95;
+    var lw = W * (0.2 + 0.6 * ease);
+    c.fillRect(W / 2 - lw / 2, cy - 46, lw, 3);
+    c.fillRect(W / 2 - lw / 2, cy + 43, lw, 3);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 50px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    try { c.letterSpacing = '2px'; } catch (e) {}
+    var tw = c.measureText(bannerTitle).width || 1;
+    var sc = Math.min(1, (W - 64) / tw) * (1.16 - 0.16 * ease);
+    c.save(); c.translate(W / 2, cy - (bannerSub ? 13 : 0)); c.scale(sc, sc);
+    c.globalAlpha = a; c.shadowColor = acc; c.shadowBlur = 24;
+    c.fillStyle = '#ffffff'; c.fillText(bannerTitle, 0, 0);
+    c.restore();
+    if (bannerSub) {
+      c.globalAlpha = a; c.fillStyle = acc;
+      c.font = '800 18px ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      try { c.letterSpacing = '1.5px'; } catch (e) {}
+      var sub = String(bannerSub).toUpperCase();
+      var tw2 = c.measureText(sub).width || 1;
+      var sc2 = Math.min(1, (W - 56) / tw2);
+      c.save(); c.translate(W / 2, cy + 30); c.scale(sc2, sc2); c.fillText(sub, 0, 0); c.restore();
+    }
+    c.restore();
+  }
+
+  function showTitle() {
+    state = 'title'; api.state = 'title'; overlayShown = true;
+    syncPauseBtn();
+    // tutorial por dispositivo: howtoFine (opcional) em mouse/teclado; howto em toque (e como padrão)
+    var howtoRaw = isFinePointer() ? lookup('howtoFine') : null;
+    if (howtoRaw == null) howtoRaw = lookup('howto');
+    if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
+    var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
+    var day = GAME.day || window.__DAY__ || 0;
+    var eyebrow = GAME.eyebrow || (day > 0 ? tr('dayOf', { n: day }) : '');
+    var bestHtml = isEndless
+      ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
+      : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
+    var title = lookup('title'), tagline = lookup('tagline');
+    ui.innerHTML =
+      '<div class="ov title">' +
+        '<a class="top-link" href="../">' + esc(tr('allGames')) + '</a>' +
+        '<div class="card">' +
+          (eyebrow ? '<div class="eyebrow">' + esc(eyebrow) + '</div>' : '') +
+          '<h1>' + esc(title || 'Jogo') + '</h1>' +
+          '<p class="tagline">' + esc(tagline || '') + '</p>' +
+          (howto ? '<ul class="howto">' + howto + '</ul>' : '') +
+          '<button class="btn" type="button" data-act="play">' + esc(tr('play')) + '</button>' +
+          '<div class="best">' + bestHtml + '</div>' +
+        '</div>' +
+        langSwitchHtml() +
+      '</div>';
+  }
+
+  function showEnd() {
+    overlayShown = true;
+    var won = endReason === 'won';
+    var label = lookup('scoreLabel') || tr('scoreLabel');
+    if (isEndless) {
+      // fim de partida endless: andar alcançado em destaque, recorde de andar/pontos, botão de jogar de novo
+      var eBest = newBest
+        ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+        : '<div class="best">' + esc(tr('lvlRec', { n: lvlBest, pts: best })) + '</div>';
+      var eMsg = endMsg ? fmtMsg(endMsg) : tr('loseMsg');
+      ui.innerHTML =
+        '<div class="ov end lose endless">' +
+          '<div class="card">' +
+            '<div class="big">' + (GAME.loseEmoji || '💥') + '</div>' +
+            '<div class="lvl-lbl">' + esc(tr('lvlReached', { n: '' }).trim()) + '</div>' +
+            '<div class="lvl-big">' + lvl + '</div>' +
+            '<p class="msg">' + esc(eMsg) + '</p>' +
+            '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+            eBest +
+            '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+            '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+          '</div>' +
+          langSwitchHtml() +
+        '</div>';
+      return;
+    }
+    var bestHtml = newBest
+      ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+      : '<div class="best">' + esc(tr('best')) + ' <b>' + best + '</b></div>';
+    var emoji = won ? (GAME.winEmoji || '🏆') : (GAME.loseEmoji || '💥');
+    var h2 = won ? (lookup('winTitle') || tr('winTitle')) : (lookup('loseTitle') || tr('loseTitle'));
+    var msg = endMsg ? fmtMsg(endMsg) : (won ? tr('winMsg') : tr('loseMsg'));
+    ui.innerHTML =
+      '<div class="ov end ' + (won ? 'win' : 'lose') + '">' +
+        '<div class="card">' +
+          '<div class="big">' + emoji + '</div>' +
+          '<h2>' + esc(h2) + '</h2>' +
+          '<p class="msg">' + esc(msg) + '</p>' +
+          '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+          bestHtml +
+          '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+          '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+        '</div>' +
+        langSwitchHtml() +
+      '</div>';
+  }
+
+  function startRun() {
+    if (!GAME) return;
+    Sfx.resume(); Sfx.click();
+    elapsed = 0; score = 0; api.score = 0; api.time = 0;
+    newBest = false; overlayShown = false; endReason = ''; endMsg = '';
+    keysJust = Object.create(null);
+    ptr.downJust = false; ptr.upJust = false; ptr.swipe = null;
+    prevAct = false;
+    fx.clear();
+    if (ui) ui.innerHTML = '';
+    state = 'playing'; api.state = 'playing';
+    if (isEndless) {
+      // semente da partida: nova a cada run, misturada com a conta (mesma conta + mesmo contador = mesma sequência)
+      runCounter++;
+      runSeed = Endless.hash(((Date.now() & 0x7fffffff) ^ strHash(accId())) >>> 0, (runCounter * 2654435761) >>> 0);
+      levelsCleared = 0; bannerT = 0; bannerTitle = ''; bannerSub = '';
+      lvlBestStart = lvlBest; scoreBestStart = best;
+      prepLevel(1);
+      if (typeof GAME.reset === 'function') GAME.reset(api);
+      if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, 1, lvlRng);
+      var rec0 = acctRecord({ level: 1, score: 0 });
+      if (rec0 && rec0.level > lvlBest) lvlBest = rec0.level;
+      if (api.endless) api.endless.best = lvlBest;
+    } else if (typeof GAME.reset === 'function') GAME.reset(api);
+    syncPauseBtn();
+    last = performance.now();
+  }
+
+  function showPause() {
+    overlayShown = true;
+    ui.innerHTML = '<div class="ov paused"><div class="card"><h2>' + esc(tr('paused')) + '</h2><button class="btn" type="button" data-act="resume">' + esc(tr('resume')) + '</button></div></div>';
+  }
+  function pause() {
+    if (state !== 'playing') return;
+    state = 'paused'; api.state = 'paused';
+    showPause();
+    syncPauseBtn();
+  }
+  function resume() {
+    if (state !== 'paused') return;
+    if (ui) ui.innerHTML = '';
+    overlayShown = false;
+    state = 'playing'; api.state = 'playing';
+    syncPauseBtn();
+    last = performance.now();
+    Sfx.click();
+  }
+  function syncPauseBtn() {
+    if (pauseBtn) pauseBtn.classList.toggle('show', state === 'playing');
+  }
+
+  function doEnd(won, msg, vars) {
+    state = won ? 'won' : 'lost'; api.state = state;
+    endReason = state;
+    endMsg = normMsg(msg, vars);
+    syncPauseBtn();
+    if (isEndless) {
+      // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
+      var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
+      if (rec && rec.level > lvlBest) lvlBest = rec.level;
+      var newLvlRec = lvl > lvlBestStart;
+      var newPtsRec = score > scoreBestStart && score > 0;
+      newBest = newLvlRec || newPtsRec;
+      if (score > best) { best = score; api.best = best; }
+      storeSet('caio365.' + slug() + '.best', best);
+      if (api.endless) api.endless.best = lvlBest;
+    } else {
+      newBest = score > best;
+      if (newBest) { best = score; api.best = best; storeSet('caio365.' + slug() + '.best', best); }
+      acctRecord({ score: score, run: 1, points: score });
+    }
+    overlayShown = false;
+    var delay = GAME.outroDelay == null ? 0.55 : GAME.outroDelay;
+    endAt = performance.now() + delay * 1000;
+    if (won) Sfx.win(); else Sfx.lose();
+    if (navigator.vibrate) { try { navigator.vibrate(won ? [25, 40, 35] : 120); } catch (e) {} }
+  }
+
+  function onUiClick(e) {
+    var tgEl = e.target && e.target.closest ? e.target.closest('[data-lang]') : null;
+    if (tgEl) { setLang(tgEl.getAttribute('data-lang')); return; }
+    var el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+    if (el) {
+      var a = el.getAttribute('data-act');
+      if (a === 'play' || a === 'again') startRun();
+      else if (a === 'resume') resume();
+      return;
+    }
+    if (e.target && e.target.closest && e.target.closest('a')) return;
+    if (state === 'title' || ((state === 'won' || state === 'lost') && overlayShown)) startRun();
+  }
+
+  function updateSndBtn() {
+    if (!sndBtn) return;
+    sndBtn.textContent = Sfx.on ? '🔊' : '🔇';
+    sndBtn.setAttribute('aria-pressed', Sfx.on ? 'true' : 'false');
+  }
+
+  // ---------- loop ----------
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+
+  function render() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = GAME.bg || '#070912';
+    ctx.fillRect(0, 0, W, H);
+    var sx = 0, sy = 0;
+    if (fx.shakeAmt > 0.15) { sx = rand(-fx.shakeAmt, fx.shakeAmt); sy = rand(-fx.shakeAmt, fx.shakeAmt); }
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (typeof GAME.draw === 'function') GAME.draw(ctx, api);
+    drawFx(ctx);
+    ctx.restore();
+    if (fx.flashAlpha > 0.01) {
+      ctx.globalAlpha = Math.min(1, fx.flashAlpha);
+      ctx.fillStyle = fx.flashColor || '#fff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+    drawBanner(ctx);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!last) last = now;
+    var dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    frameNo++; api.frame = frameNo;
+    beginFrame();
+    if (state === 'playing') {
+      elapsed += dt; api.time = elapsed;
+      if (bannerT > 0) bannerT = Math.max(0, bannerT - dt);   // banner do andar novo congela a update; o draw continua
+      else if (typeof GAME.update === 'function') GAME.update(dt, api);
+    }
+    if (state === 'paused' && bannerT > 0) bannerT = Math.max(0, bannerT - dt);
+    if (state !== 'paused') updateFx(dt);
+    render();
+    if ((state === 'won' || state === 'lost') && !overlayShown && performance.now() >= endAt) showEnd();
+    clearEdges();
+  }
+
+  // ---------- boot ----------
+  function boot(game) {
+    GAME = game || {};
+    canvas = document.getElementById('c');
+    ui = document.getElementById('ui');
+    sndBtn = document.getElementById('snd');
+    pauseBtn = document.getElementById('pause');
+    ctx = canvas.getContext('2d');
+    resize();
+    api.id = GAME.id || 'jogo';
+    api.slug = (typeof window !== 'undefined' && window.__SLUG__) || GAME.slug || api.id;   // pasta do jogo no site (chave da Conta 365 e do hub)
+    Sfx.on = storeGet('caio365.sound', '1') !== '0';
+    updateSndBtn();
+    api.lang = hasI18n() ? detectLang() : 'pt-BR';
+    applyDocLang();
+    best = parseInt(storeGet('caio365.' + api.slug + '.best', '0'), 10) || 0;
+    // recorde antigo gravado pelo id do GAME (antes do slug) também conta na migração
+    if (api.id !== api.slug) best = Math.max(best, parseInt(storeGet('caio365.' + api.id + '.best', '0'), 10) || 0);
+    isEndless = !!(GAME.endless === true && typeof GAME.buildLevel === 'function' && typeof Endless !== 'undefined');
+    var pe = acctProg();   // migra o recorde legado para a Conta 365 na primeira leitura
+    if (pe) { if (pe.level > lvlBest) lvlBest = pe.level; if (pe.score > best) best = pe.score; }
+    api.best = best;
+    if (isEndless) {
+      api.endless = {
+        level: 1, runSeed: 0, seed: 0, rng: null, D: 1, best: lvlBest, diff: Endless.diff,
+        next: function () { if (state === 'playing' && bannerT <= 0) doNextLevel(null, null); },
+        fail: function () { if (state === 'playing' && bannerT <= 0) doEnd(false, '', null); }
+      };
+      runSeed = Endless.hash(strHash(accId()), 0x365);   // semente decorativa do título (determinística)
+      prepLevel(1);
+    }
+
+    window.addEventListener('resize', resize);
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    ui.addEventListener('click', onUiClick);
+    sndBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      Sfx.on = !Sfx.on;
+      storeSet('caio365.sound', Sfx.on ? '1' : '0');
+      updateSndBtn();
+      if (Sfx.on) Sfx.click();
+    });
+    if (pauseBtn) pauseBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (state === 'playing') pause();
+      else if (state === 'paused') resume();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && state === 'playing') pause();
+    });
+
+    window.__micro = {
+      api: api, GAME: GAME,
+      get state() { return state; },
+      get score() { return score; },
+      get best() { return best; },
+      get level() { return lvl; },
+      get endless() { return api.endless; },
+      get banner() { return bannerT; },
+      get bannerTitle() { return bannerTitle; },
+      get bannerSub() { return bannerSub; }
+    };
+
+    try { if (typeof GAME.reset === 'function') GAME.reset(api); } catch (e) { console.error(e); }
+    if (isEndless) { try { GAME.buildLevel(api, 1, lvlRng); } catch (e) { console.error(e); } }
+    showTitle();
+    requestAnimationFrame(frame);
+  }
+
+  return { boot: boot, api: api, Sfx: Sfx, fx: fx };
+})();
+
+</script>
+<script>
+/* FURTIVO — Laboratório de estilos #1: Game Boy 1-bit (4 tons de verde) × stealth de uma tela, modo endless.
+   Roube as joias do andar, fique fora do cone de luz dos guardas e alcance a porta.
+   Cada andar é gerado pela seed da partida: mais guardas, mais joias, patrulhas e caixotes novos. */
+const GAME = {
+  id: 'furtivo',
+  endless: true,
+  buildLevel: buildLevel,
+  title: 'Furtivo',
+  tagline: 'Stealth de bolso: roube as joias do andar e saia sem ser visto. Os andares não têm fim.',
+  howto: [
+    '🕹️ Setas ou deslize o dedo: ande casa a casa.',
+    '👁️ Fique fora do cone de luz dos guardas.',
+    '💎 Pegue todas as joias do andar e alcance a porta: cada andar tem mais guardas.'
+  ],
+  accent: '#8bac0f',
+  bg: '#0f380f',
+  scoreLabel: 'pontos',
+  winTitle: 'FUGA PERFEITA!',
+  winEmoji: '💎',
+  loseTitle: 'PEGO!',
+  loseEmoji: '🚨',
+  outroDelay: 0.7,
+  i18n: {
+    'pt-BR': {
+      title: 'Furtivo',
+      tagline: 'Stealth de bolso: roube as joias do andar e saia sem ser visto. Os andares não têm fim.',
+      howto: ['🕹️ Setas ou deslize o dedo: ande casa a casa.', '👁️ Fique fora do cone de luz dos guardas.', '💎 Pegue todas as joias do andar e alcance a porta: cada andar tem mais guardas.'],
+      scoreLabel: 'pontos',
+      winTitle: 'FUGA PERFEITA!',
+      loseTitle: 'PEGO!',
+      winMsg: 'Fugiu com as joias e {t}s de sobra! Bônus +{bonus}.',
+      lvlLbl: 'ANDAR',
+      caught: 'Os guardas te cercaram. Espere o cone passar!',
+      timeUp: 'O tempo acabou — o alarme da mansão tocou.',
+      hint: 'Setas / deslize: andar  ·  evite o cone de luz',
+      alert: 'ALERTA',
+      time: 'TEMPO',
+      open: 'SAÍDA ABERTA!',
+      locked: 'TRANCADA: faltam {n} joias'
+    },
+    en: {
+      title: 'Sneaky',
+      tagline: 'Pocket stealth: steal the gems and get out unseen. The floors never end.',
+      howto: ['🕹️ Arrow keys or swipe: move tile by tile.', '👁️ Stay out of the guards\' light cones.', '💎 Grab every gem on the floor and reach the door: each floor has more guards.'],
+      scoreLabel: 'points',
+      winTitle: 'CLEAN GETAWAY!',
+      loseTitle: 'BUSTED!',
+      winMsg: 'Escaped with every gem and {t}s to spare! Bonus +{bonus}.',
+      lvlLbl: 'FLOOR',
+      caught: 'The guards cornered you. Wait for the cone to pass!',
+      timeUp: 'Time is up — the manor alarm went off.',
+      hint: 'Arrows / swipe: move  ·  avoid the light cone',
+      alert: 'ALERT',
+      time: 'TIME',
+      open: 'EXIT OPEN!',
+      locked: 'LOCKED: {n} gems missing'
+    },
+    es: {
+      title: 'Furtivo',
+      tagline: 'Sigilo de bolsillo: roba las joyas del piso y sal sin ser visto. Los pisos no tienen fin.',
+      howto: ['🕹️ Flechas o desliza el dedo: avanza casilla a casilla.', '👁️ Mantente fuera del cono de luz de los guardias.', '💎 Consigue todas las joyas del piso y llega a la puerta: cada piso tiene más guardias.'],
+      scoreLabel: 'puntos',
+      winTitle: '¡FUGA PERFECTA!',
+      loseTitle: '¡TE ATRAPARON!',
+      winMsg: '¡Escapaste con todas las joyas y {t}s de sobra! Bonus +{bonus}.',
+      lvlLbl: 'PISO',
+      caught: 'Los guardias te rodearon. ¡Espera a que pase el cono!',
+      timeUp: 'Se acabó el tiempo: sonó la alarma de la mansión.',
+      hint: 'Flechas / desliza: mover  ·  evita el cono de luz',
+      alert: 'ALERTA',
+      time: 'TIEMPO',
+      open: '¡SALIDA ABIERTA!',
+      locked: 'CERRADA: faltan {n} joyas'
+    }
+  },
+  reset(api) {
+    // estado que dura a PARTIDA inteira
+    S.t = 0;
+    S.over = false;
+    S.dead = false;
+    S.alert = 0;
+    S.hurt = 0;
+    S.gems = 0;
+    S.lockedT = 0;
+    S.openT = 0;
+    S.mv = null;
+    S.face = 1;
+    S.tickAt = 0;
+    S.cleared = 0;
+  },
+  update(dt, api) {
+    S.t += dt;
+    S.lockedT = Math.max(0, S.lockedT - dt);
+    S.hurt = Math.max(0, S.hurt - dt);
+    S.time -= dt;
+    if (S.time <= 9.5) {
+      const sec = Math.ceil(S.time);
+      if (sec > 0 && sec !== S.tickAt) { S.tickAt = sec; api.sfx.tone(sec <= 3 ? 880 : 660, 0.035, { type: 'square', vol: 0.05 }); }
+    }
+    if (S.time <= 0) { S.time = 0; caught(api, 'timeUp', false); return; }
+
+    const inp = api.input;
+    // ---- andar (casa a casa) ----
+    if (!S.mv) {
+      let dx = 0, dy = 0;
+      const p = inp.dirPressed, h = inp.down;
+      if (p.left) dx = -1; else if (p.right) dx = 1; else if (p.up) dy = -1; else if (p.down) dy = 1;
+      else if (h.left) dx = -1; else if (h.right) dx = 1; else if (h.up) dy = -1; else if (h.down) dy = 1;
+      else if (inp.swipe) {
+        if (Math.abs(inp.swipe.x) >= Math.abs(inp.swipe.y)) dx = inp.swipe.x > 0 ? 1 : inp.swipe.x < 0 ? -1 : 0;
+        else dy = inp.swipe.y > 0 ? 1 : inp.swipe.y < 0 ? -1 : 0;
+      }
+      if (dx || dy) tryStep(dx, dy, api);
+    } else {
+      S.mv.t += dt;
+      const k = Math.min(1, S.mv.t / S.mv.dur);
+      S.px = S.mv.fx + (S.mv.tx - S.mv.fx) * k;
+      S.py = S.mv.fy + (S.mv.ty - S.mv.fy) * k;
+      if (k >= 1) {
+        S.px = S.tx = S.mv.tx; S.py = S.ty = S.mv.ty; S.mv = null;
+        arrive(api);
+        if (S.over) return;
+      }
+    }
+
+    // ---- guardas ----
+    let seen = false, near = false;
+    for (const g of S.guards) {
+      if (g.speed > 0) moveGuard(g, dt);
+      g.lit = litTiles(g);
+      g.seeing = false;
+      for (const [lx, ly] of g.lit) if (lx === Math.round(S.px) && ly === Math.round(S.py)) { g.seeing = true; seen = true; }
+      if (Math.abs(g.x - S.px) < 0.68 && Math.abs(g.y - S.py) < 0.68) near = true;
+      if (g.seeing && !g.wasSeeing) { api.sfx.tone(740, 0.06, { type: 'square', vol: 0.07 }); }
+      g.wasSeeing = g.seeing;
+    }
+    if (near) { S.alert = 1; }
+    if (seen) S.alert = Math.min(1, S.alert + (dt * S.alertUp) / 0.55);
+    else S.alert = Math.max(0, S.alert - dt / 0.85);
+    if (S.alert > 0.55 && Math.floor(S.t * 8) !== Math.floor((S.t - dt) * 8)) api.sfx.tone(140, 0.05, { type: 'square', vol: 0.06 });
+    if (S.alert >= 1) { caught(api, 'caught', true); return; }
+  },
+  draw(c, api) {
+    const t = api.t;
+    // fundo
+    c.fillStyle = PAL.w; c.fillRect(0, 0, 480, 800);
+    // piso do salão: trama pontilhada + pedras
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const ch = S.grid[y][x];
+      if (ch === '#' || ch === 'C') continue;
+      const px = OX + x * T, py = OY + y * T;
+      c.fillStyle = PAL.l;
+      const hsh = (x * 7 + y * 13 + x * y * 3) % 5;
+      c.fillRect(px + 4, py + 4, 2, 2); c.fillRect(px + 42, py + 42, 2, 2);
+      if (hsh === 0) { c.fillRect(px + 20, py + 30, 3, 1); c.fillRect(px + 23, py + 31, 2, 1); }
+      else if (hsh === 1) { c.fillRect(px + 30, py + 12, 1, 3); c.fillRect(px + 31, py + 15, 2, 1); }
+      else if (hsh === 2) { c.fillRect(px + 10, py + 36, 1, 1); c.fillRect(px + 34, py + 20, 1, 1); c.fillRect(px + 16, py + 10, 1, 1); }
+    }
+    // cones de luz (no chão, antes dos objetos)
+    for (const g of S.guards) {
+      for (const [lx, ly] of g.lit) {
+        c.fillStyle = g.seeing ? 'rgba(15,56,15,0.34)' : 'rgba(48,98,48,0.20)';
+        c.fillRect(OX + lx * T, OY + ly * T, T, T);
+        if (g.seeing) { c.fillStyle = 'rgba(15,56,15,0.30)'; c.fillRect(OX + lx * T + 6, OY + ly * T + 6, T - 12, T - 12); }
+      }
+    }
+    // objetos fixos
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const ch = S.grid[y][x], px = OX + x * T, py = OY + y * T;
+      if (ch === '#') api.spr('wall', px + 24, py + 24);
+      else if (ch === 'C') api.spr('crate', px + 24, py + 26);
+      else if (ch === 'D') {
+        const open = S.gems >= S.gemNeed;
+        api.spr('door', px + 24, py + 24, { frame: open ? 1 : 0, cols: 2 });
+        if (open && !S.over) {
+          // seta piscando sobre a saída
+          const bob = Math.sin(S.t * 5) * 3;
+          c.fillStyle = PAL.d;
+          c.beginPath(); c.moveTo(px + 24, py - 2 + bob); c.lineTo(px + 34, py - 12 + bob); c.lineTo(px + 14, py - 12 + bob); c.closePath(); c.fill();
+          c.fillStyle = PAL.w; c.fillRect(px + 22, py - 10 + bob, 4, 5);
+        }
+      }
+    }
+    // joias
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      if (S.grid[y][x] !== 'g') continue;
+      const bob = Math.sin(S.t * 3 + x + y) * 3;
+      api.spr('gem', OX + x * T + 24, OY + y * T + 24 + bob, { frame: Math.floor(S.t * 3 + x) % 2, cols: 2 });
+      // brilho no chão
+      c.fillStyle = PAL.l;
+      c.fillRect(OX + x * T + 16, OY + y * T + 38, 16, 2);
+    }
+    // personagens ordenados por Y
+    const actors = [];
+    for (const g of S.guards) actors.push({ y: g.y, kind: 'g', g });
+    actors.push({ y: S.py, kind: 'p', p: true });
+    actors.sort((a, b) => a.y - b.y);
+    for (const a of actors) {
+      if (a.kind === 'g') {
+        const g = a.g;
+        const x = OX + (g.x + 0.5) * T, y = OY + (g.y + 0.5) * T + 3;
+        const fr = Math.floor((S.t * 5 + g.stepT) % 2);
+        // sombra
+        c.fillStyle = 'rgba(48,98,48,0.55)'; c.fillRect(x - 13, y + 17, 26, 4);
+        api.spr('guard', x, y, { frame: fr, cols: 2, flip: g.fx < 0 });
+        if (g.seeing) {
+          // balão "!" sobre o guarda
+          const by = y - 34 + Math.sin(S.t * 12) * 1.5;
+          c.fillStyle = PAL.d; c.fillRect(x - 6, by - 18, 12, 20); c.fillRect(x - 4, by + 2, 8, 4); c.fillRect(x - 2, by + 6, 4, 3);
+          c.fillStyle = PAL.w; c.fillRect(x - 3, by - 15, 6, 10); c.fillRect(x - 1, by - 3, 2, 3);
+        }
+      } else {
+        const x = OX + (S.px + 0.5) * T, y = OY + (S.py + 0.5) * T + 3;
+        c.fillStyle = 'rgba(48,98,48,0.55)'; c.fillRect(x - 11, y + 17, 22, 4);
+        let fr = 0;
+        if (S.alert >= 1 || S.dead) fr = 3;
+        else if (S.mv) fr = (S.mv.t / S.mv.dur) < 0.5 ? 1 : 2;
+        const shake = S.dead ? Math.sin(S.t * 40) * 1.5 : 0;
+        api.spr('hero', x + shake, y, { frame: fr, cols: 4, flip: S.face < 0 });
+        // aviso de "quase visto": gota de suor piscando
+        if (S.alert > 0.25 && S.alert < 1 && !S.dead) {
+          c.fillStyle = PAL.d;
+          c.fillRect(x + 14, y - 26 - Math.floor(S.t * 10) % 2, 4, 6); c.fillRect(x + 15, y - 21, 2, 2);
+        }
+      }
+    }
+    if (S.lockedT > 0) {
+      c.fillStyle = 'rgba(15,56,15,0.82)'; c.fillRect(60, 630, 360, 42);
+      c.fillStyle = PAL.w; c.font = 'bold 19px "DejaVu Sans Mono", ui-monospace, monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(t('locked', { n: S.gemNeed - S.gems }), 240, 652);
+    }
+    drawHud(c, api);
+  }
+};
+
+// ================= estado e constantes =================
+const T = 48, COLS = 10, ROWS = 12, OX = 0, OY = 112;
+const PAL = { d: '#0f380f', m: '#306230', l: '#8bac0f', w: '#9bbc0f' };
+// salões possíveis: blocos de caixotes 2×2 em 6 posições; o resto vira corredor de patrulha
+const SLOTS = [[2, 2], [5, 2], [2, 5], [5, 5], [2, 8], [5, 8]];
+const FREE_ROWS = [1, 4, 7, 10];
+const FREE_COLS = [1, 4, 7, 8];
+
+/* gera o andar inteiro pela seed: caixotes, guardas, joias, porta e tempo.
+   Dificuldade sem teto: nº de guardas e nº de joias sobem a cada andar; a velocidade do guarda,
+   o tempo de detecção e o tempo total saturam por jogabilidade (documentado em buildLevel). */
+function genLevel(level, rng) {
+  const D = apiD;
+  const grid = [];
+  for (let y = 0; y < ROWS; y++) {
+    const row = [];
+    for (let x = 0; x < COLS; x++) row.push((x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1) ? '#' : '.');
+    grid.push(row);
+  }
+  // caixotes: 2 no andar 1, +1 a cada 2 andares, até ocupar os 6 espaços
+  const nBlocks = Math.min(SLOTS.length, 2 + Math.floor(level / 2) + (level > 1 ? 1 : 0));
+  const slots = SLOTS.slice();
+  for (let i = slots.length - 1; i > 0; i--) { const j = rng.int(i + 1); const t = slots[i]; slots[i] = slots[j]; slots[j] = t; }
+  // satura — permitido: nº de caixotes limita-se aos 6 espaços físicos do salão; guardas e joias seguem sem teto
+  for (let i = 0; i < nBlocks; i++) {
+    const sx = slots[i][0], sy = slots[i][1];
+    grid[sy][sx] = 'C'; grid[sy][sx + 1] = 'C'; grid[sy + 1][sx] = 'C'; grid[sy + 1][sx + 1] = 'C';
+  }
+  // porta na coluna 8, numa linha livre
+  const doorRow = rng.pick(FREE_ROWS);
+  grid[doorRow][8] = 'D';
+  // joias: 3 no andar 1 e +1 por andar, em casas livres que não sejam o início (1,10) nem a porta
+  const gemNeed = 3 + (level - 1);
+  const free = [];
+  for (let y = 1; y < ROWS - 1; y++) for (let x = 1; x < COLS - 1; x++) {
+    if (grid[y][x] !== '.') continue;
+    if (x === 1 && y === 10) continue;
+    free.push([x, y]);
+  }
+  for (let i = free.length - 1; i > 0; i--) { const j = rng.int(i + 1); const t = free[i]; free[i] = free[j]; free[j] = t; }
+  const nGems = Math.min(gemNeed, free.length);
+  for (let i = 0; i < nGems; i++) grid[free[i][1]][free[i][0]] = 'g';
+  // guardas: 4 no andar 1 e +1 a cada 2 andares (sem teto), em linhas livres (horizontais e verticais)
+  const nGuards = 4 + Math.floor(level * 0.6);
+  const lines = [];
+  // a casa inicial (1,10) (e as vizinhas) nunca ficam em rota nem em cone de guarda:
+  // nenhuma patrulha horizontal na linha 10 e nenhuma vertical na coluna 1
+  for (const r of FREE_ROWS) if (r !== 10) lines.push([[1, r], [8, r]]);
+  for (const c of FREE_COLS) if (c !== 1) lines.push([[c, 1], [c, 10]]);
+  // satura — permitido: velocidade do guarda tem teto de 3,8 casas/s para o jogador (1 casa/0,115 s) ainda ter chance
+  const spd = (base) => Math.min(3.8, base * (1 + 0.05 * (level - 1)));
+  const guards = [];
+  for (let i = 0; i < nGuards; i++) {
+    const path = lines[(i + rng.int(2)) % lines.length];
+    const len = Math.abs(path[1][0] - path[0][0]) + Math.abs(path[1][1] - path[0][1]);
+    guards.push({ path: path, speed: spd(1.5 + rng.next() * 0.75), start: rng.next() * len });
+  }
+  // tempo por andar: encurta e satura em 26 s (tempo mínimo de reação)
+  // satura — permitido: tempo total do andar tem piso de 26 s; guardas e joias continuam crescendo
+  const time = Math.max(26, 64 - (level - 1) * 2.4);
+  // cone de luz cresce sem teto (limitado só pelo tamanho do salão)
+  const cone = 5 + Math.floor((level - 1) / 3);
+  // alerta enche mais rápido nos andares altos (satura em 0,5×)
+  // satura — permitido: velocidade do alerta tem piso de 0,45× (o tempo de reação continua ≥ 0,25 s)
+  const alertUp = 1 + Math.min(1.2, 0.07 * (level - 1));
+  return { grid: grid, gemNeed: nGems, guards: guards, time: time, cone: cone, alertUp: alertUp, D: D };
+}
+var apiD = 1;
+
+const S = { grid: [], guards: [], tx: 1, ty: 10, px: 1, py: 10, mv: null, time: 60, gems: 0, gemNeed: 3, alert: 0, lockedT: 0, t: 0, openT: 0, face: 1, dead: false, over: false, tickAt: 0, hurt: 0, stepT: 0, level: 1, cone: 5, alertUp: 1, overT: 0 };
+
+/* conteúdo do andar: chamado pelo motor no começo e a cada andar limpo */
+function buildLevel(api, level, rng) {
+  S.level = level;
+  apiD = api.endless.D;
+  const L = genLevel(level, rng);
+  S.grid = L.grid;
+  S.gemNeed = L.gemNeed;
+  S.time = L.time;
+  S.cone = L.cone;
+  S.alertUp = L.alertUp;
+  S.gems = 0;
+  S.alert = 0;
+  S.lockedT = 0;
+  S.openT = 0;
+  S.stepT = 0;
+  S.tickAt = 0;
+  S.hurt = 0;
+  S.over = false;
+  S.dead = false;
+  S.overT = 0;
+  S.tx = S.px = 1; S.ty = S.py = 10;
+  S.mv = null; S.face = 1;
+  S.guards = L.guards.map((g, i) => {
+    const o = { path: g.path, speed: g.speed, dir: 1, s: g.start, segs: [], total: 0, x: 0, y: 0, tx: 0, ty: 0, fx: 1, fy: 0, lit: [], seeing: false, stepT: i * 0.13 };
+    for (let k = 0; k + 1 < g.path.length; k++) {
+      const a = g.path[k], b = g.path[k + 1];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      o.segs.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], len });
+      o.total += len;
+    }
+    moveGuard(o, 0);
+    o.lit = litTiles(o);
+    // garantia extra de justiça: o cone inicial de nenhum guarda cobre o início (1,10) nem as saídas (2,10) e (1,9)
+    let tries = 0;
+    while (tries < 24 && o.lit.some(([lx, ly]) => (lx === 1 && ly === 10) || (lx === 2 && ly === 10) || (lx === 1 && ly === 9))) {
+      o.s = (o.s + 0.5) % o.total; moveGuard(o, 0); o.lit = litTiles(o); tries++;
+    }
+    return o;
+  });
+}
+
+// ================= guardas e visão =================
+function moveGuard(g, dt) {
+  if (dt > 0) {
+    g.s += g.dir * g.speed * dt;
+    if (g.s >= g.total) { g.s = g.total - (g.s - g.total); g.dir = -1; }
+    if (g.s <= 0) { g.s = -g.s; g.dir = 1; }
+  }
+  let s = g.s, seg = g.segs[0];
+  for (const sg of g.segs) { if (s <= sg.len) { seg = sg; break; } s -= sg.len; }
+  const u = seg.len > 0 ? Math.min(1, s / seg.len) : 0;
+  g.x = seg.ax + (seg.bx - seg.ax) * u;
+  g.y = seg.ay + (seg.by - seg.ay) * u;
+  g.tx = Math.round(g.x); g.ty = Math.round(g.y);
+  // encara na direção do movimento (eixo cardinal)
+  const ddx = (seg.bx - seg.ax) * g.dir, ddy = (seg.by - seg.ay) * g.dir;
+  if (Math.abs(ddx) >= Math.abs(ddy)) { g.fx = ddx >= 0 ? 1 : -1; g.fy = 0; }
+  else { g.fx = 0; g.fy = ddy >= 0 ? 1 : -1; }
+}
+function litTiles(g) {
+  const out = [];
+  for (let i = 0; i <= S.cone; i++) {
+    const x = g.tx + g.fx * i, y = g.ty + g.fy * i;
+    if (x < 0 || y < 0 || x >= COLS || y >= ROWS) break;
+    const ch = S.grid[y][x];
+    if (ch === '#' || ch === 'C') break;
+    out.push([x, y]);
+  }
+  return out;
+}
+
+// ================= jogador =================
+function tryStep(dx, dy, api) {
+  const tx = S.tx + dx, ty = S.ty + dy;
+  if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return;
+  const ch = S.grid[ty][tx];
+  if (ch === '#' || ch === 'C') return;
+  if (ch === 'D' && S.gems < S.gemNeed) { S.lockedT = 1.1; api.sfx.tone(130, 0.09, { type: 'square', vol: 0.08 }); return; }
+  if (dx) S.face = dx > 0 ? 1 : -1;
+  S.mv = { fx: S.tx, fy: S.ty, tx, ty, t: 0, dur: 0.115 };
+  api.sfx.tone(220 + (S.gems * 20), 0.028, { type: 'square', vol: 0.045 });
+}
+function arrive(api) {
+  const ch = S.grid[S.ty][S.tx];
+  const cx = OX + (S.tx + 0.5) * T, cy = OY + (S.ty + 0.5) * T;
+  if (ch === 'g') {
+    S.grid[S.ty][S.tx] = '.';
+    S.gems++;
+    api.addScore(250 + S.level * 50);
+    api.sfx.pick();
+    api.fx.burst(cx, cy, { n: 14, color: PAL.w, speed: 130, life: 0.5, size: 4 });
+    api.fx.burst(cx, cy, { n: 8, color: PAL.d, speed: 80, life: 0.45, size: 3 });
+    if (S.gems >= S.gemNeed) {
+      api.sfx.tone(523, 0.09, { type: 'square', vol: 0.07 });
+      api.sfx.tone(659, 0.09, { type: 'square', vol: 0.07, delay: 0.09 });
+      api.sfx.tone(784, 0.14, { type: 'square', vol: 0.07, delay: 0.18 });
+      S.openT = 2.2;
+    }
+  } else if (ch === 'D' && S.gems >= S.gemNeed) {
+    // andar limpo: porta destravada alcançada
+    const secs = Math.max(0, Math.floor(S.time));
+    const bonus = 300 + Math.ceil(S.time) * 10 + S.level * 60;
+    api.addScore(bonus);
+    api.win(api.t('winMsg', { t: secs, bonus }));
+  }
+}
+function caught(api, key, bang) {
+  if (S.over) return;
+  S.over = true; S.dead = true; S.overT = 0;
+  S.alert = 1;
+  api.fx.shake(9);
+  api.fx.flash(PAL.d, 0.35);
+  api.sfx.hit();
+  if (bang) api.fx.burst(OX + (S.px + 0.5) * T, OY + (S.py + 0.5) * T, { n: 16, color: PAL.d, speed: 170, life: 0.5, size: 5 });
+  api.lose(api.t(key));
+}
+
+// ================= HUD =================
+function drawHud(c, api) {
+  const t = api.t;
+  c.textBaseline = 'middle';
+  // barra superior
+  c.fillStyle = PAL.l; c.fillRect(0, 0, 480, 112);
+  c.fillStyle = PAL.m; c.fillRect(0, 108, 480, 4);
+  c.fillStyle = PAL.d; c.fillRect(0, 112, 480, 2);
+  // trama da barra
+  c.fillStyle = PAL.w;
+  for (let x = 8; x < 480; x += 16) c.fillRect(x, 4, 4, 1);
+  // andar + contador de joias
+  const lvl = api.endless ? api.endless.level : S.level;
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillStyle = PAL.d; c.font = 'bold 16px "DejaVu Sans Mono", ui-monospace, monospace';
+  c.fillText(t('lvlLbl') + ' ' + lvl, 14, 24);
+  api.spr('gem', 28, 68, { w: 32, h: 32, frame: Math.floor(S.t * 2) % 2, cols: 2 });
+  c.fillStyle = S.gems >= S.gemNeed ? PAL.d : PAL.m;
+  c.font = 'bold 26px "DejaVu Sans Mono", ui-monospace, monospace';
+  c.fillText(S.gems + '/' + S.gemNeed, 50, 70);
+  // alerta (barra segmentada + olho)
+  const bx = 176, by = 46, bw = 166, bh = 18;
+  c.fillStyle = PAL.d; c.font = 'bold 15px "DejaVu Sans Mono", ui-monospace, monospace'; c.textAlign = 'left';
+  c.fillText(t('alert'), bx, 26);
+  // olho
+  c.save(); c.translate(bx + bw - 18, 26);
+  c.fillStyle = PAL.d; c.beginPath(); c.ellipse(0, 0, 12, 7, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = PAL.l; c.beginPath(); c.ellipse(0, 0, 9, 4.5, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = PAL.d; c.beginPath(); c.arc(Math.sin(S.t * 1.3) * 3, 0, 3, 0, Math.PI * 2); c.fill();
+  c.restore();
+  c.fillStyle = PAL.d; c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+  c.fillStyle = PAL.w; c.fillRect(bx, by, bw, bh);
+  const segs = 10, fill = S.alert * segs;
+  for (let i = 0; i < segs; i++) {
+    const sx = bx + 2 + i * (bw - 4) / segs, sw = (bw - 4) / segs - 3;
+    const on = fill > i;
+    const blink = S.alert > 0.55 && Math.floor(S.t * 10) % 2 === 0;
+    c.fillStyle = on ? (i >= 6 ? (blink ? PAL.d : PAL.m) : PAL.m) : PAL.l;
+    c.fillRect(sx, by + 2, sw, bh - 4);
+  }
+  // tempo
+  c.textAlign = 'right';
+  const sec = Math.max(0, Math.ceil(S.time));
+  const mm = Math.floor(sec / 60), ss = sec % 60;
+  const low = sec <= 10;
+  c.fillStyle = low && Math.floor(S.t * 6) % 2 === 0 ? PAL.m : PAL.d;
+  c.font = 'bold 30px "DejaVu Sans Mono", ui-monospace, monospace';
+  c.fillText(mm + ':' + (ss < 10 ? '0' : '') + ss, 422, 42);
+  c.font = 'bold 12px "DejaVu Sans Mono", ui-monospace, monospace';
+  c.fillText(t('time'), 422, 70);
+
+  // faixa inferior
+  c.fillStyle = PAL.l; c.fillRect(0, 688, 480, 112);
+  c.fillStyle = PAL.m; c.fillRect(0, 688, 480, 4);
+  c.fillStyle = PAL.d; c.fillRect(0, 686, 480, 2);
+  c.textAlign = 'center'; c.fillStyle = PAL.d;
+  c.font = 'bold 15px "DejaVu Sans Mono", ui-monospace, monospace';
+  c.fillText(t('hint'), 240, 724);
+  // mini legenda: joia, guarda, porta
+  const ly = 762;
+  api.spr('gem', 186, ly, { w: 22, h: 22, frame: 0, cols: 2 });
+  c.fillStyle = PAL.m; c.fillRect(200, ly - 1, 24, 2);
+  api.spr('guard', 240, ly + 2, { w: 20, h: 25, cols: 2 });
+  c.fillStyle = PAL.m; c.fillRect(254, ly - 1, 24, 2);
+  api.spr('door', 294, ly + 1, { w: 22, h: 22, frame: S.gems >= S.gemNeed ? 1 : 0, cols: 2 });
+  if (S.gems >= S.gemNeed && !S.over) {
+    c.fillStyle = Math.floor(S.t * 4) % 2 ? PAL.d : PAL.m;
+    c.font = 'bold 17px "DejaVu Sans Mono", ui-monospace, monospace';
+    c.fillText(t('open'), 240, 762 + 26);
+  }
+}
+
+// gancho de QA: estado vivo para o bot de teste
+if (typeof window !== "undefined") {
+  window.__furtivo = { S, T, OY };
+  window.__qa = { describe: function () {
+    return { gems: S.gemNeed, guards: S.guards.length, time: S.time, cone: S.cone, alertUp: S.alertUp,
+      grid: S.grid.map(function (r) { return r.join(''); }).join('/'),
+      paths: S.guards.map(function (g) { return g.path[0].join(',') + '>' + g.path[1].join(',') + '@' + g.speed.toFixed(2); }).join('|') };
+  } };
+}
+
+</script>
+<script>Micro.boot(GAME);</script>
+<script>
+/* manifest do PWA só no site (http/https), nunca em file:// nem no app Capacitor */
+if (/^https?:$/.test(location.protocol)) {
+  var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = '../manifest.webmanifest'; document.head.appendChild(ml);
+}
+</script>
+</body>
+</html>

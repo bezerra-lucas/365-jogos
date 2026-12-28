@@ -1,0 +1,2901 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Buraco Voraz — 365 Jogos</title>
+<meta name="description" content="Arraste o buraco, engula a praça inteira e devore o Buraco Zero. Cada andar é uma praça nova, mais difícil, até o infinito.">
+<meta name="theme-color" content="#e7dfcc">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Buraco Voraz">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="365 Jogos">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://bezerra-lucas.github.io/365-jogos/2027-01-04-buraco-voraz/">
+<meta property="og:title" content="Buraco Voraz — 365 Jogos">
+<meta property="og:description" content="Arraste o buraco, engula a praça inteira e devore o Buraco Zero. Cada andar é uma praça nova, mais difícil, até o infinito.">
+<meta property="og:image" content="https://bezerra-lucas.github.io/365-jogos/2027-01-04-buraco-voraz/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Buraco Voraz — 365 Jogos: card com a capa do jogo num celular">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Buraco Voraz — 365 Jogos">
+<meta name="twitter:description" content="Arraste o buraco, engula a praça inteira e devore o Buraco Zero. Cada andar é uma praça nova, mais difícil, até o infinito.">
+<meta name="twitter:image" content="https://bezerra-lucas.github.io/365-jogos/2027-01-04-buraco-voraz/og.png">
+<style>
+/* ============================================================
+   365 Jogos — estilo base do micro-jogo (engine)
+   ============================================================ */
+:root { --accent: #ffb347; --bg: #070a16; --ink: #f5f7ff; --muted: #a9b0cc; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #05060c; overflow: hidden; overscroll-behavior: none; }
+body {
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  user-select: none; -webkit-user-select: none;
+}
+#app {
+  position: fixed; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(1200px 800px at 50% 0%, #151b36 0%, #070912 55%, #04050a 100%);
+}
+#stage {
+  position: relative; height: min(100dvh, calc(100vw * 5 / 3)); aspect-ratio: 3 / 5;
+  overflow: hidden; background: var(--bg); box-shadow: 0 30px 80px rgba(0,0,0,.6);
+}
+@media (min-width: 560px) and (min-height: 860px) {
+  #stage { border-radius: 30px; outline: 1px solid rgba(255,255,255,.09); }
+}
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* botões do motor: alvo de toque 44x44 na faixa superior (top 10 + 44 = 54; o jogo reserva api.safeTop = 58) */
+#snd {
+  position: absolute; top: 10px; right: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 20px; cursor: pointer;
+  display: grid; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
+}
+#snd:active { transform: scale(.92); }
+/* pausa visível em qualquer aparelho (toque, mouse e teclado): mesmo alvo 44x44 do som, no canto oposto */
+#pause {
+  position: absolute; top: 10px; left: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 17px; cursor: pointer;
+  display: none; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
+  touch-action: manipulation;
+}
+#pause.show { display: grid; }
+#pause:active { transform: scale(.92); }
+#ui { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+
+.ov {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 28px 24px; text-align: center; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, rgba(18,22,46,.80) 0%, rgba(6,8,16,.95) 100%);
+  backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  animation: fadeIn .22s ease both;
+}
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.95) } to { opacity: 1; transform: none } }
+.ov .card { display: flex; flex-direction: column; align-items: center; max-width: 390px; animation: pop .38s cubic-bezier(.2,.9,.3,1.25) both; }
+.eyebrow {
+  font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent); padding: 6px 12px; border-radius: 999px; margin-bottom: 14px;
+}
+.ov h1 { margin: 0 0 10px; font-size: clamp(36px, 10vw, 50px); line-height: .98; font-weight: 900; letter-spacing: -.03em; text-wrap: balance; }
+.tagline { margin: 0 0 18px; font-size: 16px; line-height: 1.35; color: var(--muted); text-wrap: balance; }
+.howto { list-style: none; margin: 0 0 24px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.howto li {
+  font-size: 14px; font-weight: 700; color: var(--ink); background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.09); padding: 8px 14px; border-radius: 12px;
+}
+.btn {
+  appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 900; font-size: 21px; color: #10121e;
+  background: var(--accent); padding: 15px 36px; border-radius: 999px; touch-action: manipulation;
+  box-shadow: 0 8px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 14px 30px color-mix(in srgb, var(--accent) 35%, transparent);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.btn:active { transform: translateY(5px); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 6px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.best { margin-top: 16px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.best b { color: var(--ink); }
+.top-link {
+  position: absolute; top: 12px; left: 12px; z-index: 2; color: var(--muted); text-decoration: none;
+  font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 999px; background: rgba(255,255,255,.06);
+}
+.top-link:hover { color: #fff; }
+
+.ov.end .big { font-size: 58px; line-height: 1; margin-bottom: 10px; filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)); }
+.ov.end h2 { margin: 0 0 8px; font-size: clamp(30px, 8.4vw, 42px); font-weight: 900; letter-spacing: -.02em; line-height: 1.02; }
+.ov.end .msg { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.4; max-width: 310px; }
+.score { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.score .num { font-size: 68px; font-weight: 900; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.score .lbl { font-size: 14px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
+.ov.end .best { margin: 0 0 22px; }
+.ov.end .best.new { color: var(--accent); font-weight: 900; font-size: 15px; animation: pulse .7s ease infinite alternate; }
+@keyframes pulse { from { transform: scale(1) } to { transform: scale(1.1) } }
+.link { margin-top: 14px; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 700; padding: 6px 10px; }
+.link:hover { color: #fff; }
+.ov.paused h2 { margin: 0 0 18px; font-size: 32px; font-weight: 900; }
+.lang-sw {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3;
+  display: flex; gap: 2px; padding: 3px; border-radius: 999px;
+  background: rgba(10,12,24,.62); border: 1px solid rgba(255,255,255,.10);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.lang-sw button {
+  appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .09em; padding: 0 12px; border-radius: 999px;
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  transition: background .12s ease, color .12s ease, transform .08s ease;
+}
+.lang-sw button:hover { color: var(--ink); }
+.lang-sw button:active { transform: scale(.93); }
+.lang-sw button.on { background: var(--accent); color: #10121e; }
+
+/* modo endless: "ANDAR N" em destaque na tela de fim */
+.ov.end .lvl-lbl { font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.ov.end .lvl-big {
+  font-size: clamp(64px, 19vw, 92px); font-weight: 900; line-height: .92; letter-spacing: -.04em; color: var(--accent);
+  text-shadow: 0 0 34px color-mix(in srgb, var(--accent) 55%, transparent); font-variant-numeric: tabular-nums; margin: 2px 0 10px;
+}
+.ov.end.endless .big { font-size: 40px; margin-bottom: 4px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
+
+:root{--accent:#ff2d95;--bg:#e7dfcc}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <button id="snd" type="button" aria-label="Ligar ou desligar o som" aria-pressed="true">🔊</button>
+    <button id="pause" type="button" aria-label="Pausar">⏸</button>
+    <div id="ui"></div>
+  </div>
+</div>
+<script>window.__DAY__ = 4;</script>
+<script>window.__SLUG__ = "2027-01-04-buraco-voraz";</script>
+<script>window.__ASSETS__ = {"arvore":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAYCAYAAAD6S912AAAAh0lEQVR42mNgwAOkRJT/Y8MMpAKYRv0uG6yYJIPxGYTNYKIM81/nRRTGayiphuE1lFzDYAZiGDpoDMQaQcixSooBOGOdWAOJTkb4DCQ2PeI0kFJMGwNJzW5EZ0NKDCWY/ZBxV5QJCia7gCDGQJKKMJjB2AykqKBFN5Asg0aogdgMo4qhpFajAO9naKOAAdUjAAAAAElFTkSuQmCC","banco":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAYAAABr5z2BAAAARUlEQVR42mOQElH+TwlmABEHqlz////1gSQM0oNiADkYbsCoF5T/90fpkYWp4wIYwBDAAXCqAwlqaxsTNACkBqcB5LgAADRcPBSIICnEAAAAAElFTkSuQmCC","barraca":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAYAAACbU/80AAAAnUlEQVR42mNgQAJSIsr////6gIp1p6JiCuVBdjCgA5Ag2HIqWECMPMw+hK+pbAGx8mBHjDpg1AHIDoDnBiQFtJaH54QNVS5gDFNEK4xsD0o5MCgd8P+SPYYB6MGJD2NTR7QDQJbDMLrl2ByBHOe49NPMAegpe2g7gF548OSCgfA9iiMIOaA/So9m8qMOgDsApGgg8KgDULLiQGCQ3QBpVND9o5x55QAAAABJRU5ErkJggg==","caixa":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAANUlEQVR42mOQElH+TwpmABE3F6Sh4K/PToAxujj5GtAxTANOJ22ockHBMA3o4qMaSNJACgYAY/VCsNxDSWIAAAAASUVORK5CYII=","carro":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAYAAAAMJL+VAAAAjUlEQVR42mNgGGggJaL8Hx+m2HC9+h14MdmWEGM42ZYgG77/8X84xiYGE8drCXq44jMImziyJRjxQ0pQkIrBlgw6C+Sj2sAYn5r/l+zBGKsF2OKCGJci6/n/6wOqBTBXYctIMDlcGJ8eFAuwGUjIEkJ6UFISPsWEMC49OPMCXoWU6CGnMCNZDzklJT49AJuODWwVH8TXAAAAAElFTkSuQmCC","cone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAOUlEQVR42mNgQAI/i8X+gzADLvB7ks1/EMYriVPR/18f/iNj0kwACcAcCMMoitB1o5giJaL8Hx8GAGF4WzeMRyOoAAAAAElFTkSuQmCC","estatua":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAAA6UlEQVR42u3XywnDMAwG4AzRU6/drRP02ks36L2DdIJeO1JCCi5B6BE71o9CFBAEgvFn2ZadYTjScz5dxjnCwr6f9y9CQZcwGhayDMRtMBzu9Xz8Q0PSti5ICzgH17HUriuSdkJhGlJaFqGB3TNIO1oLhGSvJosWziVzNVnUgK64ZQ3jMkO/Q3AayJpqWFmROtSA0B27Fei27noA3TcFB5SmkNvNkHKiAcv7mtMkgQnsVahDASlWur1AbiotQO1cTmACE5jAhoJdA4QhtQJtBey4u9+uTZHA8MCy2LcAXf9JWmGQTCZwr8AJwOT6Po04Ch0AAAAASUVORK5CYII=","lixeira":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAN0lEQVR42mNgQAJSIsr/sWEGYhTh1Awi1JOtiMJwDSTZAHOW/dyo//pVrjhpFL+MaiBWA7FxAAC4b87XFpF33wAAAABJRU5ErkJggg==","moto":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAYAAABr5z2BAAAAdUlEQVR42mNgIBFIiSj/B2EGcgBMM05D0BWgKyKoeZmOGgbGZihOL4AkHrha4cX/L9mDMYYhMJPJMgDdedi8AjMAwxswjrKyNhjjMgBXeDDgshWbYpgFMBrFAJAgyG8okmhexKoGmxfwxT+yGoxwwBfHuNICAC5P2nNYTaaeAAAAAElFTkSuQmCC","pombo":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAQklEQVR42mNggIKUku7/UxbvAGMGdACTkBJRxlT0e78KXBAZg0wEYQzjsSpAtgZZAYo7kE3BkASBL0Xb/mNjE1QAAOqrY5I9K0VRAAAAAElFTkSuQmCC","predio":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAAA1klEQVR42mNgGGpASkT5/0Bigg6b5283oBirQweDw7A5dNSBVHPgYHMk1swCEjyZHzUoMEEHgnyBSzO5cqToJSoE/79c8f/3fhUwDcLoBlIqD3JQtL4KPFpJCkF0C0A0PgeQI09VBw7KEETPWdgsoJX8yM3FhDBdczG+NERpGqVKLibFgaTm8uERgqO5mJJcTG5OpJbe0bp4tC4ezcWjdTGNaxq65GJK6urhEYKjuZhWdTGhkCAUcnR3ICid4cOjDiTXgf8v2Y86cDQNkuTAwTDCj20AHQDzqiVHaK+DdAAAAABJRU5ErkJggg==","van":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAUCAYAAADskT9PAAAAlElEQVR42mNgGAWDCUiJKP+nF8Zq8dejTnTDcEfQ22K8Dtj/+D8KpoY4NrGTs+TAGOyIgXAASiiMCAdgU4PVAbTEdHEAKGERo+7/rw9gjNMB6IUGOQ7AZwZeB+AquUhxALFmwB2AnC9hGJ8YPkyKGTgdgMtQUhxAjDhKaYiOsbmeVEzIDJJqRGrUqmQbQI2qfdC2QQB+7Yr4zL9GsgAAAABJRU5ErkJggg=="};</script>
+<script>
+/* 365 Jogos — núcleo da progressão endless + Conta 365.
+   Sem dependências. Roda no navegador (global Endless / Acc) e no Node (module.exports) pros testes. */
+var Endless = (function () {
+  'use strict';
+
+  /* hash(a,b) -> uint32. Determinístico, sem estado. Mesmo (runSeed, andar) = mesmo andar em qualquer aparelho. */
+  function hash(a, b) {
+    var h = ((a >>> 0) ^ Math.imul(((b >>> 0) + 0x9e3779b9) | 0, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  /* rng(seed) -> gerador determinístico (mulberry32). Só ele pode sortear dentro de buildLevel. */
+  function rng(seed) {
+    var a = seed >>> 0;
+    function next() {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    var r = {
+      next: next,
+      /* inteiro em [0, n) */
+      int: function (n) { n = Math.floor(n); return n <= 1 ? 0 : Math.floor(next() * n); },
+      /* float em [a, b) */
+      range: function (lo, hi) { return lo + (hi - lo) * next(); },
+      /* inteiro em [a, b], inclusive nas duas pontas */
+      intRange: function (lo, hi) { lo = Math.ceil(lo); hi = Math.floor(hi); return hi <= lo ? lo : lo + Math.floor(next() * (hi - lo + 1)); },
+      pick: function (arr) { return arr[r.int(arr.length)]; },
+      /* embaralha uma cópia (Fisher-Yates), não mexe no original */
+      shuffle: function (arr) {
+        var out = arr.slice();
+        for (var i = out.length - 1; i > 0; i--) { var j = r.int(i + 1); var t = out[i]; out[i] = out[j]; out[j] = t; }
+        return out;
+      },
+      chance: function (p) { return next() < p; }
+    };
+    return r;
+  }
+
+  /* Dificuldade global D(andar). D(1) = 1, estritamente crescente, sem teto.
+     D(l) = 1 + 0.35(l-1) + 0.06(l-1)^1.35  (refs: l=5 -> 3.26, 10 -> 4.26, 20 -> 12.3, 100 -> 75.3, 1000 -> 1649) */
+  function diff(level) {
+    var l = Math.floor(Number(level)) || 1;
+    if (l < 1) l = 1;
+    var x = l - 1;
+    if (x <= 0) return 1;
+    return 1 + 0.35 * x + 0.06 * Math.pow(x, 1.35);
+  }
+
+  /* Padrões/peças desbloqueiam em degraus triangulares: 1, 2, 4, 7, 11, 16, 22, ... */
+  function unlockAt(i) { i = Math.max(0, Math.floor(i) || 0); return 1 + (i * (i + 1)) / 2; }
+
+  /* Quantos padrões estão liberados no andar: 0..n */
+  function unlocked(level, n) {
+    var l = Math.floor(Number(level)) || 1, c = 0;
+    for (var i = 0; i < n; i++) if (l >= unlockAt(i)) c++;
+    return c;
+  }
+
+  return { hash: hash, rng: rng, diff: diff, unlockAt: unlockAt, unlocked: unlocked };
+})();
+
+/* Conta 365 — primeiro local (localStorage), com código de exportar/importar pra levar o progresso entre aparelhos.
+   Chaves: caio365.account.v1  e  caio365.progress.v1.<accId> */
+var Acc = (function () {
+  'use strict';
+  var ACCOUNT_KEY = 'caio365.account.v1';
+  var PROG_PREFIX = 'caio365.progress.v1.';
+  var AVATARS = ['🎮', '👾', '🕹️', '🚀', '🦊', '🐙', '⭐', '🔥', '🧩', '🌀'];
+  var CODE_PREFIX = 'C365.';
+  var NAME_MAX = 24;
+  var listeners = [];
+
+  function now() { return Date.now(); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function num(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+
+  function randId() {
+    var s = '';
+    for (var i = 0; i < 8; i++) s += Math.floor(Math.random() * 36).toString(36);
+    return s;
+  }
+
+  function b64enc(str) {
+    var bytes = unescape(encodeURIComponent(str));
+    return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64dec(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+
+  function sanitizeName(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX); }
+
+  function blankAccount() {
+    return { id: randId(), name: '', avatar: AVATARS[0], createdAt: now() };
+  }
+
+  function load() {
+    var raw = lsGet(ACCOUNT_KEY), a = null;
+    try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
+    if (!isObj(a) || typeof a.id !== 'string' || !a.id) { a = blankAccount(); lsSet(ACCOUNT_KEY, JSON.stringify(a)); return a; }
+    a.name = sanitizeName(a.name);
+    if (AVATARS.indexOf(a.avatar) < 0) a.avatar = AVATARS[0];
+    if (!a.createdAt) a.createdAt = now();
+    return a;
+  }
+
+  function save(acc) { lsSet(ACCOUNT_KEY, JSON.stringify(acc)); return acc; }
+
+  function readProgress(accId) {
+    var raw = lsGet(PROG_PREFIX + accId), p = null;
+    try { p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    return isObj(p) ? p : {};
+  }
+
+  function progress() { return readProgress(load().id); }
+
+  function blankEntry() { return { level: 0, score: 0, runs: 0, totalLevels: 0, totalScore: 0, firstAt: 0, lastAt: 0 }; }
+
+  function normEntry(e) {
+    var o = blankEntry();
+    if (!isObj(e)) return o;
+    o.level = num(e.level); o.score = num(e.score); o.runs = num(e.runs);
+    o.totalLevels = num(e.totalLevels); o.totalScore = num(e.totalScore);
+    o.firstAt = num(e.firstAt); o.lastAt = num(e.lastAt);
+    return o;
+  }
+
+  /* Recorde antigo do motor (caio365.<slug>.best) vira o score da conta quando o progresso ainda está vazio. */
+  function legacyEntry(slug) {
+    var best = num(lsGet('caio365.' + slug + '.best'));
+    if (!best) return null;
+    var e = blankEntry(); e.score = best; e.firstAt = e.lastAt = now();
+    return e;
+  }
+
+  function notify(slug) {
+    var prog = progress();
+    for (var i = 0; i < listeners.length; i++) { try { listeners[i](prog, slug || ''); } catch (e) {} }
+    try {
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'caio365:progress', slug: slug || '' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  /* Progresso de um jogo (migra o recorde antigo na primeira leitura). */
+  function progressFor(slug) {
+    var acc = load(), all = readProgress(acc.id);
+    if (all[slug]) { all[slug] = normEntry(all[slug]); return all[slug]; }
+    var mig = legacyEntry(slug);
+    if (mig) { all[slug] = mig; lsSet(PROG_PREFIX + acc.id, JSON.stringify(all)); return mig; }
+    return null;
+  }
+
+  /* Grava o resultado. level e score são recordes (ficam o maior); run/levels/points são incrementos. */
+  function record(slug, p) {
+    if (!slug) return null;
+    p = p || {};
+    var acc = load(), all = readProgress(acc.id);
+    var cur = all[slug] ? normEntry(all[slug]) : (legacyEntry(slug) || blankEntry());
+    if (p.level != null) cur.level = Math.max(cur.level, num(p.level));
+    if (p.score != null) cur.score = Math.max(cur.score, num(p.score));
+    if (p.run) cur.runs += 1;
+    if (p.levels) cur.totalLevels += num(p.levels);
+    if (p.points) cur.totalScore += num(p.points);
+    cur.lastAt = now(); if (!cur.firstAt) cur.firstAt = cur.lastAt;
+    all[slug] = cur;
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify(slug);
+    return cur;
+  }
+
+  function setName(name) { var a = load(); a.name = sanitizeName(name); save(a); notify(''); return a; }
+  function setAvatar(av) { var a = load(); if (AVATARS.indexOf(av) >= 0) { a.avatar = av; save(a); notify(''); } return a; }
+  function resetAccount() { var a = load(); a.name = ''; a.avatar = AVATARS[0]; save(a); notify(''); return a; }
+
+  function clearProgress() {
+    var acc = load();
+    lsDel(PROG_PREFIX + acc.id);
+    // recordes antigos do motor (caio365.<slug>.best) também saem, senão voltariam na próxima migração
+    try {
+      var kill = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && /^caio365\.(.+)\.best$/.test(k)) kill.push(k);
+      }
+      for (var j = 0; j < kill.length; j++) lsDel(kill[j]);
+    } catch (e) {}
+    notify('');
+  }
+
+  function totals(prog) {
+    prog = prog || progress();
+    var t = { games: 0, runs: 0, levels: 0, best: 0, points: 0 };
+    for (var slug in prog) {
+      if (!Object.prototype.hasOwnProperty.call(prog, slug)) continue;
+      var e = normEntry(prog[slug]);
+      if (!e.runs && !e.level && !e.score && !e.totalLevels) continue;
+      t.games++; t.runs += e.runs; t.levels += e.totalLevels; t.points += e.totalScore;
+      if (e.level > t.best) t.best = e.level;
+    }
+    return t;
+  }
+
+  function tag(acc) { acc = acc || load(); return '#' + acc.id.slice(0, 4).toUpperCase(); }
+
+  function exportCode() {
+    var a = load(), prog = progress(), clean = {};
+    for (var slug in prog) { if (Object.prototype.hasOwnProperty.call(prog, slug)) clean[slug] = normEntry(prog[slug]); }
+    return CODE_PREFIX + b64enc(JSON.stringify({ v: 1, name: a.name, avatar: a.avatar, progress: clean }));
+  }
+
+  /* Importa um código: junta com o progresso atual ficando o maior valor em cada campo (pode repetir sem inflar). */
+  function importCode(code) {
+    code = String(code == null ? '' : code).replace(/\s+/g, '');
+    if (code.indexOf(CODE_PREFIX) !== 0) return { ok: false, err: 'prefix' };
+    var p;
+    try { p = JSON.parse(b64dec(code.slice(CODE_PREFIX.length))); } catch (e) { return { ok: false, err: 'decode' }; }
+    if (!isObj(p) || !isObj(p.progress)) return { ok: false, err: 'format' };
+    var acc = load();
+    if (!acc.name && typeof p.name === 'string') acc.name = sanitizeName(p.name);
+    if ((!acc.avatar || acc.avatar === AVATARS[0]) && AVATARS.indexOf(p.avatar) >= 0) acc.avatar = p.avatar;
+    save(acc);
+    var all = readProgress(acc.id), n = 0;
+    for (var slug in p.progress) {
+      if (!Object.prototype.hasOwnProperty.call(p.progress, slug)) continue;
+      var e = normEntry(p.progress[slug]), cur = all[slug] ? normEntry(all[slug]) : blankEntry();
+      cur.level = Math.max(cur.level, e.level);
+      cur.score = Math.max(cur.score, e.score);
+      cur.runs = Math.max(cur.runs, e.runs);
+      cur.totalLevels = Math.max(cur.totalLevels, e.totalLevels);
+      cur.totalScore = Math.max(cur.totalScore, e.totalScore);
+      cur.firstAt = cur.firstAt && e.firstAt ? Math.min(cur.firstAt, e.firstAt) : (cur.firstAt || e.firstAt);
+      cur.lastAt = Math.max(cur.lastAt, e.lastAt);
+      all[slug] = cur; n++;
+    }
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify('');
+    return { ok: true, games: n };
+  }
+
+  function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+
+  return {
+    ACCOUNT_KEY: ACCOUNT_KEY, PROG_PREFIX: PROG_PREFIX, AVATARS: AVATARS, CODE_PREFIX: CODE_PREFIX, NAME_MAX: NAME_MAX,
+    load: load, setName: setName, setAvatar: setAvatar, resetAccount: resetAccount, tag: tag,
+    progress: progress, progressFor: progressFor, record: record, clearProgress: clearProgress, totals: totals,
+    exportCode: exportCode, importCode: importCode, onChange: onChange
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { Endless: Endless, Acc: Acc };
+
+/* ============================================================
+   Micro engine — 365 Jogos (Caio)
+   Um mini-motor para micro-jogos hiper-casuais de 1 a 3 minutos.
+   O jogo define `const GAME = { ... }` e o shell chama Micro.boot(GAME).
+   O motor cuida de: canvas responsivo (480×800 lógicos), loop, input
+   (toque/mouse/teclado), áudio sintetizado (WebAudio), partículas,
+   screen shake, flash, recorde (localStorage), telas de título/fim/pausa.
+   ============================================================ */
+var Micro = (function () {
+  'use strict';
+
+  var W = 480, H = 800;
+  var GAME = null;
+  var canvas, ctx, ui, sndBtn, pauseBtn;
+  var dpr = 1;
+  var state = 'title';            // title | playing | paused | won | lost
+  var elapsed = 0, last = 0, frameNo = 0;
+  var score = 0, best = 0, newBest = false;
+  var endReason = '', endMsg = '', endAt = 0, overlayShown = false;
+  // modo endless (GAME.endless + GAME.buildLevel): andar sem teto, semente por (runSeed, andar), Conta 365
+  var isEndless = false, lvl = 1, runSeed = 0, lvlSeed = 0, lvlRng = null, lvlD = 1;
+  var lvlBest = 0, lvlBestStart = 0, scoreBestStart = 0, levelsCleared = 0;
+  var bannerT = 0, bannerTitle = '', bannerSub = '', BANNER_DUR = 0.9, runCounter = 0;
+  // endMsg normalizado: { key, vars } (texto do jogo, traduzido na hora de mostrar) ou { raw, vars }
+  function normMsg(msg, vars) {
+    if (!msg) return '';
+    if (typeof msg === 'string') {
+      if (hasI18n() && lookup(msg) != null) return { key: msg, vars: vars || null };
+      // rede de segurança: jogo passou o texto JÁ traduzido (api.t('winMsg', {...})) em vez da chave —
+      // recupera chave + variáveis para o overlay continuar traduzindo na troca de idioma ao vivo
+      var rec = hasI18n() ? recoverMsg(msg, vars) : null;
+      if (rec) return rec;
+      return { raw: msg, vars: vars || null };
+    }
+    return msg;
+  }
+  function recoverMsg(str, vars) {
+    var dict = GAME && GAME.i18n, langs = Object.keys(dict), seen = {}, i, k, p;
+    for (i = 0; i < langs.length; i++) {
+      var d = dict[langs[i]];
+      if (!d || typeof d !== 'object') continue;
+      for (k in d) {
+        if (seen[k] || typeof d[k] !== 'string') continue;
+        seen[k] = 1;
+        var tpl = d[k];
+        if (tpl.indexOf('{') < 0) { if (tpl === str) return { key: k, vars: vars || null }; continue; }
+        var parts = tpl.split(/\{(\w+)\}/), names = [], re = '';
+        for (p = 0; p < parts.length; p++) {
+          if (p % 2 === 0) re += parts[p].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          else { names.push(parts[p]); re += '(.+?)'; }
+        }
+        var m = new RegExp('^' + re + '$').exec(str);
+        if (m) {
+          var v = {};
+          for (p = 0; p < names.length; p++) v[names[p]] = m[p + 1];
+          if (vars) for (k in vars) v[k] = vars[k];
+          return { key: k, vars: v };
+        }
+      }
+    }
+    return null;
+  }
+  function fmtMsg(m) { return m.key ? t(m.key, m.vars) : subst(m.raw || '', m.vars); }
+  var prevAct = false;
+
+  // ---------- helpers ----------
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function rand(a, b) { if (b === undefined) { b = a; a = 0; } return a + Math.random() * (b - a); }
+  function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function chance(p) { return Math.random() < p; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  window.clamp = clamp; window.lerp = lerp; window.rand = rand; window.randInt = randInt;
+  window.pick = pick; window.chance = chance;
+  // ponteiro grosso (toque) x fino (mouse/trackpad/caneta): escolhe o texto de controle certo.
+  // Só é "toque" quando (pointer: coarse) casa; navegador sem apontador (headless/desktop sem mouse
+  // detectado) não casa com nada e cai no padrão desktop (fine).
+  function isFinePointer() {
+    try { return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return true; }
+  }
+
+  function storeGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function storeSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* sem storage */ } }
+
+  // ---------- i18n ----------
+  var LANGS = ['pt-BR', 'en', 'es'];
+  var LANG_LABEL = { 'pt-BR': 'PT', en: 'EN', es: 'ES' };
+  var UI = {
+    'pt-BR': {
+      play: '▶ Jogar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jogar de novo',
+      newBest: '★ NOVO RECORDE!', best: '🏆 Recorde:', noBest: '🎯 Sem recorde ainda',
+      dayOf: 'Dia {n} de 365', allGames: '← todos os jogos', seeAll: 'Ver todos os jogos',
+      winTitle: 'Você conseguiu!', loseTitle: 'Fim de jogo', winMsg: 'Missão cumprida!', loseMsg: 'Não foi dessa vez.',
+      scoreLabel: 'pontos', lang: 'Idioma', sound: 'Ligar ou desligar o som',
+      siteName: '365 Jogos', pause: 'Pausar',
+      lvl: 'ANDAR {n}', lvlBest: '🏆 Recorde: Andar {n}', lvlNone: '🎯 Sem recorde ainda',
+      lvlReached: 'Andar {n}', lvlNext: 'Próximo: Andar {n}', lvlRec: 'Recorde: Andar {n} · {pts} pts',
+      lvlShort: 'Andar {n}'
+    },
+    en: {
+      play: '▶ Play', paused: 'Paused', resume: '▶ Resume', again: '↻ Play again',
+      newBest: '★ NEW BEST!', best: '🏆 Best:', noBest: '🎯 No best yet',
+      dayOf: 'Day {n} of 365', allGames: '← all games', seeAll: 'See all games',
+      winTitle: 'You did it!', loseTitle: 'Game over', winMsg: 'Mission accomplished!', loseMsg: 'Not this time.',
+      scoreLabel: 'points', lang: 'Language', sound: 'Turn sound on or off',
+      siteName: '365 Games', pause: 'Pause',
+      lvl: 'LEVEL {n}', lvlBest: '🏆 Best: Level {n}', lvlNone: '🎯 No best yet',
+      lvlReached: 'Level {n}', lvlNext: 'Next: Level {n}', lvlRec: 'Best: Level {n} · {pts} pts',
+      lvlShort: 'Level {n}'
+    },
+    es: {
+      play: '▶ Jugar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jugar de nuevo',
+      newBest: '★ ¡NUEVO RÉCORD!', best: '🏆 Récord:', noBest: '🎯 Aún sin récord',
+      dayOf: 'Día {n} de 365', allGames: '← todos los juegos', seeAll: 'Ver todos los juegos',
+      winTitle: '¡Lo lograste!', loseTitle: 'Fin del juego', winMsg: '¡Misión cumplida!', loseMsg: 'No fue esta vez.',
+      scoreLabel: 'puntos', lang: 'Idioma', sound: 'Activar o desactivar el sonido',
+      siteName: '365 Juegos', pause: 'Pausar',
+      lvl: 'NIVEL {n}', lvlBest: '🏆 Récord: Nivel {n}', lvlNone: '🎯 Aún sin récord',
+      lvlReached: 'Nivel {n}', lvlNext: 'Siguiente: Nivel {n}', lvlRec: 'Récord: Nivel {n} · {pts} pts',
+      lvlShort: 'Nivel {n}'
+    }
+  };
+  function normLang(s) {
+    s = String(s || '').toLowerCase();
+    if (s.indexOf('pt') === 0) return 'pt-BR';
+    if (s.indexOf('es') === 0) return 'es';
+    if (s === 'en' || s.indexOf('en-') === 0 || s.indexOf('en_') === 0) return 'en';
+    return '';
+  }
+  function detectLang() {
+    try {
+      var m = /[?&]lang=([^&#]*)/.exec(window.location.search || '');
+      if (m) {
+        var q = normLang(decodeURIComponent(m[1].replace(/\+/g, ' ')));
+        if (q) return q;
+      }
+    } catch (e) {}
+    var st = normLang(storeGet('caio365.lang', ''));
+    if (st) return st;
+    var nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    return normLang(nav) || 'en';
+  }
+  function hasI18n() {
+    return !!(GAME && GAME.i18n && typeof GAME.i18n === 'object' && !Array.isArray(GAME.i18n) && Object.keys(GAME.i18n).length);
+  }
+  // valor traduzido do jogo: GAME.i18n[lang] → en → pt-BR → campo direto de GAME (jogos legados)
+  function lookup(key) {
+    var dict = GAME && GAME.i18n, v;
+    if (dict && typeof dict === 'object') {
+      var l = dict[api.lang], en = dict.en, pt = dict['pt-BR'];
+      if (l && l[key] != null) v = l[key];
+      else if (en && en[key] != null) v = en[key];
+      else if (pt && pt[key] != null) v = pt[key];
+    }
+    if (v == null && GAME && GAME[key] != null) v = GAME[key];
+    return v;
+  }
+  function subst(s, vars) {
+    if (typeof s !== 'string' || !vars) return s;
+    return s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? String(vars[k]) : m; });
+  }
+  function t(key, vars) {
+    var v = lookup(key);
+    if (v == null) v = key;
+    return subst(v, vars);
+  }
+  // texto do shell (botões, pausa, fim) no idioma atual
+  function tr(key, vars) {
+    var d = UI[api.lang], p = UI['pt-BR'];
+    var s = d && d[key] != null ? d[key] : p[key];
+    return subst(s, vars);
+  }
+  function langSwitchHtml() {
+    if (!hasI18n()) return '';
+    var b = '';
+    for (var i = 0; i < LANGS.length; i++) {
+      var l = LANGS[i], on = l === api.lang;
+      b += '<button type="button" data-lang="' + l + '"' + (on ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + LANG_LABEL[l] + '</button>';
+    }
+    return '<div class="lang-sw" role="group" aria-label="' + esc(tr('lang')) + '">' + b + '</div>';
+  }
+  function applyDocLang() {
+    try {
+      document.documentElement.lang = api.lang;
+      var tt = lookup('title');
+      if (tt) {
+        document.title = tt + ' — ' + tr('siteName');
+        var md = document.querySelector('meta[name="description"]');
+        var tg = lookup('tagline');
+        if (md && tg) md.setAttribute('content', tg);
+      }
+      if (sndBtn) sndBtn.setAttribute('aria-label', tr('sound'));
+      if (pauseBtn) pauseBtn.setAttribute('aria-label', tr('pause'));
+    } catch (e) {}
+  }
+
+  // ---------- áudio sintetizado ----------
+  var Sfx = {
+    ctx: null, master: null, on: true,
+    init: function () {
+      if (this.ctx) return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.85;
+        this.master.connect(this.ctx.destination);
+      } catch (e) { this.ctx = null; }
+    },
+    resume: function () {
+      this.init();
+      if (this.ctx && this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) {} }
+    },
+    tone: function (freq, dur, opt) {
+      if (!this.on) return; this.resume(); if (!this.ctx) return;
+      opt = opt || {};
+      var c = this.ctx, t0 = c.currentTime + (opt.delay || 0);
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = opt.type || 'square';
+      o.frequency.setValueAtTime(freq, t0);
+      if (opt.slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * opt.slide), t0 + dur);
+      var vol = opt.vol == null ? 0.12 : opt.vol;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(this.master);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    },
+    noise: function (dur, opt) {
+      if (!this.on) return; this.resume(); if (!this.ctx) return;
+      opt = opt || {};
+      var c = this.ctx, t0 = c.currentTime + (opt.delay || 0);
+      var len = Math.max(1, Math.floor(c.sampleRate * dur));
+      var buf = c.createBuffer(1, len, c.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var src = c.createBufferSource(); src.buffer = buf;
+      var f = c.createBiquadFilter(); f.type = opt.filterType || 'lowpass'; f.frequency.value = opt.filter || 1200;
+      var g = c.createGain();
+      var vol = opt.vol == null ? 0.15 : opt.vol;
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(f); f.connect(g); g.connect(this.master);
+      src.start(t0); src.stop(t0 + dur + 0.03);
+    },
+    // sons prontos
+    click: function () { this.tone(560, 0.06, { type: 'triangle', vol: 0.1 }); },
+    pick: function () { this.tone(880, 0.07, { type: 'triangle', vol: 0.13 }); this.tone(1320, 0.11, { type: 'triangle', vol: 0.11, delay: 0.055 }); },
+    jump: function () { this.tone(300, 0.12, { type: 'square', vol: 0.09, slide: 2.4 }); },
+    hit: function () { this.noise(0.22, { vol: 0.22, filter: 700 }); this.tone(150, 0.22, { type: 'sawtooth', vol: 0.14, slide: 0.4 }); },
+    win: function () {
+      var n = [523, 659, 784, 1047];
+      for (var i = 0; i < n.length; i++) this.tone(n[i], 0.2, { type: 'triangle', vol: 0.14, delay: i * 0.09 });
+      this.tone(1319, 0.4, { type: 'triangle', vol: 0.12, delay: 0.38 });
+    },
+    levelUp: function () {
+      this.tone(659, 0.1, { type: 'triangle', vol: 0.13 });
+      this.tone(988, 0.16, { type: 'triangle', vol: 0.13, delay: 0.08 });
+      this.tone(1319, 0.14, { type: 'triangle', vol: 0.09, delay: 0.16 });
+    },
+    lose: function () {
+      var n = [392, 330, 262, 196];
+      for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, { type: 'sawtooth', vol: 0.08, delay: i * 0.1 });
+    }
+  };
+
+  // ---------- partículas / efeitos ----------
+  var particles = [], floats = [];
+  var fx = {
+    shakeAmt: 0, flashColor: '#fff', flashAlpha: 0,
+    shake: function (a) { this.shakeAmt = Math.max(this.shakeAmt, a); },
+    flash: function (color, alpha) { this.flashColor = color || '#fff'; this.flashAlpha = Math.max(this.flashAlpha, alpha == null ? 0.5 : alpha); },
+    burst: function (x, y, o) {
+      o = o || {};
+      var n = o.count == null ? 12 : o.count;
+      // cor: aceita `color` ou o alias `colors` (array ou string); nunca fica sem cor
+      var cIn = o.color != null ? o.color : o.colors;
+      var colors = Array.isArray(cIn) ? cIn : [cIn || '#ffffff'];
+      if (!colors.length) colors = ['#ffffff'];
+      var baseSpeed = o.speed == null ? 80 : o.speed;
+      for (var i = 0; i < n; i++) {
+        var spread = o.spread == null ? Math.PI * 2 : o.spread;
+        var ang = o.angle != null ? o.angle + rand(-spread / 2, spread / 2) : rand(0, Math.PI * 2);
+        var sp = rand(o.speedMin == null ? baseSpeed : o.speedMin, o.speedMax == null ? baseSpeed * 1.6 : o.speedMax);
+        var life = rand(o.lifeMin == null ? (o.life == null ? 0.5 : o.life) * 0.6 : o.lifeMin, o.lifeMax == null ? (o.life == null ? 0.5 : o.life) * 1.2 : o.lifeMax);
+        particles.push({
+          x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+          life: life, maxLife: life, size: o.size == null ? 4 : o.size,
+          color: pick(colors), grav: o.gravity == null ? 0 : o.gravity, drag: o.drag == null ? 0.97 : o.drag,
+          shape: o.shape || 'circle', rot: rand(0, 6.28), vr: rand(-8, 8)
+        });
+      }
+      if (particles.length > 700) particles.splice(0, particles.length - 700);
+    },
+    float: function (x, y, text, opt) {
+      opt = opt || {};
+      floats.push({
+        x: x, y: y, text: String(text), color: opt.color || '#ffffff', size: opt.size || 24,
+        life: opt.life || 0.8, maxLife: opt.life || 0.8, vy: opt.vy == null ? -70 : opt.vy
+      });
+    },
+    clear: function () { particles.length = 0; floats.length = 0; this.shakeAmt = 0; this.flashAlpha = 0; }
+  };
+
+  function updateFx(dt) {
+    fx.shakeAmt *= Math.exp(-9 * dt);
+    if (fx.shakeAmt < 0.15) fx.shakeAmt = 0;
+    fx.flashAlpha = Math.max(0, fx.flashAlpha - dt * 2.2);
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.vy += p.grav * dt;
+      var drag = Math.pow(p.drag, dt * 60);
+      p.vx *= drag; p.vy *= drag;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    }
+    for (var j = floats.length - 1; j >= 0; j--) {
+      var f = floats[j];
+      f.life -= dt;
+      if (f.life <= 0) { floats.splice(j, 1); continue; }
+      f.y += f.vy * dt;
+      f.vy *= Math.pow(0.9, dt * 60);
+    }
+  }
+
+  function drawFx(c) {
+    var i, p, f, a;
+    for (i = 0; i < particles.length; i++) {
+      p = particles[i];
+      a = clamp(p.life / p.maxLife, 0, 1);
+      c.globalAlpha = a;
+      c.fillStyle = p.color;
+      if (p.shape === 'square') {
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillRect(-p.size / 2, -p.size / 2, p.size, p.size); c.restore();
+      } else if (p.shape === 'spark') {
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillRect(-p.size * 1.4, -p.size * 0.25, p.size * 2.8, p.size * 0.5); c.restore();
+      } else {
+        c.beginPath(); c.arc(p.x, p.y, Math.max(0.5, p.size * (0.4 + 0.6 * a)), 0, 6.2832); c.fill();
+      }
+    }
+    c.globalAlpha = 1;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (i = 0; i < floats.length; i++) {
+      f = floats[i];
+      a = Math.min(1, f.life / (f.maxLife * 0.45));
+      var pop = 1 + Math.max(0, (f.life - f.maxLife + 0.12) / 0.12) * 0.5;
+      c.globalAlpha = a;
+      c.font = '900 ' + Math.round(f.size * pop) + 'px ui-rounded, system-ui, sans-serif';
+      c.lineWidth = Math.max(3, f.size * 0.18); c.strokeStyle = 'rgba(5,8,20,0.85)'; c.lineJoin = 'round';
+      c.strokeText(f.text, f.x, f.y);
+      c.fillStyle = f.color; c.fillText(f.text, f.x, f.y);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // ---------- input ----------
+  var keysDown = Object.create(null);
+  var keysJust = Object.create(null);
+  var ptr = { held: false, id: null, x: W / 2, y: H / 2, sx: W / 2, sy: H / 2, downJust: false, upJust: false, swipe: null };
+  var input = {
+    held: false, pressed: false, confirm: false, released: false, tap: null,
+    down: { left: false, right: false, up: false, down: false },
+    dirPressed: { left: false, right: false, up: false, down: false },
+    pointer: { x: W / 2, y: H / 2, px: W / 2, py: H / 2, dx: 0, dy: 0, held: false, startX: W / 2, startY: H / 2 },
+    swipe: null, keys: keysDown
+  };
+  var DIR_KEYS = {
+    left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
+    up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS']
+  };
+  var ACTION_KEYS = ['Space', 'Enter', 'NumpadEnter'];
+  var GAME_CODES = { Space: 1, Enter: 1, NumpadEnter: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1 };
+
+  function mapPointer(e) {
+    var r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / Math.max(1, r.width) * W, y: (e.clientY - r.top) / Math.max(1, r.height) * H };
+  }
+  function onPointerDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    Sfx.resume();
+    var p = mapPointer(e);
+    ptr.held = true; ptr.id = e.pointerId;
+    ptr.x = p.x; ptr.y = p.y; ptr.sx = p.x; ptr.sy = p.y;
+    ptr.downJust = true;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    if (e.cancelable) e.preventDefault();
+  }
+  function onPointerMove(e) {
+    if (ptr.held) {
+      if (e.pointerId !== ptr.id) return;
+      var p = mapPointer(e);
+      ptr.x = p.x; ptr.y = p.y;
+      return;
+    }
+    // hover sem clique (mouse/caneta): atualiza a posição do ponteiro para menus e cartas
+    if (e.pointerType === 'touch') return;
+    var q = mapPointer(e);
+    ptr.x = clamp(q.x, 0, W); ptr.y = clamp(q.y, 0, H);
+    ptr.sx = ptr.x; ptr.sy = ptr.y;
+  }
+  function onPointerUp(e) {
+    if (!ptr.held || (e.pointerId !== undefined && ptr.id !== null && e.pointerId !== ptr.id)) return;
+    ptr.held = false; ptr.id = null; ptr.upJust = true;
+    var dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy;
+    if (Math.abs(dx) > 28 || Math.abs(dy) > 28) {
+      ptr.swipe = { x: dx > 28 ? 1 : dx < -28 ? -1 : 0, y: dy > 28 ? 1 : dy < -28 ? -1 : 0 };
+    }
+  }
+  function onKeyDown(e) {
+    if (GAME_CODES[e.code] && e.cancelable) e.preventDefault();
+    if (e.repeat) return;
+    keysDown[e.code] = true; keysJust[e.code] = true;
+    Sfx.resume();
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.cancelable) e.preventDefault();
+      if (state === 'playing') pause();
+      else if (state === 'paused') resume();
+      return;
+    }
+    if (ACTION_KEYS.indexOf(e.code) >= 0) {
+      if (state === 'title') { e.preventDefault(); startRun(); }
+      else if ((state === 'won' || state === 'lost') && overlayShown) { e.preventDefault(); startRun(); }
+      else if (state === 'paused' && overlayShown) { e.preventDefault(); resume(); }
+    }
+  }
+  function onKeyUp(e) { keysDown[e.code] = false; }
+
+  function beginFrame() {
+    var k = keysDown;
+    var pdown = ptr.held;
+    var actNow = pdown || !!k.Space || !!k.ArrowUp || !!k.KeyW || !!k.Enter || !!k.NumpadEnter;
+    input.held = pdown || !!k.Space || !!k.ArrowUp || !!k.KeyW;
+    input.pressed = ptr.downJust || !!keysJust.Space || !!keysJust.ArrowUp || !!keysJust.KeyW || !!keysJust.Enter || !!keysJust.NumpadEnter;
+    // confirmação de menu/carta: só Espaço/Enter/clique — W e ↑ são direção de movimento
+    input.confirm = ptr.downJust || !!keysJust.Space || !!keysJust.Enter || !!keysJust.NumpadEnter;
+    input.released = prevAct && !actNow;
+    prevAct = actNow;
+    input.tap = ptr.downJust ? { x: ptr.x, y: ptr.y } : null;
+
+    var dirs = { left: false, right: false, up: false, down: false };
+    for (var d in DIR_KEYS) {
+      for (var i = 0; i < DIR_KEYS[d].length; i++) if (k[DIR_KEYS[d][i]]) dirs[d] = true;
+    }
+    if (ptr.held) {
+      var dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy;
+      if (dx < -22) dirs.left = true; else if (dx > 22) dirs.right = true;
+      if (dy < -22) dirs.up = true; else if (dy > 22) dirs.down = true;
+    }
+    for (var dd in dirs) {
+      input.dirPressed[dd] = dirs[dd] && !input.down[dd];
+      input.down[dd] = dirs[dd];
+    }
+    var p = input.pointer;
+    p.px = p.x; p.py = p.y;
+    p.x = ptr.x; p.y = ptr.y;
+    p.dx = p.x - p.px; p.dy = p.y - p.py;
+    p.held = ptr.held; p.startX = ptr.sx; p.startY = ptr.sy;
+    input.swipe = ptr.swipe ? { x: ptr.swipe.x, y: ptr.swipe.y } : null;
+  }
+
+  function clearEdges() {
+    keysJust = Object.create(null);
+    ptr.downJust = false; ptr.upJust = false; ptr.swipe = null;
+  }
+
+  // ---------- API exposta para o jogo ----------
+  var api = {
+    W: W, H: H, w: W, h: H,
+    id: 'jogo', state: 'title', score: 0, best: 0, lang: 'pt-BR', time: 0, frame: 0,
+    t: t,
+    input: input, sfx: Sfx, fx: fx,
+    rand: rand, randInt: randInt, pick: pick, chance: chance, clamp: clamp, lerp: lerp,
+    storage: { get: storeGet, set: storeSet },
+    // faixa superior (px lógicos) ocupada por #pause e #snd (44px em top:10 + 4px de folga):
+    // o HUD do jogo desenha a partir daqui (nada de HUD por baixo dos botões do motor)
+    safeTop: 58,
+    pointer: isFinePointer() ? 'fine' : 'coarse',
+    // placar só muda durante a partida: depois de win/lose o resultado e o recorde ficam congelados
+    setScore: function (n) { if (state !== 'playing') return; score = Math.max(0, Math.round(n) || 0); api.score = score; },
+    addScore: function (n) { if (state !== 'playing') return; var d = Math.round(n) || 0; if (!d) return; score = Math.max(0, score + d); api.score = score; },
+    // endless: win() = andar limpo (avança para o próximo); lose() encerra a partida. Legado: win() encerra como vitória.
+    win: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; if (isEndless) doNextLevel(msg, vars); else doEnd(true, msg, vars); },
+    lose: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; doEnd(false, msg, vars); },
+    pause: pause,
+    endless: null,
+    img: imgRec,
+    spr: drawSpr,
+    assetsReady: true
+  };
+
+  // ---------- sprites (assets embutidos pelo build como data URI) ----------
+  // O jogo guarda PNGs em <pasta>/assets/*.png; o build vira { nome: 'data:image/png;base64,...' }
+  // em window.__ASSETS__. O jogo desenha com api.spr('nome', x, y, { s, flip, rot, a, frame, cols, ... }).
+  var ASSETS = {};
+  var assetsLeft = 0;
+  (function () {
+    var src = (typeof window !== 'undefined' && window.__ASSETS__) || {};
+    for (var k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      (function (name, uri) {
+        var rec = { img: new Image(), w: 0, h: 0, ok: false };
+        ASSETS[name] = rec;
+        assetsLeft++;
+        rec.img.onload = function () {
+          rec.w = rec.img.naturalWidth; rec.h = rec.img.naturalHeight; rec.ok = rec.w > 0;
+          assetsLeft--; api.assetsReady = assetsLeft <= 0;
+        };
+        rec.img.onerror = function () { assetsLeft--; api.assetsReady = assetsLeft <= 0; };
+        rec.img.src = uri;
+      })(k, src[k]);
+    }
+    api.assetsReady = assetsLeft <= 0;
+  })();
+
+  function imgRec(name) {
+    var a = ASSETS[name];
+    return a && a.ok ? a : null;
+  }
+
+  // silhueta branca do asset (flash de dano), montada uma vez e reaproveitada
+  function whiteSheet(a) {
+    if (a.white) return a.white;
+    var c = document.createElement('canvas');
+    c.width = a.w; c.height = a.h;
+    var g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(a.img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, a.w, a.h);
+    a.white = c;
+    return c;
+  }
+
+  // Desenha um sprite (ou um quadro de uma folha) com nearest-neighbor.
+  // o: s (escala), w/h (tamanho final), flip (espelha), rot (radianos), a (alpha 0..1),
+  //    ax/ay (âncora 0..1, padrão centro), frame (índice), cols/rows (grade da folha), sx/sy/sw/sh (recorte),
+  //    white (0..1: flash de dano; 1 = silhueta branca pura).
+  // Devolve false enquanto a imagem não carregou (o jogo pode desenhar um substituto).
+  function drawSpr(name, x, y, o) {
+    var a = ASSETS[name];
+    if (!a || !a.ok || !ctx) return false;
+    o = o || {};
+    var cols = o.cols || 1, rows = o.rows || 1;
+    var sw = o.sw != null ? o.sw : Math.floor(a.w / cols);
+    var sh = o.sh != null ? o.sh : Math.floor(a.h / rows);
+    var fi = o.frame || 0;
+    var fx = fi % cols, fy = Math.floor(fi / cols) % rows;
+    var sx = (o.sx != null ? o.sx : 0) + fx * sw;
+    var sy = (o.sy != null ? o.sy : 0) + fy * sh;
+    var s = o.s != null ? o.s : 1;
+    var dw = o.w != null ? o.w : sw * s, dh = o.h != null ? o.h : sh * s;
+    var ax = o.ax != null ? o.ax : 0.5, ay = o.ay != null ? o.ay : 0.5;
+    // pixel-snap: em escala inteira e sem rotação, encosta o canto no pixel do aparelho
+    var px = x, py = y;
+    if (!o.rot) { px = Math.round(x * dpr) / dpr; py = Math.round(y * dpr) / dpr; }
+    var wf = o.white || 0;
+    function blit(src, wa) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (o.a != null) ctx.globalAlpha *= o.a;
+      if (wa != null) ctx.globalAlpha *= wa;
+      ctx.translate(px, py);
+      if (o.rot) ctx.rotate(o.rot);
+      if (o.flip) ctx.scale(-1, 1);
+      ctx.drawImage(src, sx, sy, sw, sh, -dw * ax, -dh * ay, dw, dh);
+      ctx.restore();
+    }
+    if (wf < 1) blit(a.img, null);
+    if (wf > 0) blit(whiteSheet(a), wf >= 1 ? null : Math.min(1, wf));
+    return true;
+  }
+
+  // ---------- estados ----------
+  function setLang(l) {
+    if (LANGS.indexOf(l) < 0 || l === api.lang) return;
+    api.lang = l;
+    storeSet('caio365.lang', l);
+    applyDocLang();
+    Sfx.click();
+    if (state === 'title') showTitle();
+    else if ((state === 'won' || state === 'lost') && overlayShown) showEnd();
+    else if (state === 'paused' && overlayShown) showPause();
+  }
+
+  // ---------- endless + Conta 365 ----------
+  function strHash(str) {
+    var h = 2166136261 >>> 0, i;
+    str = String(str == null ? '' : str);
+    for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function accId() { try { return (typeof Acc !== 'undefined') ? Acc.load().id : 'anon'; } catch (e) { return 'anon'; } }
+  // endereço do jogo na Conta 365 = pasta do jogo no site (slug), igual ao que o hub usa nos cards
+  function slug() { return api.slug || api.id || 'jogo'; }
+  function acctProg() { try { return (typeof Acc !== 'undefined') ? Acc.progressFor(slug()) : null; } catch (e) { return null; } }
+  function acctRecord(p) {
+    try { if (typeof Acc !== 'undefined') return Acc.record(slug(), p); } catch (e) {}
+    return null;
+  }
+  // prepara o andar `n`: semente determinística a partir de (runSeed, n), rng do andar e dificuldade D
+  function prepLevel(n) {
+    lvl = n;
+    lvlSeed = Endless.hash(runSeed, lvl);
+    lvlRng = Endless.rng(lvlSeed);
+    lvlD = Endless.diff(lvl);
+    if (api.endless) {
+      api.endless.level = lvl; api.endless.runSeed = runSeed; api.endless.seed = lvlSeed;
+      api.endless.rng = lvlRng; api.endless.D = lvlD; api.endless.best = lvlBest;
+    }
+  }
+  // andar limpo: avança o andar, sorteia a semente do próximo, grava o recorde e mostra o banner
+  function doNextLevel(msg, vars) {
+    levelsCleared++;
+    var next = lvl + 1;
+    prepLevel(next);
+    var rec = acctRecord({ level: next, score: score });
+    if (rec) { if (rec.level > lvlBest) lvlBest = rec.level; }
+    if (api.endless) api.endless.best = lvlBest;
+    if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, next, lvlRng);
+    bannerTitle = tr('lvl', { n: next });
+    bannerSub = msg ? fmtMsg(normMsg(msg, vars)) : '';
+    bannerT = BANNER_DUR;
+    Sfx.levelUp();
+  }
+  function drawBanner(c) {
+    if (bannerT <= 0) return;
+    var p = 1 - bannerT / BANNER_DUR;
+    var a = Math.min(1, p / 0.14, bannerT / 0.22);
+    if (a <= 0) return;
+    var ease = 1 - Math.pow(1 - Math.min(1, p / 0.32), 3);
+    var acc = GAME.accent || '#ffb347';
+    var cy = H * 0.4, bh = 140;
+    c.save();
+    var g = c.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+    g.addColorStop(0, 'rgba(4,6,14,0)'); g.addColorStop(0.2, 'rgba(4,6,14,.88)');
+    g.addColorStop(0.8, 'rgba(4,6,14,.88)'); g.addColorStop(1, 'rgba(4,6,14,0)');
+    c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, cy - bh / 2, W, bh);
+    c.fillStyle = acc; c.globalAlpha = a * 0.95;
+    var lw = W * (0.2 + 0.6 * ease);
+    c.fillRect(W / 2 - lw / 2, cy - 46, lw, 3);
+    c.fillRect(W / 2 - lw / 2, cy + 43, lw, 3);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 50px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    try { c.letterSpacing = '2px'; } catch (e) {}
+    var tw = c.measureText(bannerTitle).width || 1;
+    var sc = Math.min(1, (W - 64) / tw) * (1.16 - 0.16 * ease);
+    c.save(); c.translate(W / 2, cy - (bannerSub ? 13 : 0)); c.scale(sc, sc);
+    c.globalAlpha = a; c.shadowColor = acc; c.shadowBlur = 24;
+    c.fillStyle = '#ffffff'; c.fillText(bannerTitle, 0, 0);
+    c.restore();
+    if (bannerSub) {
+      c.globalAlpha = a; c.fillStyle = acc;
+      c.font = '800 18px ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      try { c.letterSpacing = '1.5px'; } catch (e) {}
+      var sub = String(bannerSub).toUpperCase();
+      var tw2 = c.measureText(sub).width || 1;
+      var sc2 = Math.min(1, (W - 56) / tw2);
+      c.save(); c.translate(W / 2, cy + 30); c.scale(sc2, sc2); c.fillText(sub, 0, 0); c.restore();
+    }
+    c.restore();
+  }
+
+  function showTitle() {
+    state = 'title'; api.state = 'title'; overlayShown = true;
+    syncPauseBtn();
+    // tutorial por dispositivo: howtoFine (opcional) em mouse/teclado; howto em toque (e como padrão)
+    var howtoRaw = isFinePointer() ? lookup('howtoFine') : null;
+    if (howtoRaw == null) howtoRaw = lookup('howto');
+    if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
+    var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
+    var day = GAME.day || window.__DAY__ || 0;
+    var eyebrow = GAME.eyebrow || (day > 0 ? tr('dayOf', { n: day }) : '');
+    var bestHtml = isEndless
+      ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
+      : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
+    var title = lookup('title'), tagline = lookup('tagline');
+    ui.innerHTML =
+      '<div class="ov title">' +
+        '<a class="top-link" href="../">' + esc(tr('allGames')) + '</a>' +
+        '<div class="card">' +
+          (eyebrow ? '<div class="eyebrow">' + esc(eyebrow) + '</div>' : '') +
+          '<h1>' + esc(title || 'Jogo') + '</h1>' +
+          '<p class="tagline">' + esc(tagline || '') + '</p>' +
+          (howto ? '<ul class="howto">' + howto + '</ul>' : '') +
+          '<button class="btn" type="button" data-act="play">' + esc(tr('play')) + '</button>' +
+          '<div class="best">' + bestHtml + '</div>' +
+        '</div>' +
+        langSwitchHtml() +
+      '</div>';
+  }
+
+  function showEnd() {
+    overlayShown = true;
+    var won = endReason === 'won';
+    var label = lookup('scoreLabel') || tr('scoreLabel');
+    if (isEndless) {
+      // fim de partida endless: andar alcançado em destaque, recorde de andar/pontos, botão de jogar de novo
+      var eBest = newBest
+        ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+        : '<div class="best">' + esc(tr('lvlRec', { n: lvlBest, pts: best })) + '</div>';
+      var eMsg = endMsg ? fmtMsg(endMsg) : tr('loseMsg');
+      ui.innerHTML =
+        '<div class="ov end lose endless">' +
+          '<div class="card">' +
+            '<div class="big">' + (GAME.loseEmoji || '💥') + '</div>' +
+            '<div class="lvl-lbl">' + esc(tr('lvlReached', { n: '' }).trim()) + '</div>' +
+            '<div class="lvl-big">' + lvl + '</div>' +
+            '<p class="msg">' + esc(eMsg) + '</p>' +
+            '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+            eBest +
+            '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+            '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+          '</div>' +
+          langSwitchHtml() +
+        '</div>';
+      return;
+    }
+    var bestHtml = newBest
+      ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+      : '<div class="best">' + esc(tr('best')) + ' <b>' + best + '</b></div>';
+    var emoji = won ? (GAME.winEmoji || '🏆') : (GAME.loseEmoji || '💥');
+    var h2 = won ? (lookup('winTitle') || tr('winTitle')) : (lookup('loseTitle') || tr('loseTitle'));
+    var msg = endMsg ? fmtMsg(endMsg) : (won ? tr('winMsg') : tr('loseMsg'));
+    ui.innerHTML =
+      '<div class="ov end ' + (won ? 'win' : 'lose') + '">' +
+        '<div class="card">' +
+          '<div class="big">' + emoji + '</div>' +
+          '<h2>' + esc(h2) + '</h2>' +
+          '<p class="msg">' + esc(msg) + '</p>' +
+          '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+          bestHtml +
+          '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+          '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+        '</div>' +
+        langSwitchHtml() +
+      '</div>';
+  }
+
+  function startRun() {
+    if (!GAME) return;
+    Sfx.resume(); Sfx.click();
+    elapsed = 0; score = 0; api.score = 0; api.time = 0;
+    newBest = false; overlayShown = false; endReason = ''; endMsg = '';
+    keysJust = Object.create(null);
+    ptr.downJust = false; ptr.upJust = false; ptr.swipe = null;
+    prevAct = false;
+    fx.clear();
+    if (ui) ui.innerHTML = '';
+    state = 'playing'; api.state = 'playing';
+    if (isEndless) {
+      // semente da partida: nova a cada run, misturada com a conta (mesma conta + mesmo contador = mesma sequência)
+      runCounter++;
+      runSeed = Endless.hash(((Date.now() & 0x7fffffff) ^ strHash(accId())) >>> 0, (runCounter * 2654435761) >>> 0);
+      levelsCleared = 0; bannerT = 0; bannerTitle = ''; bannerSub = '';
+      lvlBestStart = lvlBest; scoreBestStart = best;
+      prepLevel(1);
+      if (typeof GAME.reset === 'function') GAME.reset(api);
+      if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, 1, lvlRng);
+      var rec0 = acctRecord({ level: 1, score: 0 });
+      if (rec0 && rec0.level > lvlBest) lvlBest = rec0.level;
+      if (api.endless) api.endless.best = lvlBest;
+    } else if (typeof GAME.reset === 'function') GAME.reset(api);
+    syncPauseBtn();
+    last = performance.now();
+  }
+
+  function showPause() {
+    overlayShown = true;
+    ui.innerHTML = '<div class="ov paused"><div class="card"><h2>' + esc(tr('paused')) + '</h2><button class="btn" type="button" data-act="resume">' + esc(tr('resume')) + '</button></div></div>';
+  }
+  function pause() {
+    if (state !== 'playing') return;
+    state = 'paused'; api.state = 'paused';
+    showPause();
+    syncPauseBtn();
+  }
+  function resume() {
+    if (state !== 'paused') return;
+    if (ui) ui.innerHTML = '';
+    overlayShown = false;
+    state = 'playing'; api.state = 'playing';
+    syncPauseBtn();
+    last = performance.now();
+    Sfx.click();
+  }
+  function syncPauseBtn() {
+    if (pauseBtn) pauseBtn.classList.toggle('show', state === 'playing');
+  }
+
+  function doEnd(won, msg, vars) {
+    state = won ? 'won' : 'lost'; api.state = state;
+    endReason = state;
+    endMsg = normMsg(msg, vars);
+    syncPauseBtn();
+    if (isEndless) {
+      // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
+      var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
+      if (rec && rec.level > lvlBest) lvlBest = rec.level;
+      var newLvlRec = lvl > lvlBestStart;
+      var newPtsRec = score > scoreBestStart && score > 0;
+      newBest = newLvlRec || newPtsRec;
+      if (score > best) { best = score; api.best = best; }
+      storeSet('caio365.' + slug() + '.best', best);
+      if (api.endless) api.endless.best = lvlBest;
+    } else {
+      newBest = score > best;
+      if (newBest) { best = score; api.best = best; storeSet('caio365.' + slug() + '.best', best); }
+      acctRecord({ score: score, run: 1, points: score });
+    }
+    overlayShown = false;
+    var delay = GAME.outroDelay == null ? 0.55 : GAME.outroDelay;
+    endAt = performance.now() + delay * 1000;
+    if (won) Sfx.win(); else Sfx.lose();
+    if (navigator.vibrate) { try { navigator.vibrate(won ? [25, 40, 35] : 120); } catch (e) {} }
+  }
+
+  function onUiClick(e) {
+    var tgEl = e.target && e.target.closest ? e.target.closest('[data-lang]') : null;
+    if (tgEl) { setLang(tgEl.getAttribute('data-lang')); return; }
+    var el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+    if (el) {
+      var a = el.getAttribute('data-act');
+      if (a === 'play' || a === 'again') startRun();
+      else if (a === 'resume') resume();
+      return;
+    }
+    if (e.target && e.target.closest && e.target.closest('a')) return;
+    if (state === 'title' || ((state === 'won' || state === 'lost') && overlayShown)) startRun();
+  }
+
+  function updateSndBtn() {
+    if (!sndBtn) return;
+    sndBtn.textContent = Sfx.on ? '🔊' : '🔇';
+    sndBtn.setAttribute('aria-pressed', Sfx.on ? 'true' : 'false');
+  }
+
+  // ---------- loop ----------
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+
+  function render() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = GAME.bg || '#070912';
+    ctx.fillRect(0, 0, W, H);
+    var sx = 0, sy = 0;
+    if (fx.shakeAmt > 0.15) { sx = rand(-fx.shakeAmt, fx.shakeAmt); sy = rand(-fx.shakeAmt, fx.shakeAmt); }
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (typeof GAME.draw === 'function') GAME.draw(ctx, api);
+    drawFx(ctx);
+    ctx.restore();
+    if (fx.flashAlpha > 0.01) {
+      ctx.globalAlpha = Math.min(1, fx.flashAlpha);
+      ctx.fillStyle = fx.flashColor || '#fff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+    drawBanner(ctx);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!last) last = now;
+    var dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    frameNo++; api.frame = frameNo;
+    beginFrame();
+    if (state === 'playing') {
+      elapsed += dt; api.time = elapsed;
+      if (bannerT > 0) bannerT = Math.max(0, bannerT - dt);   // banner do andar novo congela a update; o draw continua
+      else if (typeof GAME.update === 'function') GAME.update(dt, api);
+    }
+    if (state === 'paused' && bannerT > 0) bannerT = Math.max(0, bannerT - dt);
+    if (state !== 'paused') updateFx(dt);
+    render();
+    if ((state === 'won' || state === 'lost') && !overlayShown && performance.now() >= endAt) showEnd();
+    clearEdges();
+  }
+
+  // ---------- boot ----------
+  function boot(game) {
+    GAME = game || {};
+    canvas = document.getElementById('c');
+    ui = document.getElementById('ui');
+    sndBtn = document.getElementById('snd');
+    pauseBtn = document.getElementById('pause');
+    ctx = canvas.getContext('2d');
+    resize();
+    api.id = GAME.id || 'jogo';
+    api.slug = (typeof window !== 'undefined' && window.__SLUG__) || GAME.slug || api.id;   // pasta do jogo no site (chave da Conta 365 e do hub)
+    Sfx.on = storeGet('caio365.sound', '1') !== '0';
+    updateSndBtn();
+    api.lang = hasI18n() ? detectLang() : 'pt-BR';
+    applyDocLang();
+    best = parseInt(storeGet('caio365.' + api.slug + '.best', '0'), 10) || 0;
+    // recorde antigo gravado pelo id do GAME (antes do slug) também conta na migração
+    if (api.id !== api.slug) best = Math.max(best, parseInt(storeGet('caio365.' + api.id + '.best', '0'), 10) || 0);
+    isEndless = !!(GAME.endless === true && typeof GAME.buildLevel === 'function' && typeof Endless !== 'undefined');
+    var pe = acctProg();   // migra o recorde legado para a Conta 365 na primeira leitura
+    if (pe) { if (pe.level > lvlBest) lvlBest = pe.level; if (pe.score > best) best = pe.score; }
+    api.best = best;
+    if (isEndless) {
+      api.endless = {
+        level: 1, runSeed: 0, seed: 0, rng: null, D: 1, best: lvlBest, diff: Endless.diff,
+        next: function () { if (state === 'playing' && bannerT <= 0) doNextLevel(null, null); },
+        fail: function () { if (state === 'playing' && bannerT <= 0) doEnd(false, '', null); }
+      };
+      runSeed = Endless.hash(strHash(accId()), 0x365);   // semente decorativa do título (determinística)
+      prepLevel(1);
+    }
+
+    window.addEventListener('resize', resize);
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    ui.addEventListener('click', onUiClick);
+    sndBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      Sfx.on = !Sfx.on;
+      storeSet('caio365.sound', Sfx.on ? '1' : '0');
+      updateSndBtn();
+      if (Sfx.on) Sfx.click();
+    });
+    if (pauseBtn) pauseBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (state === 'playing') pause();
+      else if (state === 'paused') resume();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && state === 'playing') pause();
+    });
+
+    window.__micro = {
+      api: api, GAME: GAME,
+      get state() { return state; },
+      get score() { return score; },
+      get best() { return best; },
+      get level() { return lvl; },
+      get endless() { return api.endless; },
+      get banner() { return bannerT; },
+      get bannerTitle() { return bannerTitle; },
+      get bannerSub() { return bannerSub; }
+    };
+
+    try { if (typeof GAME.reset === 'function') GAME.reset(api); } catch (e) { console.error(e); }
+    if (isEndless) { try { GAME.buildLevel(api, 1, lvlRng); } catch (e) { console.error(e); } }
+    showTitle();
+    requestAnimationFrame(frame);
+  }
+
+  return { boot: boot, api: api, Sfx: Sfx, fx: fx };
+})();
+
+</script>
+<script>
+/* Buraco Voraz — Dia 4 (365 Jogos) — Caio (@caio)
+   "Arraste o buraco, engula a praça inteira e devore o Buraco Zero. Cada andar é uma praça nova, mais difícil, até o infinito."
+   Endless procedural (ENDLESS.md §1..§7): andar novo = praça, objetos, metas, tempo e Buraco Zero gerados por Endless.hash(runSeed, level).
+   Sem texto fixo: tudo via api.t()/META. */
+var GAME = (function () {
+  'use strict';
+  var META = {"pt-BR":{"title":"Buraco Voraz","tagline":"Arraste o buraco, engula a praça inteira e devore o Buraco Zero. Cada andar é uma praça nova, mais difícil, até o infinito.","howto":["👆 Arraste o dedo para guiar o buraco: tudo que é menor que ele cai lá dentro.","🕳️ Cada objeto engolido soma massa e sobe o Porte do buraco — paredes viram comida.","👹 No Porte 6 o Buraco Zero vira presa: encoste nele para engolir o chefe e limpar o andar. Aí vem outro andar, mais duro, até o infinito."],"scoreLabel":"pontos","winTitle":"ANDAR LIMPO!","loseTitle":"FIM DE JOGO!","winEmoji":"🏆","loseEmoji":"🕳️","winMsg":"Buraco Zero engolido com {time} s de sobra! +{pts} de bônus.","loseMsgTime":"O tempo acabou: você engoliu {k} objetos e parou no Porte {n}.","loseMsgBoss":"O Buraco Zero engoliu você no Porte {n}! Só encoste nele no Porte 6.","hudPorte":"PORTE {n}","hudPoints":"PONTOS","hudTime":"TEMPO","hudCombo":"×{m} COMBO","hintDrag":"Arraste para guiar o buraco","hintKeys":"ou setas / WASD","hintRing":"Encha o anel de ouro para subir de Porte","goalHint":"Chegue ao Porte 6 e encoste no Buraco Zero","hintDanger":"Cuidado! Nos Portes 1–5 o Buraco Zero engole você","zone1":"CANTEIRO DA FEIRA","zone2":"CALÇADÃO","zone3":"RUA DOS CARROS","zone4":"LARGO DO BURACO ZERO","zoneSub1":"Comece pelos cones, pombos, caixas e lixeiras","zoneSub2":"Bancos e motos já são comida — as barracas ainda não","zoneSub3":"Carros e árvores caem no buraco; cuidado com o chefe","zoneSub4":"Só no Porte 6: engula o Buraco Zero","bossName":"BURACO ZERO","bossLocked":"SÓ NO PORTE {n}","bossEat":"PODE ENGOLIR!","danger":"PERIGO!","toastBossReady":"O BURACO ZERO VIROU COMIDA!","fltPorteUp":"PORTE {n}!","fltMax":"PORTE MÁXIMO!","fltCombo":"COMBO ×{m}!","fltNewFood":"AGORA PODE: {food}","fltBlocked":"GRANDE DEMAIS!","fltSwallowed":"ENGOLIDO!","fltTimeUp":"TEMPO!","fltBonus":"+{n} DE BÔNUS","zoneClear":"ZONA LIMPA!","hurryUp":"CORRE!","timeHalf":"RESTAM {s} SEGUNDOS!","food1":"CONES E POMBOS","food2":"CAIXAS E LIXEIRAS","food3":"BANCOS E MOTOS","food4":"CARROS E ÁRVORES","food5":"BARRACAS E VANS","food6":"ESTÁTUA E PRÉDIO","hudFloor":"ANDAR {n}"},"en":{"title":"Ravenous Hole","tagline":"Drag the hole, swallow the whole square and devour the Zero Hole. Every floor is a brand-new square, harder than the last, forever.","howto":["👆 Drag your finger to steer the hole: anything smaller than it falls right in.","🕳️ Every swallowed object adds mass and levels up the hole — walls become food.","👹 At Tier 6 the Zero Hole becomes prey: touch it to swallow the boss and clear the floor. Then a harder floor comes, forever."],"scoreLabel":"points","winTitle":"FLOOR CLEARED!","loseTitle":"GAME OVER!","winEmoji":"🏆","loseEmoji":"🕳️","winMsg":"Zero Hole swallowed with {time}s to spare! +{pts} bonus.","loseMsgTime":"Time is up: you swallowed {k} objects and stopped at Tier {n}.","loseMsgBoss":"The Zero Hole swallowed you at Tier {n}! You can only touch it at Tier 6.","hudPorte":"TIER {n}","hudPoints":"SCORE","hudTime":"TIME","hudCombo":"×{m} COMBO","hintDrag":"Drag to steer the hole","hintKeys":"or arrows / WASD","hintRing":"Fill the gold ring to level up your tier","goalHint":"Reach Tier 6 and touch the Zero Hole","hintDanger":"Watch out! At Tiers 1–5 the Zero Hole swallows you","zone1":"FAIR GARDEN","zone2":"PROMENADE","zone3":"CAR STREET","zone4":"ZERO HOLE SQUARE","zoneSub1":"Start with cones, pigeons, boxes and trash cans","zoneSub2":"Benches and motorbikes are food now — stalls are not yet","zoneSub3":"Cars and trees fall in; keep away from the boss","zoneSub4":"Tier 6 only: swallow the Zero Hole","bossName":"ZERO HOLE","bossLocked":"TIER {n} ONLY","bossEat":"EDIBLE NOW!","danger":"DANGER!","toastBossReady":"THE ZERO HOLE IS FOOD NOW!","fltPorteUp":"TIER {n}!","fltMax":"MAX TIER!","fltCombo":"COMBO ×{m}!","fltNewFood":"NOW EDIBLE: {food}","fltBlocked":"TOO BIG!","fltSwallowed":"SWALLOWED!","fltTimeUp":"TIME!","fltBonus":"+{n} BONUS","zoneClear":"ZONE CLEAR!","hurryUp":"HURRY!","timeHalf":"{s} SECONDS LEFT!","food1":"CONES & PIGEONS","food2":"BOXES & TRASH CANS","food3":"BENCHES & MOTORBIKES","food4":"CARS & TREES","food5":"STALLS & VANS","food6":"STATUE & BUILDING","hudFloor":"FLOOR {n}"},"es":{"title":"Agujero Voraz","tagline":"Arrastra el agujero, engúllate la plaza entera y devora al Agujero Cero. Cada piso es una plaza nueva, más difícil, hasta el infinito.","howto":["👆 Arrastra el dedo para guiar el agujero: todo lo que es más pequeño que él cae dentro.","🕳️ Cada objeto engullido suma masa y sube de nivel al agujero: las paredes se vuelven comida.","👹 En el nivel 6 el Agujero Cero se vuelve presa: tócalo para engullir al jefe y superar el piso. Luego viene otro piso, más duro, hasta el infinito."],"scoreLabel":"puntos","winTitle":"¡PISO SUPERADO!","loseTitle":"¡FIN DEL JUEGO!","winEmoji":"🏆","loseEmoji":"🕳️","winMsg":"¡Agujero Cero engullido con {time} s de sobra! +{pts} de bonus.","loseMsgTime":"Se acabó el tiempo: engulliste {k} objetos y te quedaste en el nivel {n}.","loseMsgBoss":"¡El Agujero Cero te engulló en el nivel {n}! Solo puedes tocarlo en el nivel 6.","hudPorte":"NIVEL {n}","hudPoints":"PUNTOS","hudTime":"TIEMPO","hudCombo":"×{m} COMBO","hintDrag":"Arrastra para guiar el agujero","hintKeys":"o flechas / WASD","hintRing":"Llena el anillo dorado para subir de nivel","goalHint":"Llega al nivel 6 y toca al Agujero Cero","hintDanger":"¡Cuidado! En los niveles 1–5 el Agujero Cero te engulle","zone1":"JARDÍN DE LA FERIA","zone2":"PASEO","zone3":"CALLE DE LOS COCHES","zone4":"PLAZA DEL AGUJERO CERO","zoneSub1":"Empieza por conos, palomas, cajas y papeleras","zoneSub2":"Bancos y motos ya son comida — los puestos todavía no","zoneSub3":"Coches y árboles caen dentro; cuidado con el jefe","zoneSub4":"Solo en el nivel 6: engulle al Agujero Cero","bossName":"AGUJERO CERO","bossLocked":"SOLO NIVEL {n}","bossEat":"¡YA SE PUEDE!","danger":"¡PELIGRO!","toastBossReady":"¡EL AGUJERO CERO AHORA ES COMIDA!","fltPorteUp":"¡NIVEL {n}!","fltMax":"¡NIVEL MÁXIMO!","fltCombo":"¡COMBO ×{m}!","fltNewFood":"AHORA PUEDES: {food}","fltBlocked":"¡MUY GRANDE!","fltSwallowed":"¡ENGULLIDO!","fltTimeUp":"¡TIEMPO!","fltBonus":"+{n} DE BONUS","zoneClear":"¡ZONA LIMPIA!","hurryUp":"¡CORRE!","timeHalf":"¡QUEDAN {s} SEGUNDOS!","food1":"CONOS Y PALOMAS","food2":"CAJAS Y PAPELERAS","food3":"BANCOS Y MOTOS","food4":"COCHES Y ÁRBOLES","food5":"PUESTOS Y FURGONETAS","food6":"ESTATUA Y EDIFICIO","hudFloor":"PISO {n}"}};
+
+  var W = 480, H = 800, TAU = Math.PI * 2;
+  var FONT = 'ui-rounded, system-ui, sans-serif';
+  var TIME_LIMIT = 90;
+  var COMBO_WINDOW = 1.1, COMBO_STEP = 5, COMBO_MAX = 5;
+  var BOSS_PTS = 1000, TIME_BONUS_PER_S = 25, DANGER_MARGIN = 36;
+  var FIELD_TOP = 64, START = { x: 240, y: 736 };
+  var LEVEL_R = [15, 22, 30, 40, 50, 62];
+  var NEED = [0, 0, 18, 46, 130, 290, 580];
+  var TIER = [null,
+    { r: 8, v: 1, pts: 10 },
+    { r: 12, v: 3, pts: 30 },
+    { r: 16, v: 8, pts: 80 },
+    { r: 22, v: 20, pts: 200 },
+    { r: 30, v: 45, pts: 450 },
+    { r: 40, v: 90, pts: 900 }
+  ];
+  var BOSS = { x: 240, y: 150, r: 74, touchMargin: 6 };
+  var SHOW_MAX = 6; // 6 portes
+
+  function capFor(L) { return 250 + 20 * (L - 1); }
+  function bossTrig(L) { return LEVEL_R[L - 1] + (S ? S.bossR : BOSS.r) - BOSS.touchMargin; }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function ease(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+  function dist(x1, y1, x2, y2) { var dx = x2 - x1, dy = y2 - y1; return Math.sqrt(dx * dx + dy * dy); }
+
+  // ---------- desenho: helpers ----------
+  function rr(c, x, y, w, h, r) {
+    if (r > w / 2) r = w / 2;
+    if (r > h / 2) r = h / 2;
+    if (r < 0) r = 0;
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+  function txt(c, s, x, y, size, color, align, weight) {
+    c.font = (weight || 900) + ' ' + size + 'px ' + FONT;
+    c.textAlign = align || 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = color;
+    c.fillText(String(s), x, y);
+  }
+  function txtOutline(c, s, x, y, size, color, stroke, lw, align, weight) {
+    c.font = (weight || 900) + ' ' + size + 'px ' + FONT;
+    c.textAlign = align || 'center';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    c.lineWidth = lw;
+    c.strokeStyle = stroke;
+    c.strokeText(String(s), x, y);
+    c.fillStyle = color;
+    c.fillText(String(s), x, y);
+  }
+  function measure(c, s, size, weight) {
+    c.font = (weight || 900) + ' ' + size + 'px ' + FONT;
+    return c.measureText(String(s)).width;
+  }
+  function pill(c, x, y, w, h, fill, border, bw, r) {
+    rr(c, x - w / 2, y - h / 2, w, h, r == null ? h / 2 : r);
+    if (fill) { c.fillStyle = fill; c.fill(); }
+    if (border) { c.lineWidth = bw || 2; c.strokeStyle = border; c.stroke(); }
+  }
+
+  // ---------- sprites (assets/ *.png; arte 2x: pixels da arte -> px de tela) ----------
+  var TIER_OF = {
+    cone: 1, pombo: 1,
+    caixa: 2, lixeira: 2,
+    banco: 3, moto: 3,
+    carro: 4, arvore: 4,
+    barraca: 5, van: 5,
+    estatua: 6, predio: 6
+  };
+  // tamanhos de origem (pixels da arte); s:2 => tamanho de tela = 2x
+  var SPR = {
+    cone: { w: 8, h: 8 }, pombo: { w: 8, h: 8 },
+    caixa: { w: 12, h: 12 }, lixeira: { w: 12, h: 12 },
+    banco: { w: 16, h: 12 }, moto: { w: 16, h: 12 },
+    carro: { w: 24, h: 16 }, arvore: { w: 20, h: 24 },
+    barraca: { w: 32, h: 24 }, van: { w: 32, h: 20 },
+    estatua: { w: 40, h: 40 }, predio: { w: 40, h: 40 }
+  };
+  var PCOL = {
+    cone: '#fb923c', pombo: '#94a3b8', caixa: '#d9a066', lixeira: '#3f9d5a',
+    banco: '#c07a45', moto: '#e0453a', carro: '#2e7fb8', arvore: '#4fae4a',
+    barraca: '#ff2d95', van: '#f5c542', estatua: '#cfc6b8', predio: '#c96f5a'
+  };
+  // sombra elíptica sob o sprite: dy = centro (fração da altura), rx/ry (fração de w/h)
+  var SHADOW = {
+    def: { dy: 0.34, rx: 0.36, ry: 0.12 },
+    cone: { dy: 0.40, rx: 0.38, ry: 0.12 }, pombo: { dy: 0.40, rx: 0.34, ry: 0.11 },
+    caixa: { dy: 0.40, rx: 0.38, ry: 0.12 }, lixeira: { dy: 0.38, rx: 0.34, ry: 0.11 },
+    banco: { dy: 0.38, rx: 0.40, ry: 0.13 }, moto: { dy: 0.36, rx: 0.40, ry: 0.13 },
+    carro: { dy: 0.38, rx: 0.40, ry: 0.13 }, arvore: { dy: 0.44, rx: 0.32, ry: 0.08 },
+    barraca: { dy: 0.42, rx: 0.38, ry: 0.09 }, van: { dy: 0.42, rx: 0.36, ry: 0.10 },
+    estatua: { dy: 0.44, rx: 0.34, ry: 0.08 }, predio: { dy: 0.46, rx: 0.38, ry: 0.08 }
+  };
+
+  // ---------- layout da praça (90 objetos, idêntico ao SPEC §6/verify.js) ----------
+  var TITLE_OBJ = [];
+  function zoneOf(y) { return y >= 592 ? 0 : y >= 462 ? 1 : y >= 288 ? 2 : 3; }
+  function titleAdd(n, x, y) {
+    var t = TIER_OF[n];
+    TITLE_OBJ.push({
+      n: n, t: t, r: TIER[t].r, v: TIER[t].v, pts: TIER[t].pts,
+      x: x, y: y, zone: zoneOf(y)
+    });
+  }
+  [28, 52, 76, 100, 124, 148, 172, 196, 284, 308, 332, 356, 380, 404, 428, 452].forEach(function (x, i) { titleAdd(i % 2 ? 'pombo' : 'cone', x, 784); });
+  titleAdd('caixa', 186, 722); titleAdd('lixeira', 294, 722);
+  [30, 78, 126, 174, 306, 354, 402, 450].forEach(function (x, i) { titleAdd(i % 2 ? 'lixeira' : 'caixa', x, 748); });
+  [28, 52, 76, 100, 380, 404, 428, 452].forEach(function (x, i) { titleAdd(i % 2 ? 'pombo' : 'cone', x, 716); });
+  // Parede A (T3): abre no Porte 3
+  [28, 88, 148, 208, 268, 328, 388, 448].forEach(function (x) { titleAdd('banco', x, 592); });
+  titleAdd('cone', 34, 554); titleAdd('moto', 80, 554); titleAdd('pombo', 160, 554); titleAdd('moto', 236, 554); titleAdd('cone', 316, 554); titleAdd('moto', 392, 554); titleAdd('pombo', 448, 554);
+  [34, 82, 130, 178, 302, 350, 398, 446].forEach(function (x, i) { titleAdd(i % 2 ? 'lixeira' : 'caixa', x, 510); });
+  // Parede B (T4): abre no Porte 4
+  [34, 102, 170, 238, 306, 374, 442].forEach(function (x) { titleAdd('carro', x, 462); });
+  titleAdd('arvore', 70, 350); titleAdd('carro', 240, 350); titleAdd('arvore', 410, 350);
+  titleAdd('caixa', 116, 336); titleAdd('lixeira', 364, 336);
+  titleAdd('caixa', 30, 378); titleAdd('lixeira', 175, 378); titleAdd('caixa', 305, 378); titleAdd('lixeira', 450, 378);
+  titleAdd('carro', 110, 406); titleAdd('carro', 240, 406); titleAdd('carro', 370, 406);
+  titleAdd('banco', 155, 350); titleAdd('banco', 325, 350);
+  titleAdd('moto', 30, 416); titleAdd('moto', 175, 416); titleAdd('moto', 305, 416); titleAdd('banco', 450, 416);
+  // Parede C (T5): abre no Porte 5
+  titleAdd('barraca', 40, 288); titleAdd('van', 120, 288); titleAdd('barraca', 200, 288); titleAdd('van', 280, 288); titleAdd('barraca', 360, 288); titleAdd('van', 440, 288);
+  // Largo do Buraco Zero (T6)
+  titleAdd('estatua', 86, 152); titleAdd('predio', 394, 152);
+
+  // ordem de desenho: maior tier primeiro (T6 -> T1)
+  var TITLE_ORDER = TITLE_OBJ.map(function (_, i) { return i; }).sort(function (a, b) { return TITLE_OBJ[b].t - TITLE_OBJ[a].t || a - b; });
+
+  // ---------- praça procedural por andar (ENDLESS.md §2: só Endless.rng; sempre jogável) ----------
+  var OBJ = [], ORDER = [];      // mapa do andar atual (trocado a cada buildLevel)
+  var API_REF = null;
+  var LAST = null;               // último andar gerado (describe/snap do QA)
+  var TITLE_BG_SEED = 20270104;
+  var BG = null, BG_SEED = -1;
+  function getBg(seed) {
+    if (BG_SEED !== seed) { BG_SEED = seed; BG = buildBg(seed); }
+    return BG;
+  }
+
+  var TIER_POOLS = [null, ['cone', 'pombo'], ['caixa', 'lixeira'], ['banco', 'moto'], ['carro', 'arvore'], ['barraca', 'van'], ['estatua', 'predio']];
+  // Praça em anéis, de baixo para cima: feira (T1/T2) → muro A (T3) → bolsão 2 (T3/T2) → muro B (T4) → bolsão 3 (T4) → muro C (T5) → largo do Buraco Zero (T6).
+  // A escada de massa é garantida por construção (cada anel libera ≥ 1,4× a meta do próximo porte no pior caso) e conferida a cada andar por solvable() (ENDLESS.md §2.5).
+  var BASE_COUNTS = [0, 30, 26, 15, 12, 5, 2];                   // 90 objetos; massa base T1..T5 = 693
+  var EXTRA_W = [0, 14 / 30, 4 / 30, 4 / 30, 6 / 30, 2 / 30, 0]; // extras (até 30): T1 14, T2 4, T3 4, T4 6, T5 2
+  var EXTRA_CAP = [0, 14, 4, 4, 6, 2, 0];
+
+  // parâmetros do andar: dificuldade cresce sem teto (ENDLESS.md §2)
+  function floorParams(level) {
+    var D = Endless.diff(level);
+    var need = [0, 0, 0, 0, 0, 0, 0];
+    for (var i = 2; i <= 6; i++) need[i] = Math.round(NEED[i] * D);          // meta de massa ×D, sem teto
+    // fração da massa T1..T5 exigida para chegar ao Porte 6: 75,7% (andar 1) → 94,2% (infinito), sem teto
+    var shareTarget = 0.757 + 0.185 * (1 - 1 / (1 + 0.07 * (level - 1)));
+    var time = Math.max(36, Math.round(TIME_LIMIT - 3.5 * (level - 1)));     // satura — permitido: piso de 36 s mantém o andar jogável; meta (D), massa por objeto e ritmo exigido seguem sem teto
+    var bossR = Math.min(96, 74 + 2.75 * (level - 1));                       // satura — permitido: raio do Buraco Zero limitado pelo largo (precisa caber no campo); massa e ritmo seguem sem teto
+    var objCount = 90 + Math.min(30, Math.floor(1.5 * (level - 1)));         // satura — permitido: lotação legível da praça (120 objetos); massa por objeto, fração exigida e meta seguem sem teto
+    var ptsMul = 1 + 0.12 * (level - 1);                                     // pontos por objeto ×, sem teto
+    return { level: level, D: D, need: need, shareTarget: shareTarget, time: time, timeHalfAt: Math.max(8, Math.round(time / 3)), bossR: bossR, objCount: objCount, ptsMul: ptsMul };
+  }
+
+  // Prova de solvabilidade (ENDLESS.md §2.5): flood fill em grade de 6 px simula o buraco de cada porte
+  // (respeitando raio, borda do campo e o disco de perigo do Buraco Zero) e soma a massa que ele alcança.
+  // Exige mass(L) ≥ need[L+1] em L = 1..5 (o Porte 6 toca o chefe e vence).
+  function solvable(P, objs) {
+    var G = 6, NC = Math.floor(W / G) + 1, NR = Math.floor((H - FIELD_TOP) / G) + 1, N = NC * NR;
+    var vis = new Int32Array(N), q = new Int32Array(N), stamp = 0, sol = [];
+    var L, i, R, trig, mass, head, tail, idx, cx, cy, o, dx, dy, gx, gy, cgx, cgy, reach, gx0, gx1, gy0, gy1, hit;
+    var need = P.need;
+    for (L = 1; L <= 5; L++) {
+      R = LEVEL_R[L - 1];
+      trig = R + P.bossR - BOSS.touchMargin;
+      sol.length = 0;
+      for (i = 0; i < objs.length; i++) if (objs[i].t > L) sol.push(objs[i]);
+      stamp++;
+      head = 0; tail = 0;
+      gx = Math.round(START.x / G); gy = Math.round((START.y - FIELD_TOP) / G);
+      var sx = gx * G, sy = FIELD_TOP + gy * G;
+      // buraco inicial precisa estar livre neste porte
+      if (sx < R + 2 || sx > W - 2 - R || sy < FIELD_TOP + 2 + R || sy > H - 2 - R) return false;
+      dx = sx - BOSS.x; dy = sy - BOSS.y;
+      if (dx * dx + dy * dy < trig * trig - 0.01) return false;
+      for (i = 0; i < sol.length; i++) { o = sol[i]; dx = sx - o.x; dy = sy - o.y; if (dx * dx + dy * dy < (R + o.r) * (R + o.r) - 0.01) return false; }
+      vis[gy * NC + gx] = stamp; q[tail++] = gy * NC + gx;
+      while (head < tail) {
+        idx = q[head++]; cgx = idx % NC; cgy = (idx / NC) | 0;
+        for (var d = 0; d < 4; d++) {
+          gx = cgx + (d === 0 ? -1 : d === 1 ? 1 : 0); gy = cgy + (d === 2 ? -1 : d === 3 ? 1 : 0);
+          if (gx < 0 || gx >= NC || gy < 0 || gy >= NR) continue;
+          idx = gy * NC + gx;
+          if (vis[idx] === stamp) continue;
+          cx = gx * G; cy = FIELD_TOP + gy * G;
+          if (cx < R + 2 || cx > W - 2 - R || cy < FIELD_TOP + 2 + R || cy > H - 2 - R) continue;
+          dx = cx - BOSS.x; dy = cy - BOSS.y;
+          if (dx * dx + dy * dy < trig * trig - 0.01) continue;
+          var free = true;
+          for (i = 0; i < sol.length; i++) { o = sol[i]; dx = cx - o.x; dy = cy - o.y; if (dx * dx + dy * dy < (R + o.r) * (R + o.r) - 0.01) { free = false; break; } }
+          if (!free) continue;
+          vis[idx] = stamp; q[tail++] = idx;
+        }
+      }
+      // massa que o buraco alcança neste porte (objetos de tier ≤ L a até R + r/2 de alguma célula alcançada)
+      mass = 0;
+      for (i = 0; i < objs.length; i++) {
+        o = objs[i]; if (o.t > L) continue;
+        reach = R + o.r * 0.5;
+        gx0 = Math.max(0, Math.floor((o.x - reach) / G)); gx1 = Math.min(NC - 1, Math.ceil((o.x + reach) / G));
+        gy0 = Math.max(0, Math.floor((o.y - reach - FIELD_TOP) / G)); gy1 = Math.min(NR - 1, Math.ceil((o.y + reach - FIELD_TOP) / G));
+        hit = false;
+        for (gy = gy0; gy <= gy1 && !hit; gy++) for (gx = gx0; gx <= gx1; gx++) {
+          if (vis[gy * NC + gx] !== stamp) continue;
+          dx = gx * G - o.x; dy = FIELD_TOP + gy * G - o.y;
+          if (dx * dx + dy * dy <= reach * reach + 0.01) { hit = true; break; }
+        }
+        if (hit) mass += o.v;
+      }
+      if (mass < need[L + 1]) return false;
+    }
+    return true;
+  }
+
+  function genMap(level, rng, P) {
+    var unlocked = Endless.unlocked(level, 6);   // 1..6: quantos tiers já liberaram o 2º sprite (variedade progressiva, ENDLESS.md §2.4)
+    var counts = BASE_COUNTS.slice(), extra = Math.max(0, P.objCount - 90), e = [0, 0, 0, 0, 0, 0, 0];
+    var k, t, q, pick, acc, chosen, att;
+    for (k = 0; k < extra; k++) {
+      chosen = 0;
+      for (att = 0; att < 6 && !chosen; att++) {
+        pick = rng.next(); acc = 0;
+        for (q = 1; q <= 5; q++) { acc += EXTRA_W[q]; if (pick < acc && e[q] < EXTRA_CAP[q]) { chosen = q; break; } }
+      }
+      if (!chosen) for (q = 1; q <= 5; q++) if (e[q] < EXTRA_CAP[q]) { chosen = q; break; }
+      if (chosen) e[chosen]++;
+    }
+    for (t = 1; t <= 5; t++) counts[t] += e[t];
+    var bgSeed = rng.int(0x7fffffff);
+    function typeFor(tt) { var pool = TIER_POOLS[tt]; return (tt === 1 || unlocked >= tt) ? rng.pick(pool) : pool[0]; }
+    var M5base = 0;
+    for (t = 1; t <= 5; t++) M5base += counts[t] * TIER[t].v;
+    // massa por objeto calibrada para a meta exigir a fração shareTarget da praça (T1..T5) — cresce com D
+    var massMul = P.need[6] / (M5base * P.shareTarget);
+    var vv = [0, 0, 0, 0, 0, 0, 0], pp = [0, 0, 0, 0, 0, 0, 0];
+    for (t = 1; t <= 6; t++) { vv[t] = Math.max(1, Math.round(TIER[t].v * massMul)); pp[t] = Math.max(1, Math.round(TIER[t].pts * P.ptsMul)); }
+
+    function build(jit) {
+      var objs = [];
+      function add(tt, x, y, mjx, mjy) {
+        if (mjx) x += rng.range(-mjx, mjx);
+        if (mjy) y += rng.range(-mjy, mjy);
+        var r = TIER[tt].r;
+        x = Math.round(clamp(x, r + 6, W - 6 - r) * 10) / 10;
+        y = Math.round(clamp(y, FIELD_TOP + 6 + r, H - 6 - r) * 10) / 10;
+        objs.push({ n: typeFor(tt), t: tt, r: r, v: vv[tt], pts: pp[tt], x: x, y: y, zone: zoneOf(y) });
+      }
+      function clearance(x, y, r, lo, hi, x0, x1) {
+        var c = Math.min(x - x0, x1 - x, y - lo, hi - y), dx, dy, i, o;
+        dx = x - BOSS.x; dy = y - BOSS.y;
+        c = Math.min(c, Math.sqrt(dx * dx + dy * dy) - P.bossR - r - 8);
+        dx = x - START.x; dy = y - START.y;
+        c = Math.min(c, Math.sqrt(dx * dx + dy * dy) - r - 46);
+        for (i = 0; i < objs.length; i++) { o = objs[i]; dx = x - o.x; dy = y - o.y; c = Math.min(c, Math.sqrt(dx * dx + dy * dy) - r - o.r - 2); }
+        return c;
+      }
+      function scatter(tt, n, lo, hi, x0, x1) {
+        var r = TIER[tt].r, i, a, x, y, cl, best, bx, by;
+        for (i = 0; i < n; i++) {
+          best = -1e9; bx = (x0 + x1) / 2; by = (lo + hi) / 2;
+          for (a = 0; a < 70; a++) {
+            x = rng.range(x0, x1); y = rng.range(lo, hi);
+            cl = clearance(x, y, r, lo, hi, x0, x1);
+            if (cl >= 2) { bx = x; by = y; best = cl; break; }
+            if (cl > best) { best = cl; bx = x; by = y; }
+          }
+          add(tt, bx, by, 0, 0);
+        }
+      }
+      var kk, slots, xs1, xw1, x0, step5, n5, n4b, n3b;
+      // 1) largo do Buraco Zero: T6 ×2 nas laterais, longe do chefe
+      add(6, 86, 152, 0, jit * 0.5);
+      add(6, 394, 152, 0, jit * 0.5);
+      // 2) muro C (T5): de 40 a 440, passo ≤ 100 px (vão < 2·(R4 + r5) = 140 → o Porte 4 não atravessa)
+      n5 = counts[5]; step5 = n5 > 1 ? 400 / (n5 - 1) : 0;
+      for (kk = 0; kk < n5; kk++) add(5, 40 + step5 * kk, 294, 0, jit);
+      // 3) muro B (T4) ×7 de ponta a ponta: vão ~23 px → o Porte 3 não atravessa
+      x0 = 29;
+      for (kk = 0; kk < 7; kk++) add(4, x0 + ((W - 2 * x0) * kk) / 6, 462, 0, jit * 0.6);
+      // 4) bolsão 3: T4 (até 11) em 2 fileiras (12 lugares), do centro para fora
+      n4b = Math.max(0, counts[4] - 7);
+      slots = [3, 2, 4, 1, 5, 0, 6];
+      for (kk = 0; kk < n4b && kk < 7; kk++) add(4, 40 + 66.667 * slots[kk], 354, Math.min(jit, 2.5), Math.min(jit, 1.5));
+      slots = [2, 1, 3, 0, 4];
+      for (kk = 0; kk < n4b - 7 && kk < 5; kk++) add(4, 73 + 83.5 * slots[kk], 410, Math.min(jit, 2.5), Math.min(jit, 1.5));
+      // 5) bolsão 2: T2 ×10 (fileira de cima, y=501) e T3 (até 11) em 2 fileiras
+      for (kk = 0; kk < 10; kk++) add(2, 34 + 45.778 * kk, 501, Math.min(jit, 1.5), Math.min(jit, 1.5));
+      n3b = Math.max(0, counts[3] - 8);
+      slots = [2, 3, 1, 4, 0, 5];
+      for (kk = 0; kk < n3b - 5 && kk < 6; kk++) add(3, 40 + 80 * slots[kk], 534, Math.min(jit, 2), Math.min(jit, 1.5));
+      slots = [2, 1, 3, 0, 4];
+      for (kk = 0; kk < n3b && kk < 5; kk++) add(3, 80 + 80 * slots[kk], 557, Math.min(jit, 2), Math.min(jit, 1.5));
+      // 6) muro A (T3) ×8: vão ~29 px → nem o Porte 1 nem o 2 atravessam
+      for (kk = 0; kk < 8; kk++) add(3, 28 + (424 / 7) * kk, 594, 0, jit * 0.6);
+      // 7) feira — T2: muro ×10 com portão central, 2 postes e 4 nas asas (só o corredor central liga o bolsão inicial ao resto)
+      for (kk = 0; kk < 5; kk++) { add(2, 30 + 36 * kk, 750, 0, jit * 0.4); add(2, 450 - 36 * kk, 750, 0, jit * 0.4); }
+      add(2, 186, 722, 0, 0); add(2, 294, 722, 0, 0);
+      add(2, 132, 718, 0, 0); add(2, 158, 720, 0, 0); add(2, 322, 720, 0, 0); add(2, 348, 718, 0, 0);
+      // 8) feira — T1: fileira do fundo ×16, laterais ×8 e 6 espalhados na faixa aberta
+      xs1 = [28, 52, 76, 100, 124, 148, 172, 196, 284, 308, 332, 356, 380, 404, 428, 452];
+      for (kk = 0; kk < xs1.length; kk++) add(1, xs1[kk], 784, 0, 0);
+      xw1 = [28, 52, 76, 100, 380, 404, 428, 452];
+      for (kk = 0; kk < xw1.length; kk++) add(1, xw1[kk], 716, 0, 0);
+      // 9) extras: T2 nas laterais da faixa (fora do corredor central) e depois T1 espalhados
+      if (e[2] > 0) {
+        scatter(2, Math.ceil(e[2] / 2), 652, 694, 44, 164);
+        scatter(2, Math.floor(e[2] / 2), 652, 694, 316, 436);
+      }
+      scatter(1, 6 + e[1], 634, 704, 22, 458);
+      // ordem de engolir: tiers maiores primeiro
+      var order = objs.map(function (_, idx) { return idx; }).sort(function (a, b2) { return objs[b2].t - objs[a].t || a - b2; });
+      var M5 = 0, mass = 0, cnt = [0, 0, 0, 0, 0, 0, 0], sig = [], qq, oq;
+      for (qq = 0; qq < objs.length; qq++) {
+        oq = objs[qq]; mass += oq.v; if (oq.t <= 5) M5 += oq.v; cnt[oq.t]++;
+        sig.push(oq.n + '@' + oq.x.toFixed(1) + ',' + oq.y.toFixed(1));
+      }
+      return {
+        objs: objs, order: order, bgSeed: bgSeed, counts: cnt, M5: M5, mass: mass, massMul: massMul, vv: vv, pp: pp,
+        share: P.need[6] / M5, solvable: solvable(P, objs), tries: 0,
+        sig: sig.join('|') + '#' + bgSeed + '#' + massMul.toFixed(4) + '#' + P.time + '#' + P.bossR
+      };
+    }
+    var map = null, m, tries;
+    for (tries = 1; tries <= 3; tries++) {
+      m = build(tries === 1 ? 3 : tries === 2 ? 1.5 : 0);
+      m.tries = tries;
+      if (m.solvable || tries === 3) { map = m; break; }
+    }
+    return map;
+  }
+
+  // ---------- estado da partida ----------
+  var S = null;
+
+  function makeState(level, P, map) {
+    var zl = [0, 0, 0, 0], ev = [], i;
+    for (i = 0; i < map.objs.length; i++) { ev.push(false); zl[map.objs[i].zone]++; }
+    return {
+      floorLvl: level, D: P.D, need: P.need.slice(), timeLimit: P.time, timeHalfAt: P.timeHalfAt, bossR: P.bossR, ptsMul: P.ptsMul,
+      bgSeed: map.bgSeed, bg: null,
+      hole: { x: START.x, y: START.y, R: LEVEL_R[0], L: 1, mass: 0 },
+      eaten: ev, eatAnim: [],
+      floatExp: [], clock: 0,
+      runT: 0, eatenCount: 0, chain: 0, lastEat: -9, mult: 1,
+      ph: 'play', endKind: 'time', sceneT: 0, ended: false,
+      winPending: null, losePending: null,
+      bonus: 0, dieX: 0, dieY: 0, diedAt: 0,
+      popT: 1, tierPulse: 0, comboPulse: 0,
+      bumpObj: null, bumpT: 0, bumpSfxT: -9, bumpShakeT: -9, bumpFloatT: -9,
+      chewT: 0, chewAnim: 0,
+      heartT: -9, dangerNow: false,
+      lastSec: P.time, timeHalfDone: false,
+      banner: null, queue: [],
+      zonesShown: [false, false, false, false],
+      zoneLeft: zl, zoneClearDone: [false, false, false, false],
+      firstDrag: false, firstEat: false, firstLevel: false,
+      hintDangerDone: false, toastReadyDone: false
+    };
+  }
+
+  // ---------- áudio: o motor de Sfx usa opt.type direto no OscillatorNode;
+  // a SPEC escreve 'saw' -> mapeia para 'sawtooth' (tipo válido) sem mudar mais nada.
+  function tone(api, f, d, o) {
+    if (!api || api.state !== 'playing') return;
+    var q = null, k;
+    if (o) { q = {}; for (k in o) q[k] = o[k]; if (q.type === 'saw') q.type = 'sawtooth'; }
+    api.sfx.tone(f, d, q);
+  }
+  function noise(api, d, o) {
+    if (!api || api.state !== 'playing') return;
+    api.sfx.noise(d, o);
+  }
+
+  // ---------- floats: teto de 24 simultâneos (prune por expiração) ----------
+  function addFloat(api, x, y, text, opt) {
+    if (!api || !api.fx) return;
+    var life = (opt && opt.life) || 0.8;
+    var now = S ? S.clock : 0;
+    if (S) {
+      var keep = [];
+      for (var i = 0; i < S.floatExp.length; i++) if (S.floatExp[i] > now) keep.push(S.floatExp[i]);
+      S.floatExp = keep;
+      if (S.floatExp.length >= 24) return;
+      S.floatExp.push(now + life);
+    }
+    api.fx.float(x, y, text, opt);
+  }
+
+  // ---------- fundo offscreen 480x800 determinístico (LCG; 1x por reset) ----------
+  function lcg(seed) {
+    var s = seed >>> 0;
+    return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  function buildBg(seed) {
+    if (typeof document === 'undefined') return null;
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var g = cv.getContext('2d');
+    if (!g) return null;
+    var rnd = lcg(seed >>> 0);
+    var i, x, y;
+
+    // base: papel
+    g.fillStyle = '#e7dfcc'; g.fillRect(0, 0, W, H);
+
+    // Z4 — Largo do Buraco Zero: pedra #d8c7a8, juntas #b89f78 (grade 48x40) e veios
+    g.fillStyle = '#d8c7a8'; g.fillRect(0, 64, W, 292 - 64);
+    for (y = 64; y < 292; y += 40) {
+      for (x = 0; x < W; x += 48) {
+        var sh = rnd();
+        if (sh > 0.55) {
+          g.fillStyle = 'rgba(255,250,240,' + (0.05 + (sh - 0.55) * 0.12).toFixed(3) + ')';
+          g.fillRect(x, y, 48, 40);
+        } else if (sh < 0.3) {
+          g.fillStyle = 'rgba(120,95,60,' + (0.04 + sh * 0.08).toFixed(3) + ')';
+          g.fillRect(x, y, 48, 40);
+        }
+      }
+    }
+    // veios (riscos diagonais claros, tipo pedra polida)
+    g.strokeStyle = 'rgba(255,250,240,.30)'; g.lineWidth = 2; g.lineCap = 'round';
+    for (i = 0; i < 7; i++) {
+      var vx = 30 + rnd() * 420, vy = 80 + rnd() * 180;
+      g.beginPath(); g.moveTo(vx, vy); g.lineTo(vx + 22 + rnd() * 26, vy + 14 + rnd() * 14); g.stroke();
+    }
+    g.strokeStyle = '#b89f78'; g.lineWidth = 1.5; g.beginPath();
+    for (x = 0; x <= W; x += 48) { g.moveTo(x, 64); g.lineTo(x, 292); }
+    for (y = 104; y < 292; y += 40) { g.moveTo(0, y); g.lineTo(W, y); }
+    g.stroke();
+    g.strokeStyle = '#b89f78'; g.lineWidth = 2; g.strokeRect(0, 65, W, 292 - 66);
+
+    // Z3 — Rua dos Carros: asfalto #3f4654, guias #5b6474, faixa central #f5c542, faixas de pedestres
+    g.fillStyle = '#3f4654'; g.fillRect(0, 292, W, 466 - 292);
+    g.fillStyle = '#5b6474'; g.fillRect(0, 292, W, 3); g.fillRect(0, 463, W, 3);
+    // textura sutil do asfalto (pontos)
+    for (i = 0; i < 110; i++) {
+      g.fillStyle = 'rgba(255,255,255,' + (0.02 + rnd() * 0.04).toFixed(3) + ')';
+      g.fillRect(Math.floor(rnd() * W), 296 + Math.floor(rnd() * 164), 2, 2);
+    }
+    // faixa central amarela tracejada (centro y=379)
+    g.fillStyle = '#f5c542';
+    for (x = 6; x < W; x += 46) g.fillRect(x, 376, 24, 6);
+    // faixas de pedestres: y 326..340 e 420..434
+    g.fillStyle = '#f1f5f9';
+    for (x = 10; x < W; x += 32) { g.fillRect(x, 326, 18, 14); g.fillRect(x, 420, 18, 14); }
+
+    // Z2 — Calçadão: #e3d3b3 com arcos de onda #c9b58c
+    g.fillStyle = '#e3d3b3'; g.fillRect(0, 466, W, 596 - 466);
+    g.strokeStyle = '#c9b58c'; g.lineWidth = 2; g.lineJoin = 'round';
+    for (y = 480; y < 596; y += 14) {
+      var off = ((y - 480) / 14) % 2 ? 13 : 0;
+      g.beginPath();
+      for (x = off - 12; x < W + 26; x += 26) {
+        g.moveTo(x, y); g.quadraticCurveTo(x + 6.5, y + 9, x + 13, y); g.quadraticCurveTo(x + 19.5, y - 7, x + 26, y);
+      }
+      g.stroke();
+    }
+
+    // Z1 — Canteiro da Feira: grama em gradiente #8fce5f -> #7fbf50
+    var grad = g.createLinearGradient(0, 596, 0, 800);
+    grad.addColorStop(0, '#8fce5f'); grad.addColorStop(1, '#7fbf50');
+    g.fillStyle = grad; g.fillRect(0, 596, W, 204);
+    // manchas de sombra #5e9b3b
+    for (i = 0; i < 42; i++) {
+      g.fillStyle = 'rgba(94,155,59,' + (0.16 + rnd() * 0.18).toFixed(3) + ')';
+      g.beginPath();
+      g.ellipse(rnd() * W, 604 + rnd() * 190, 10 + rnd() * 18, 4 + rnd() * 6, 0, 0, TAU);
+      g.fill();
+    }
+    // tufos #6fb246
+    g.strokeStyle = '#6fb246'; g.lineWidth = 2; g.lineCap = 'round';
+    for (i = 0; i < 120; i++) {
+      var tx = rnd() * W, ty = 600 + rnd() * 196;
+      g.beginPath();
+      g.moveTo(tx, ty); g.lineTo(tx - 3, ty - 6);
+      g.moveTo(tx, ty); g.lineTo(tx, ty - 7);
+      g.moveTo(tx, ty); g.lineTo(tx + 3, ty - 6);
+      g.stroke();
+    }
+    // flores raras: #ffd23f e #ff2d95
+    for (i = 0; i < 16; i++) {
+      var fx2 = 10 + rnd() * (W - 20), fy2 = 604 + rnd() * 190;
+      g.fillStyle = i % 2 ? '#ffd23f' : '#ff2d95';
+      g.beginPath(); g.arc(fx2, fy2, 1.8, 0, TAU); g.fill();
+      g.beginPath(); g.arc(fx2 + 3, fy2 + 1, 1.4, 0, TAU); g.fill();
+      g.beginPath(); g.arc(fx2 - 3, fy2 + 1, 1.4, 0, TAU); g.fill();
+    }
+
+    // fios de separação entre faixas + faixa de campo no topo (y<64 é papel)
+    g.fillStyle = 'rgba(26,20,35,.20)';
+    g.fillRect(0, 292, W, 2); g.fillRect(0, 466, W, 2); g.fillRect(0, 596, W, 2);
+    g.fillStyle = 'rgba(255,250,240,.35)';
+    g.fillRect(0, 294, W, 1); g.fillRect(0, 468, W, 1); g.fillRect(0, 598, W, 1);
+    return cv;
+  }
+
+  // ---------- reset / andar novo ----------
+  // Chamado pelo motor (ENDLESS.md §4): reset no começo da corrida, buildLevel a cada andar.
+  // Gera a praça inteira pelo rng do andar — silencioso (o motor mostra o banner e toca o som do andar).
+  function buildLevel(api, level, rng, quiet) {
+    if (api) API_REF = api;
+    level = Math.max(1, (level | 0) || 1);
+    var rr = rng || Endless.rng(Endless.hash(0x365, level));
+    var P = floorParams(level);
+    var map = genMap(level, rr, P);
+    OBJ = map.objs; ORDER = map.order;
+    S = makeState(level, P, map);
+    S.bg = getBg(map.bgSeed);
+    LAST = {
+      level: level, need: P.need, need2: P.need[2], mass: map.mass, M5: map.M5, massMul: map.massMul, share: map.share,
+      time: P.time, pace: P.need[6] / P.time, bossR: P.bossR, bossTrig6: bossTrig(6), objCount: map.objs.length,
+      counts: map.counts, sig: map.sig, solvable: map.solvable, tries: map.tries
+    };
+    if (api && api.fx && api.fx.clear) api.fx.clear();
+  }
+  function reset(api) {
+    buildLevel(api, 1, null, true);
+  }
+
+  // ===== PARTE 2 (update/regras) =====
+  var BANNER_T = 1.6, EAT_T = 0.14, CHEW_T = 0.18, CHEW_EVERY = 3.5;
+  var POP_T = 0.28, TIER_PULSE_T = 0.7, COMBO_PULSE_T = 0.18, TREMOR_T = 0.18;
+  var WIN_SCENE_T = 0.6, DIE_SCENE_T = 0.5, BOSS_PULL_T = 0.45, BOSS_DIE_T = 0.4;
+
+  // ---------- fila de banners (FIFO até 3; zona nova substitui zona na tela) ----------
+  function pushBanner(b) {
+    b.t = 0;
+    if (!S.banner) { S.banner = b; return; }
+    if (b.kind === 'zone' && S.banner.kind === 'zone') { S.banner = b; return; }
+    if (S.queue.length < 3) S.queue.push(b);
+  }
+  function updateBanner(dt) {
+    if (!S.banner) {
+      if (S.queue.length) { S.banner = S.queue.shift(); S.banner.t = 0; }
+      return;
+    }
+    S.banner.t += dt;
+    if (S.banner.t >= BANNER_T) {
+      S.banner = S.queue.length ? S.queue.shift() : null;
+      if (S.banner) S.banner.t = 0;
+    }
+  }
+
+  // ---------- colisão: bordas do campo + sólidos (tier > L), 3 iterações ----------
+  function clampHole(h, R) {
+    h.x = clamp(h.x, R + 2, W - 2 - R);
+    h.y = clamp(h.y, FIELD_TOP + 2 + R, H - 2 - R);
+  }
+  function resolveMove(h) {
+    var R = h.R, L = h.L, i, k, o, d, nx, ny, hit = -1;
+    clampHole(h, R);
+    for (k = 0; k < 3; k++) {
+      for (i = 0; i < OBJ.length; i++) {
+        o = OBJ[i];
+        if (o.t <= L || S.eaten[i]) continue;
+        d = dist(h.x, h.y, o.x, o.y);
+        if (d < R + o.r) {
+          if (d > 1e-6) { nx = (h.x - o.x) / d; ny = (h.y - o.y) / d; }
+          else { nx = 0; ny = 1; }
+          h.x = o.x + nx * (R + o.r);
+          h.y = o.y + ny * (R + o.r);
+          clampHole(h, R);
+          hit = i;
+        }
+      }
+    }
+    return hit;
+  }
+  // empurra o buraco para fora dos sólidos do Porte novo depois de crescer
+  function pushOut(h) {
+    var R = h.R, L = h.L, i, k, o, d, nx, ny;
+    clampHole(h, R);
+    for (k = 0; k < 4; k++) {
+      for (i = 0; i < OBJ.length; i++) {
+        o = OBJ[i];
+        if (o.t <= L || S.eaten[i]) continue;
+        d = dist(h.x, h.y, o.x, o.y);
+        if (d < R + o.r) {
+          if (d > 1e-6) { nx = (h.x - o.x) / d; ny = (h.y - o.y) / d; }
+          else { nx = 0; ny = 1; }
+          h.x = o.x + nx * (R + o.r);
+          h.y = o.y + ny * (R + o.r);
+          clampHole(h, R);
+        }
+      }
+    }
+  }
+
+  // ---------- engolir ----------
+  function comboUp(api, m, hole) {
+    S.comboPulse = 0;
+    api.fx.burst(hole.x, hole.y, { color: '#ffd23f', count: 8, speedMin: 80, speedMax: 130, life: 0.45, size: 4 });
+    api.fx.shake(2);
+    tone(api, 1200, 0.06, { type: 'square', vol: 0.08 });
+    tone(api, 1600, 0.08, { type: 'triangle', vol: 0.08, slide: 1, delay: 0.06 });
+    addFloat(api, hole.x, hole.y - hole.R - 30, api.t('fltCombo', { m: m }), { color: '#ffd23f', size: 18, life: 0.9 });
+  }
+
+  function swallow(api, i, o) {
+    var hole = S.hole, t = o.t, col = PCOL[o.n];
+    S.eaten[i] = true;
+    hole.mass += o.v;
+    S.eatenCount++;
+
+    // combo de 1,1 s: corrente -> multiplicador (marco a cada 5)
+    if (S.runT - S.lastEat <= COMBO_WINDOW) S.chain += 1; else S.chain = 1;
+    S.lastEat = S.runT;
+    // pitch usa a corrente JÁ atualizada (SPEC §9: chain depois de engolir)
+    var ch = Math.min(S.chain, 20);
+    var nm = Math.min(COMBO_MAX, 1 + Math.floor((S.chain - 1) / COMBO_STEP));
+    var prev = S.mult;
+    S.mult = nm;
+    S.comboPulse = 0;
+    var pts = o.pts * nm;
+    api.addScore(pts);
+    S.eatAnim.push({ i: i, t: 0 });
+
+    // partículas / tremor / som por tier (SPEC §9)
+    if (t === 1) {
+      api.fx.burst(o.x, o.y, { color: col, count: 3, speedMin: 60, speedMax: 110, life: 0.3, size: 3 });
+      tone(api, 520 + ch * 18, 0.05, { type: 'triangle', vol: 0.09, slide: 1.3 });
+    } else if (t === 2) {
+      api.fx.burst(o.x, o.y, { color: col, count: 5, speedMin: 70, speedMax: 130, life: 0.3, size: 3 });
+      api.fx.shake(1);
+      tone(api, 360 + ch * 14, 0.07, { type: 'square', vol: 0.08, slide: 1.5 });
+      noise(api, 0.04, { vol: 0.08, filter: 900 });
+    } else {
+      var cnt = t === 3 ? 7 : t === 4 ? 10 : t === 5 ? 14 : 20;
+      var spk = t === 3 ? 2 : t === 4 ? 3 : t === 5 ? 4 : 6;
+      var life2 = 0.34 + t * 0.02;
+      if (t === 6) {
+        api.fx.burst(o.x, o.y, { color: ['#ffd23f', '#ff2d95'], count: 20, speedMin: 90, speedMax: 200, life: 0.46, size: 4 });
+        api.fx.burst(o.x, o.y, { color: '#ffd23f', count: spk, shape: 'spark', speedMin: 140, speedMax: 240, life: 0.4, size: 3 });
+      } else {
+        api.fx.burst(o.x, o.y, { color: col, count: cnt, speedMin: 80 + t * 8, speedMax: 150 + t * 14, life: life2, size: 4 });
+        api.fx.burst(o.x, o.y, { color: col, count: spk, shape: 'spark', speedMin: 130 + t * 10, speedMax: 210 + t * 12, life: 0.36, size: 3 });
+      }
+      api.fx.shake(t === 3 ? 2 : t === 4 ? 3 : t === 5 ? 4 : 6);
+      noise(api, 0.09, { vol: 0.16, filter: 400 });
+      tone(api, 180, 0.1, { type: 'saw', vol: 0.1, slide: 0.6 });
+      if (t >= 4) tone(api, 140, 0.12, { type: 'saw', vol: 0.09, slide: 0.55, delay: 0.03 });
+      if (t === 6) tone(api, 90, 0.14, { type: 'saw', vol: 0.1, slide: 0.55, delay: 0.03 });
+    }
+
+    var fs = t <= 2 ? 10 : t === 3 ? 14 : 16;
+    addFloat(api, hole.x, hole.y - hole.R - 6, '+' + pts, { color: '#fffaf0', size: fs, life: 0.8, vy: -70 });
+
+    // zona limpa (cosmético)
+    var z = o.zone;
+    S.zoneLeft[z]--;
+    if (S.zoneLeft[z] === 0 && !S.zoneClearDone[z]) {
+      S.zoneClearDone[z] = true;
+      addFloat(api, hole.x, hole.y - hole.R - 26, api.t('zoneClear'), { color: '#ffd23f', size: 16, life: 0.9, vy: -60 });
+      tone(api, 988, 0.08, { type: 'triangle', vol: 0.08 });
+    }
+
+    S.firstEat = true;
+    if (nm > prev) comboUp(api, nm, hole);
+  }
+
+  // ---------- subir de Porte ----------
+  function levelUp(api) {
+    var hole = S.hole, L = hole.L;
+    S.popT = 0; S.tierPulse = TIER_PULSE_T; S.firstLevel = true;
+    api.fx.burst(hole.x, hole.y, { color: '#ffd23f', count: 18, speedMin: 70, speedMax: 190, life: 0.55, size: 4 });
+    api.fx.burst(hole.x, hole.y, { color: '#ff2d95', count: 6, speedMin: 60, speedMax: 160, life: 0.5, size: 4 });
+    api.fx.shake(4);
+    api.fx.flash('#ffd23f', 0.18);
+    tone(api, 523, 0.09, { type: 'triangle', vol: 0.1 });
+    tone(api, 659, 0.09, { type: 'triangle', vol: 0.1, delay: 0.07 });
+    tone(api, 784, 0.09, { type: 'triangle', vol: 0.1, delay: 0.14 });
+    tone(api, L === 6 ? 1319 : 1047, L === 6 ? 0.2 : 0.16, { type: 'triangle', vol: 0.1, delay: 0.21 });
+    noise(api, 0.12, { vol: 0.08, filter: 1800 });
+    tone(api, 880, 0.05, { type: 'triangle', vol: 0.05, slide: 1.2, delay: 0.25 });
+    addFloat(api, hole.x, hole.y - hole.R - 10, api.t(L === 6 ? 'fltMax' : 'fltPorteUp', { n: L }), { color: '#ffd23f', size: 26, life: 1.0 });
+    addFloat(api, hole.x, hole.y - hole.R - 44, api.t('fltNewFood', { food: api.t('food' + L) }), { color: '#ffd23f', size: 15, life: 1.2, vy: -44 });
+    if (L === 6) {
+      S.toastReadyDone = true;
+      pushBanner({ kind: 'toastBossReady' });
+    }
+  }
+
+  // ---------- cenas de fim ----------
+  function startWin(api) {
+    var left = S.timeLimit - S.runT;
+    S.ph = 'winning'; S.endKind = 'win'; S.sceneT = 0; S.ended = false;
+    S.winPending = null; S.losePending = null;
+    S.winTime = Math.floor(left + 1e-6);
+    S.bonus = Math.round((BOSS_PTS + Math.floor(left * TIME_BONUS_PER_S + 1e-6)) * (1 + 0.12 * (S.floorLvl - 1)));
+    api.addScore(S.bonus);
+    api.fx.burst(BOSS.x, BOSS.y, { color: ['#ff2d95', '#ffd23f', '#fffaf0'], count: 36, speedMin: 60, speedMax: 220, life: 0.7, size: 5 });
+    api.fx.flash('#ffd23f', 0.22);
+    api.fx.shake(8);
+    tone(api, 98, 0.5, { type: 'saw', vol: 0.16, slide: 0.4 });
+    noise(api, 0.35, { vol: 0.2, filter: 600 });
+    [[523, 0.1, 0, 0.15], [659, 0.1, 0.1, 0.15], [784, 0.1, 0.2, 0.15], [1047, 0.25, 0.3, 0.18], [1319, 0.3, 0.45, 0.2]].forEach(function (n) {
+      tone(api, n[0], n[1], { type: 'triangle', vol: n[3], delay: n[2] });
+    });
+    addFloat(api, BOSS.x, BOSS.y - 34, api.t('fltSwallowed'), { color: '#ffd23f', size: 22, life: 1.0 });
+    addFloat(api, BOSS.x, BOSS.y - 8, api.t('fltBonus', { n: S.bonus }), { color: '#fffaf0', size: 20, life: 1.0, vy: -30 });
+  }
+  function startTimeLoss(api) {
+    var hole = S.hole;
+    S.ph = 'dying'; S.endKind = 'time'; S.sceneT = 0; S.ended = false; S.winPending = null; S.losePending = null;
+    tone(api, 440, 0.12, { type: 'square', vol: 0.1 });
+    tone(api, 330, 0.14, { type: 'square', vol: 0.1, delay: 0.13 });
+    tone(api, 220, 0.3, { type: 'square', vol: 0.1, delay: 0.28 });
+    api.fx.shake(5);
+    api.fx.flash('#e11d48', 0.15);
+    addFloat(api, hole.x, hole.y - hole.R - 12, api.t('fltTimeUp'), { color: '#ff4d6d', size: 24, life: 1.0 });
+  }
+  function startBossLoss(api) {
+    var hole = S.hole;
+    S.ph = 'dying'; S.endKind = 'boss'; S.sceneT = 0; S.ended = false; S.winPending = null; S.losePending = null;
+    S.dieX = hole.x; S.dieY = hole.y; S.diedAt = S.runT;
+    api.fx.burst(hole.x, hole.y, { color: ['#ef4444', '#fb923c'], count: 20, speedMin: 70, speedMax: 200, life: 0.6, size: 5 });
+    api.fx.flash('#ef4444', 0.22);
+    api.fx.shake(9);
+    tone(api, 190, 0.5, { type: 'saw', vol: 0.16, slide: 0.32 });
+    noise(api, 0.4, { vol: 0.18, filter: 300 });
+    addFloat(api, hole.x, hole.y - hole.R - 12, api.t('fltSwallowed'), { color: '#ff4d6d', size: 20, life: 1.0 });
+  }
+
+  // ---------- fase 'play': um frame na ordem da SPEC §3 ----------
+  function updatePlay(dt, api) {
+    var hole = S.hole, pt = api.input.pointer, i, k, o, d, hit = -1;
+    S.runT += dt; S.chewT += dt; S.popT += dt; S.comboPulse += dt; S.bumpT += dt;
+    if (S.tierPulse > 0) { S.tierPulse -= dt; if (S.tierPulse < 0) S.tierPulse = 0; }
+    if (S.chewAnim > 0) { S.chewAnim += dt; if (S.chewAnim >= CHEW_T) S.chewAnim = 0; }
+    for (i = S.eatAnim.length - 1; i >= 0; i--) {
+      S.eatAnim[i].t += dt;
+      if (S.eatAnim[i].t >= EAT_T) S.eatAnim.splice(i, 1);
+    }
+
+    // (1) mover: dedo persegue até capFor(L) px/s; teclado a 0,8x
+    var cap = capFor(hole.L);
+    if (pt.held) {
+      if (!S.firstDrag && dist(pt.x, pt.y, pt.startX, pt.startY) > 30) { S.firstDrag = true; api.sfx.click(); }
+      d = dist(hole.x, hole.y, pt.x, pt.y);
+      if (d > 0.01) {
+        var step = Math.min(cap * dt, d);
+        hole.x += (pt.x - hole.x) / d * step;
+        hole.y += (pt.y - hole.y) / d * step;
+        hit = resolveMove(hole);
+      }
+    } else {
+      var dn = api.input.down;
+      var vx = (dn.right ? 1 : 0) - (dn.left ? 1 : 0);
+      var vy = (dn.down ? 1 : 0) - (dn.up ? 1 : 0);
+      if (vx || vy) {
+        var vl = Math.sqrt(vx * vx + vy * vy);
+        var ks = 0.8 * cap * dt;
+        hole.x += vx / vl * ks;
+        hole.y += vy / vl * ks;
+        if (!S.firstDrag) { S.firstDrag = true; api.sfx.click(); }
+        hit = resolveMove(hole);
+      }
+    }
+    if (hit >= 0) {
+      S.bumpObj = hit; S.bumpT = 0;
+      if (S.runT - S.bumpFloatT >= 2.5) {
+        S.bumpFloatT = S.runT;
+        addFloat(api, hole.x, hole.y - hole.R - 8, api.t('fltBlocked'), { color: '#fffaf0', size: 11, life: 0.7, vy: -50 });
+      }
+      if (S.runT - S.bumpShakeT > 0.5) { S.bumpShakeT = S.runT; api.fx.shake(1); }
+      if (S.runT - S.bumpSfxT >= 0.25) { S.bumpSfxT = S.runT; noise(api, 0.05, { vol: 0.1, filter: 180 }); }
+    }
+
+    // (2) engolir tudo com tier <= L (maior primeiro)
+    for (k = 0; k < ORDER.length; k++) {
+      i = ORDER[k]; o = OBJ[i];
+      if (S.eaten[i] || o.t > hole.L) continue;
+      if (dist(hole.x, hole.y, o.x, o.y) < hole.R + o.r * 0.5) swallow(api, i, o);
+    }
+    if (S.mult >= 2 && S.runT - S.lastEat > COMBO_WINDOW) { S.mult = 1; S.chain = 0; }
+
+    // (3) subir de Porte (automático ao cruzar o limiar)
+    var rose = false;
+    while (hole.L < 6 && hole.mass >= S.need[hole.L + 1]) { hole.L++; rose = true; }
+    if (rose) {
+      hole.R = LEVEL_R[hole.L - 1];
+      pushOut(hole);
+      levelUp(api);
+    }
+
+    // (4) chefe: faixa de perigo e gatilho (com o R(L) novo)
+    var db = dist(hole.x, hole.y, BOSS.x, BOSS.y);
+    S.dangerNow = hole.L <= 5 && db < bossTrig(hole.L) + DANGER_MARGIN;
+    if (S.dangerNow && !S.hintDangerDone) {
+      S.hintDangerDone = true;
+      pushBanner({ kind: 'hintDanger' });
+    }
+    if (S.dangerNow && S.runT - S.heartT >= 0.45) {
+      S.heartT = S.runT;
+      tone(api, 62, 0.11, { type: 'saw', vol: 0.16, slide: 0.8 });
+      tone(api, 52, 0.1, { type: 'saw', vol: 0.14, slide: 0.8, delay: 0.13 });
+    }
+    if (db < bossTrig(hole.L)) {
+      if (hole.L >= 6) startWin(api); else startBossLoss(api);
+      return;
+    }
+
+    // (5) tempo
+    if (S.runT >= S.timeLimit) { startTimeLoss(api); return; }
+    var remaining = Math.max(0, S.timeLimit - S.runT);
+    var total = Math.ceil(remaining - 1e-9);
+    if (total !== S.lastSec) {
+      if (total <= 10 && total > 0) tone(api, 880, 0.04, { type: 'square', vol: 0.07 });
+      S.lastSec = total;
+    }
+    if (!S.timeHalfDone && remaining <= S.timeHalfAt) { S.timeHalfDone = true; pushBanner({ kind: 'timeHalf' }); }
+
+    // zonas (banner só na primeira entrada da corrida)
+    if (!S.zonesShown[0] && S.runT >= 0.2) { S.zonesShown[0] = true; pushBanner({ kind: 'zone', n: 1 }); }
+    if (!S.zonesShown[1] && hole.y < 592) { S.zonesShown[1] = true; pushBanner({ kind: 'zone', n: 2 }); }
+    if (!S.zonesShown[2] && hole.y < 462) { S.zonesShown[2] = true; pushBanner({ kind: 'zone', n: 3 }); }
+    if (!S.zonesShown[3] && hole.y < 288) { S.zonesShown[3] = true; pushBanner({ kind: 'zone', n: 4 }); }
+
+    // chefe mastigando a cada 3,5 s
+    if (S.chewT >= CHEW_EVERY) {
+      S.chewT = 0; S.chewAnim = 0.0001;
+      noise(api, 0.25, { vol: 0.14, filter: 220 });
+      tone(api, 55, 0.22, { type: 'saw', vol: 0.1, slide: 0.8 });
+    }
+  }
+
+  function update(dt, api) {
+    if (!S) reset(api);
+    if (!api || api.state !== 'playing' || !S) return;
+    // fim de cena: entrega ao motor (win = andar limpo → próximo andar; lose = fim da corrida)
+    if (S.winPending) { var w = S.winPending; S.winPending = null; api.win(w.msg, w.vars); return; }
+    if (S.losePending) { var lp = S.losePending; S.losePending = null; api.lose(lp.msg, lp.vars); return; }
+    if (dt > 0.05) dt = 0.05;
+    S.clock += dt * (S.ph === 'winning' ? 0.35 : 1);
+    var keep = [];
+    for (var i = 0; i < S.floatExp.length; i++) if (S.floatExp[i] > S.clock) keep.push(S.floatExp[i]);
+    S.floatExp = keep;
+    updateBanner(dt);
+    if (S.ph === 'play') { updatePlay(dt, api); return; }
+    if (S.ph === 'winning') {
+      S.sceneT += dt;
+      if (S.sceneT >= WIN_SCENE_T && !S.ended) {
+        S.ended = true; S.ph = 'ended';
+        S.winPending = { msg: 'winMsg', vars: { time: S.winTime, pts: S.bonus } };
+      }
+    } else if (S.ph === 'dying') {
+      S.sceneT += dt;
+      if (S.sceneT >= DIE_SCENE_T && !S.ended) {
+        S.ended = true; S.ph = 'ended';
+        if (S.endKind === 'boss') S.losePending = { msg: 'loseMsgBoss', vars: { n: S.hole.L } };
+        else S.losePending = { msg: 'loseMsgTime', vars: { k: S.eatenCount, n: S.hole.L } };
+      }
+    }
+  }
+
+  // ===== PARTE 3 (draw) =====
+  var COL_DARK = '#1a1423', COL_CREAM = '#fffaf0', COL_GOLD = '#ffd23f', COL_PINK = '#ff2d95', COL_RED = '#e11d48', COL_MUTED = '#6b5e52';
+  var F_RING = 'rgba(255,45,149,0.55)';
+
+  function nowS() { return Date.now() / 1000; }
+
+  // sombra elíptica + sprite; sc=1 é o tamanho de tela (arte 2x => escala 2*sc)
+  function drawObj(ctx, api, o, x, y, sc, rot, a) {
+    if (a <= 0.01) return;
+    var sp = SPR[o.n], sh = SHADOW[o.n] || SHADOW.def;
+    var w = sp.w * 2 * sc, h = sp.h * 2 * sc;
+    ctx.fillStyle = a < 1 ? 'rgba(26,20,35,' + (0.28 * a).toFixed(3) + ')' : 'rgba(26,20,35,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + h * sh.dy, w * sh.rx, h * sh.ry, 0, 0, TAU);
+    ctx.fill();
+    api.spr(o.n, x, y, { s: 2 * sc, rot: rot || 0, a: a });
+  }
+
+  // objetos do maior tier (embaixo) para o menor (em cima)
+  function drawObjects(ctx, api, live) {
+    var t = S.clock, k, i, o, sc, rot, dx, dy, p;
+    for (k = 0; k < ORDER.length; k++) {
+      i = ORDER[k]; o = OBJ[i];
+      if (live && S.eaten[i]) continue;
+      sc = 1; rot = 0; dx = 0; dy = 0;
+      if (o.t === 1) dy = Math.sin(t * 3 + i * 1.7);
+      if (o.n === 'arvore') rot = Math.sin(t * 1.6 + i * 0.7) * 0.035;
+      if (live) {
+        if (S.tierPulse > 0 && o.t === S.hole.L) {
+          p = 1 - S.tierPulse / TIER_PULSE_T;
+          sc = 1 + 0.08 * Math.min(1, S.tierPulse / 0.15) * (0.5 - 0.5 * Math.cos(TAU * 2 * p));
+        }
+        if (S.ph === 'play' && S.bumpObj === i && S.bumpT < TREMOR_T) dx = Math.sin(S.bumpT * 90) * 2;
+      }
+      drawObj(ctx, api, o, o.x + dx, o.y + dy, sc, rot, 1);
+    }
+  }
+
+  function drawHoleBody(ctx, x, y, R, glowAng, border, glow, borderW) {
+    if (R <= 0.4) return;
+    var g = ctx.createRadialGradient(x, y, R * 0.12, x, y, R);
+    g.addColorStop(0, '#000000');
+    g.addColorStop(0.7, '#0c0512');
+    g.addColorStop(1, '#1a0a1f');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+    // brilho interno girando (2 arcos opostos + 2 menores)
+    ctx.save();
+    ctx.strokeStyle = glow;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(2, R * 0.11);
+    var k, a0;
+    for (k = 0; k < 2; k++) {
+      a0 = glowAng + k * Math.PI;
+      ctx.beginPath(); ctx.arc(x, y, R * 0.78, a0, a0 + 1.05); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, R * 0.78, a0 + Math.PI * 0.72, a0 + Math.PI * 0.72 + 0.5); ctx.stroke();
+    }
+    ctx.restore();
+    // borda
+    var bw = borderW || 3;
+    ctx.lineWidth = bw;
+    ctx.strokeStyle = border;
+    ctx.beginPath(); ctx.arc(x, y, R + bw / 2, 0, TAU); ctx.stroke();
+  }
+
+  function ringFrac(hole) {
+    var L = hole.L;
+    if (L >= 6) return 1;
+    var a = S.need[L], b = S.need[L + 1];
+    return clamp((hole.mass - a) / (b - a), 0, 1);
+  }
+  function drawRing(ctx, x, y, R, frac, col, tipCol) {
+    var rr2 = R + 6;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(26,20,35,0.32)';
+    ctx.beginPath(); ctx.arc(x, y, rr2, 0, TAU); ctx.stroke();
+    if (frac > 0.001) {
+      var a0 = -Math.PI / 2, a1 = a0 + frac * TAU;
+      ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.arc(x, y, rr2, a0, a1); ctx.stroke();
+      ctx.fillStyle = tipCol;
+      ctx.beginPath(); ctx.arc(x + Math.cos(a1) * rr2, y + Math.sin(a1) * rr2, 3.6, 0, TAU); ctx.fill();
+    }
+  }
+
+  // buraco do jogador: cena de jogo (play, winning, dying, ended)
+  function drawHole(ctx) {
+    var hole = S.hole, t = S.clock, ph = S.ph;
+    var x = hole.x, y = hole.y, R = hole.R, sc = 1;
+    var border = COL_PINK, glow = F_RING, glowAng = t * 0.9, bw = 3;
+    var showRing = true;
+    var isWin = ph === 'winning' || (ph === 'ended' && S.endKind === 'win');
+    var isBossDie = (ph === 'dying' || ph === 'ended') && S.endKind === 'boss';
+    var isTimeDie = (ph === 'dying' || ph === 'ended') && S.endKind === 'time';
+    if (isWin) {
+      var w = clamp(S.sceneT / WIN_SCENE_T, 0, 1);
+      sc = 1 + 0.12 * Math.sin(Math.PI * w);
+      border = COL_GOLD;
+      glow = 'rgba(255,210,63,' + (0.55 + 0.3 * (0.5 - 0.5 * Math.cos(t * 9))).toFixed(3) + ')';
+      glowAng = t * 2.6;
+      showRing = false;
+    } else if (isBossDie) {
+      var u = ease(S.sceneT / BOSS_DIE_T);
+      x = lerp(S.dieX, BOSS.x, u); y = lerp(S.dieY, BOSS.y, u);
+      sc = 1 - 0.95 * u;
+      border = '#6b1d1d'; glow = 'rgba(239,68,68,0.45)';
+      showRing = false;
+    } else if (isTimeDie) {
+      x += Math.sin(S.sceneT * 70) * 1.2;
+      R += Math.sin(S.sceneT * 60) * 1;
+      border = '#9ca3af'; glow = 'rgba(156,163,175,0.5)';
+      showRing = false;
+    } else if (ph === 'play' && S.popT < POP_T) {
+      sc = 1 + 0.18 * Math.sin(Math.PI * S.popT / POP_T);
+    }
+    if (sc <= 0.02) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    drawHoleBody(ctx, 0, 0, R, glowAng, border, glow, bw);
+    ctx.restore();
+    if (showRing) drawRing(ctx, x, y, R * sc, ringFrac(hole), COL_GOLD, COL_PINK);
+  }
+
+  // ---------- fachada do título (api.state === 'title') ----------
+  function drawTitle(ctx, api) {
+    var t = nowS(), i, k, o, p, tt, ang, rad, sc, a;
+    var hx = 240, hy = 560, hR = 30;
+    // cena completa, sem nada comido (praça fixa do título)
+    for (k = 0; k < TITLE_ORDER.length; k++) {
+      i = TITLE_ORDER[k]; o = TITLE_OBJ[i];
+      var dy = o.t === 1 ? Math.sin(t * 3 + i * 1.7) : 0;
+      var rot = o.n === 'arvore' ? Math.sin(t * 1.6 + i * 0.7) * 0.035 : 0;
+      drawObj(ctx, api, o, o.x, o.y + dy, 1, rot, 1);
+    }
+    // Buraco Zero no topo, olhando para o buraco do jogador
+    drawBossFig(ctx, { cx: BOSS.x, cy: BOSS.y, R: BOSS.r, t: t, gold: false, bite: 0, lookX: hx, lookY: hy, eyeS: 1 });
+    // buraco do jogador: R 30 no Calçadão, anel parcial (~62%), borda rosa
+    var frac = 0.62 + 0.035 * Math.sin(t * 1.9);
+    drawHoleBody(ctx, hx, hy, hR, t * 0.9, COL_PINK, F_RING, 3);
+    drawRing(ctx, hx, hy, hR, frac, COL_GOLD, COL_PINK);
+    // 3 objetos sendo sugados em loop (cone, caixa e pombo)
+    var SRC = [
+      { n: 'cone', r0: 124, a0: -2.5, dir: -1 },
+      { n: 'caixa', r0: 132, a0: -0.6, dir: 1 },
+      { n: 'pombo', r0: 88, a0: 1.25, dir: -1 }
+    ];
+    for (i = 0; i < 3; i++) {
+      tt = (t + i * 0.8) % 2.4; p = tt / 2.4;
+      var s = SRC[i];
+      rad = s.r0 * (1 - p) * (1 - p * 0.35);
+      ang = s.a0 + s.dir * p * 2.8;
+      sc = 1 - 0.78 * p;
+      a = p < 0.7 ? 1 : clamp(1 - (p - 0.7) / 0.3, 0, 1);
+      var sp = SPR[s.n], sh = SHADOW[s.n] || SHADOW.def;
+      var px = hx + Math.cos(ang) * rad, py = hy + Math.sin(ang) * rad * 0.72;
+      if (a > 0.02 && sc > 0.05) {
+        ctx.fillStyle = 'rgba(26,20,35,' + (0.28 * a).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.ellipse(px, py + sp.h * 2 * sc * sh.dy, sp.w * 2 * sc * sh.rx, sp.h * 2 * sc * sh.ry, 0, 0, TAU);
+        ctx.fill();
+        api.spr(s.n, px, py, { s: 2 * sc, rot: p * 3.6 * s.dir, a: a });
+      }
+    }
+  }
+
+  function draw(ctx, api) {
+    if (!S) reset(api);
+    var title = !api || api.state === 'title';
+    var bg = getBg(title ? TITLE_BG_SEED : S.bgSeed);
+    ctx.save();
+    if (bg) ctx.drawImage(bg, 0, 0);
+    if (title) {
+      drawTitle(ctx, api);
+      ctx.restore();
+      return;
+    }
+    drawWorld(ctx, api);
+    ctx.restore();
+  }
+
+  function drawWorld(ctx, api) {
+    var hole = S.hole, i, ea, o, p, ex, ey;
+    drawObjects(ctx, api, true);
+    drawHole(ctx);
+    // objetos sendo engolidos (por cima do buraco): deslizam até o centro em 0,14 s
+    for (i = 0; i < S.eatAnim.length; i++) {
+      ea = S.eatAnim[i]; o = OBJ[ea.i];
+      p = clamp(ea.t / EAT_T, 0, 1);
+      ex = lerp(o.x, hole.x, p * p); ey = lerp(o.y, hole.y, p * p);
+      drawObj(ctx, api, o, ex, ey, 1 - 0.72 * p, p * 3.2, 1 - p * p * 0.6);
+    }
+    drawBossScene(ctx, api);
+    if (S.ph === 'play') {
+      drawHud(ctx, api);
+      drawComboHud(ctx, api);
+      drawTutorialHud(ctx, api);
+      drawBanner(ctx, api);
+    }
+    drawVignette(ctx, api);
+  }
+  // ---------- chefe: Buraco Zero procedural ----------
+  function drawBossFig(ctx, o) {
+    var cx = o.cx, cy = o.cy, R = o.R, t = o.t, gold = !!o.gold, bite = o.bite || 0, eyeS = o.eyeS || 1;
+    var i, a, x, y;
+    // halo
+    var haloC = gold ? '255,210,63' : '251,146,60';
+    var hg = ctx.createRadialGradient(cx, cy, R * 0.55, cx, cy, R * 1.55);
+    hg.addColorStop(0, 'rgba(' + haloC + ',' + (gold ? 0.35 : 0.25) + ')');
+    hg.addColorStop(0.55, 'rgba(' + haloC + ',' + (gold ? 0.2 : 0.15) + ')');
+    hg.addColorStop(1, 'rgba(' + haloC + ',0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.55, 0, TAU); ctx.fill();
+    // disco
+    var dg = ctx.createRadialGradient(cx, cy, R * 0.08, cx, cy, R);
+    dg.addColorStop(0, '#000000');
+    dg.addColorStop(0.62, '#0d0204');
+    dg.addColorStop(1, '#2a0505');
+    ctx.fillStyle = dg;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+    // aro
+    ctx.lineWidth = 4; ctx.strokeStyle = gold ? COL_GOLD : '#ef4444';
+    ctx.beginPath(); ctx.arc(cx, cy, R - 2, 0, TAU); ctx.stroke();
+    // 18 dentes girando 12°/s + mastigada ±14°
+    var N = 18, rot = t * (12 * Math.PI / 180), ro = R * 0.97, ri = R * 0.72, tw = 0.148;
+    var chew = Math.sin(Math.PI * clamp(bite, 0, 1));
+    ctx.fillStyle = '#d6d3d1';
+    ctx.strokeStyle = 'rgba(26,20,35,0.3)';
+    ctx.lineWidth = 1;
+    ctx.lineJoin = 'round';
+    for (i = 0; i < N; i++) {
+      a = rot + i * TAU / N + (i % 2 ? 1 : -1) * (14 * Math.PI / 180) * chew * 0.85;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a - tw) * ro, cy + Math.sin(a - tw) * ro);
+      ctx.lineTo(cx + Math.cos(a + tw) * ro, cy + Math.sin(a + tw) * ro);
+      ctx.lineTo(cx + Math.cos(a) * ri, cy + Math.sin(a) * ri);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    // 12 brasas subindo em loop de 2,2 s
+    for (i = 0; i < 12; i++) {
+      var ph = ((t / 2.2) + i / 12) % 1;
+      var ea = i * 2.399963;
+      var er = R * (0.3 + 0.6 * ((i * 0.618) % 1));
+      x = cx + Math.cos(ea) * er + Math.sin(ph * 6 + i) * 4;
+      y = cy + Math.sin(ea) * er * 0.7 - ph * (R * 1.5);
+      ctx.fillStyle = 'rgba(251,146,60,' + ((1 - ph) * 0.8).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(x, y, 1.4 + 1.8 * (1 - ph), 0, TAU); ctx.fill();
+    }
+    // olhos amarelos seguem o buraco (≤ 5 px); piscam a cada ~4 s
+    var eyeR = R * 0.13 * eyeS;
+    var blink = 0, cyc = t % 4.0;
+    if (cyc < 0.16) blink = Math.sin(Math.PI * cyc / 0.16);
+    var sy = 1 - 0.9 * blink;
+    var lx = o.lookX - cx, ly = o.lookY - cy, ll = Math.sqrt(lx * lx + ly * ly) || 1;
+    var mx = Math.min(5, eyeR * 0.52);
+    var pxo = lx / ll * mx, pyo = ly / ll * mx;
+    for (i = 0; i < 2; i++) {
+      var ex = cx + (i ? 1 : -1) * R * 0.35, ey = cy - R * 0.16;
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.ellipse(ex, ey, eyeR, eyeR * sy, 0, 0, TAU); ctx.fill();
+      ctx.lineWidth = Math.max(1.5, R * 0.03); ctx.strokeStyle = 'rgba(26,20,35,0.85)';
+      ctx.beginPath(); ctx.ellipse(ex, ey, eyeR, eyeR * sy, 0, 0, TAU); ctx.stroke();
+      if (sy > 0.35) {
+        ctx.fillStyle = COL_DARK;
+        ctx.beginPath(); ctx.ellipse(ex + pxo, ey + pyo, eyeR * 0.5, eyeR * 0.5 * sy, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,250,240,0.85)';
+        ctx.beginPath(); ctx.arc(ex + pxo - eyeR * 0.22, ey + pyo - eyeR * 0.24 * sy, eyeR * 0.17, 0, TAU); ctx.fill();
+      }
+    }
+  }
+
+  function drawBossScene(ctx, api) {
+    var t = S.clock, hole = S.hole, ph = S.ph, L = hole.L;
+    var cx = BOSS.x, cy = BOSS.y, R = S.bossR, gold = L >= 6, eyeS = gold ? 1.15 : 1;
+    var bite = S.chewAnim > 0 ? clamp(S.chewAnim / CHEW_T, 0, 1) : 0;
+    var sc = 1, rot = 0, a = 1;
+    var isWin = ph === 'winning' || (ph === 'ended' && S.endKind === 'win');
+    if (isWin) {
+      gold = true; eyeS = 1.15; bite = 0;
+      var p = clamp(S.sceneT / BOSS_PULL_T, 0, 1), e = ease(p);
+      cx = lerp(BOSS.x, hole.x, e); cy = lerp(BOSS.y, hole.y, e);
+      sc = 1 - 0.9 * e; rot = e * 5.0;
+      a = 1 - clamp((S.sceneT - BOSS_PULL_T - 0.02) / 0.12, 0, 1);
+    } else if ((ph === 'dying' || ph === 'ended') && S.endKind === 'boss') {
+      // morde na direção do buraco: boca abre e fecha uma vez
+      bite = Math.sin(Math.PI * clamp(S.sceneT / BOSS_DIE_T, 0, 1));
+    } else if ((ph === 'dying' || ph === 'ended') && S.endKind === 'time') {
+      bite = 0;
+    }
+    if (a > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= a;
+      if (rot || sc !== 1) {
+        ctx.translate(cx, cy); ctx.rotate(rot); ctx.scale(sc, sc);
+        var c = Math.cos(-rot), s = Math.sin(-rot);
+        var dx = hole.x - cx, dy = hole.y - cy;
+        drawBossFig(ctx, {
+          cx: 0, cy: 0, R: R, t: t, gold: gold, bite: bite,
+          lookX: (dx * c - dy * s) / sc, lookY: (dx * s + dy * c) / sc, eyeS: eyeS
+        });
+      } else {
+        drawBossFig(ctx, { cx: cx, cy: cy, R: R, t: t, gold: gold, bite: bite, lookX: hole.x, lookY: hole.y, eyeS: eyeS });
+      }
+      ctx.restore();
+    }
+    if (ph !== 'play') return;
+    // rótulos (acompanham o raio do chefe do andar)
+    var yNm = cy + R + 16, yLk = yNm + 22, yDg = yLk + 22;
+    var nm = api.t('bossName');
+    var w1 = measure(ctx, nm, 12, 800) + 26;
+    pill(ctx, 240, yNm, w1, 22, 'rgba(26,20,35,0.75)', null, 0, 11);
+    txt(ctx, nm, 240, yNm + 0.5, 12, COL_CREAM, 'center', 800);
+    if (L <= 5) {
+      var s2 = api.t('bossLocked', { n: 6 });
+      var w2 = measure(ctx, s2, 11, 800) + 22;
+      pill(ctx, 240, yLk, w2, 20, 'rgba(255,250,240,0.9)', null, 0, 10);
+      txt(ctx, s2, 240, yLk + 0.5, 11, COL_RED, 'center', 800);
+    } else {
+      var s3 = api.t('bossEat');
+      var w3 = measure(ctx, s3, 13, 900) + 26;
+      var pk = 1 + 0.06 * (0.5 - 0.5 * Math.cos(TAU * 3 * t));
+      ctx.save(); ctx.translate(240, yLk); ctx.scale(pk, pk);
+      pill(ctx, 0, 0, w3, 22, 'rgba(26,20,35,0.85)', null, 0, 11);
+      txt(ctx, s3, 0, 0.5, 13, COL_GOLD, 'center', 900);
+      ctx.restore();
+    }
+    if (L <= 5 && S.dangerNow) {
+      var s4 = api.t('danger');
+      var pd = 1 + 0.12 * (0.5 - 0.5 * Math.cos(TAU * 5 * t));
+      ctx.save(); ctx.translate(240, yDg); ctx.scale(pd, pd);
+      txtOutline(ctx, s4, 0, 0, 15, COL_RED, COL_CREAM, 3, 'center', 900);
+      ctx.restore();
+    }
+  }
+
+  // ---------- HUD ----------
+  function secLeft() { return clamp(Math.ceil((S.timeLimit - S.runT) - 1e-9), 0, S.timeLimit); }
+
+  function drawHud(ctx, api) {
+    var hole = S.hole, i, x;
+    // painel (62,8) 356×50 r12 — entre #pause (10..54) e #snd (426..470), sem sobrepor os botões do motor
+    ctx.fillStyle = 'rgba(26,20,35,0.25)';
+    rr(ctx, 62, 11, 356, 50, 12); ctx.fill();
+    ctx.fillStyle = 'rgba(255,250,240,0.94)';
+    rr(ctx, 62, 8, 356, 50, 12); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = COL_DARK;
+    rr(ctx, 62, 8, 356, 50, 12); ctx.stroke();
+    // esquerda: Andar (endless) + Porte + 6 pips
+    var flTxt = api.t('hudFloor', { n: S.floorLvl });
+    txt(ctx, flTxt, 72, 21, fitSize(ctx, flTxt, 92, 13, 900), COL_DARK, 'left', 900);
+    txt(ctx, api.t('hudPorte', { n: hole.L }), 72, 38.5, 11, COL_PINK, 'left', 800);
+    for (i = 0; i < 6; i++) {
+      x = 72 + i * 9;
+      rr(ctx, x, 46, 7, 7, 2);
+      ctx.lineWidth = 1.5;
+      if (i < hole.L) { ctx.fillStyle = COL_PINK; ctx.fill(); ctx.strokeStyle = '#c4166f'; ctx.stroke(); }
+      else { ctx.strokeStyle = '#c9bda8'; ctx.stroke(); }
+    }
+    // centro: relógio 16×16 em (182,24)
+    ctx.save();
+    ctx.strokeStyle = COL_DARK; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(182, 24, 6.5, 0, TAU); ctx.stroke();
+    var ha = -Math.PI / 2 + clamp(1 - S.runT / S.timeLimit, 0, 1) * TAU;
+    ctx.beginPath(); ctx.moveTo(182, 24); ctx.lineTo(182 + Math.cos(ha) * 4.4, 24 + Math.sin(ha) * 4.4); ctx.stroke();
+    ctx.fillStyle = COL_DARK;
+    ctx.beginPath(); ctx.arc(182, 24, 1.4, 0, TAU); ctx.fill();
+    ctx.restore();
+    txt(ctx, api.t('hudTime'), 196, 24, 9, COL_MUTED, 'left', 800);
+    var sec = secLeft(), mm = Math.floor(sec / 60), ss = sec % 60;
+    var tstr = mm + ':' + (ss < 10 ? '0' : '') + ss;
+    if (sec <= 10) {
+      var pk = 1 + 0.08 * (0.5 - 0.5 * Math.cos(TAU * 4 * S.clock));
+      ctx.save(); ctx.translate(196, 46); ctx.scale(pk, pk);
+      txt(ctx, tstr, 0, 0, 24, COL_RED, 'left', 900);
+      ctx.restore();
+    } else {
+      txt(ctx, tstr, 196, 46, 24, COL_DARK, 'left', 900);
+    }
+    // direita: pontos
+    txt(ctx, api.t('hudPoints'), 408, 24, 9, COL_MUTED, 'right', 800);
+    txt(ctx, String(Math.round(api.score || 0)), 408, 46, 20, COL_DARK, 'right', 900);
+  }
+
+  function drawComboHud(ctx, api) {
+    var t = S.clock, hurry = secLeft() <= 10;
+    var combo = S.mult >= 2 && (S.runT - S.lastEat) <= COMBO_WINDOW;
+    if (hurry) {
+      // aviso de urgência toma o lugar da pílula de combo
+      var s = api.t('hurryUp');
+      var w = Math.max(104, measure(ctx, s, 12, 900) + 36);
+      var pk = 1 + 0.08 * (0.5 - 0.5 * Math.cos(TAU * 4 * t));
+      ctx.save(); ctx.translate(240, 75); ctx.scale(pk, pk);
+      pill(ctx, 0, 0, w, 22, 'rgba(255,250,240,0.92)', COL_RED, 2, 11);
+      txt(ctx, s, 0, 0.5, 12, COL_RED, 'center', 900);
+      ctx.restore();
+    } else if (combo) {
+      var sc = api.t('hudCombo', { m: S.mult });
+      var pk2 = S.comboPulse < COMBO_PULSE_T ? 1 + 0.1 * (0.5 - 0.5 * Math.cos(TAU * S.comboPulse / COMBO_PULSE_T)) : 1;
+      ctx.save(); ctx.translate(240, 75); ctx.scale(pk2, pk2);
+      pill(ctx, 0, 0, 104, 22, COL_DARK, COL_GOLD, 2, 11);
+      txt(ctx, sc, 0, 0.5, 13, COL_GOLD, 'center', 900);
+      ctx.restore();
+    }
+    if (combo) {
+      // barra de dreno: fração restante da janela de 1,1 s
+      var frac = clamp(1 - (S.runT - S.lastEat) / COMBO_WINDOW, 0, 1);
+      ctx.fillStyle = 'rgba(26,20,35,0.22)';
+      rr(ctx, 190, 89, 100, 3, 1.5); ctx.fill();
+      ctx.fillStyle = COL_PINK;
+      rr(ctx, 190, 89, Math.max(0.01, 100 * frac), 3, 1.5); ctx.fill();
+    }
+  }
+
+  // ---------- banners / toasts (slot 240,300; FIFO) ----------
+  function drawBanner(ctx, api) {
+    var b = S.banner;
+    if (!b) return;
+    var t = b.t, a = 1, dy = 0, sz, w, s1, s2;
+    if (t < 0.16) { a = t / 0.16; dy = (1 - ease(t / 0.16)) * 10; }
+    else if (t > 1.3) { var q = clamp((t - 1.3) / 0.3, 0, 1); a = 1 - q; dy = -ease(q) * 10; }
+    if (a <= 0.01) return;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(240, 300 + dy);
+    if (b.kind === 'zone') {
+      s1 = api.t('zone' + b.n); s2 = api.t('zoneSub' + b.n);
+      var sz1 = fitSize(ctx, s1, 400, 18, 900), sz2 = fitSize(ctx, s2, 400, 12, 700);
+      w = Math.max(measure(ctx, s1, sz1, 900), measure(ctx, s2, sz2, 700)) + 40;
+      pill(ctx, 0, 0, w, 58, 'rgba(26,20,35,0.86)', COL_GOLD, 2, 14);
+      txt(ctx, s1, 0, -11, sz1, COL_GOLD, 'center', 900);
+      txt(ctx, s2, 0, 13, sz2, COL_CREAM, 'center', 700);
+    } else if (b.kind === 'toastBossReady') {
+      s1 = api.t('toastBossReady');
+      sz = fitSize(ctx, s1, 420, 15, 900);
+      w = measure(ctx, s1, sz, 900) + 44;
+      pill(ctx, 0, 0, w, 36, COL_GOLD, COL_DARK, 2, 18);
+      txt(ctx, s1, 0, 0.5, sz, COL_DARK, 'center', 900);
+    } else if (b.kind === 'timeHalf') {
+      s1 = api.t('timeHalf', { s: S.timeHalfAt });
+      sz = fitSize(ctx, s1, 420, 15, 900);
+      w = measure(ctx, s1, sz, 900) + 44;
+      pill(ctx, 0, 0, w, 36, 'rgba(255,250,240,0.94)', COL_RED, 2, 18);
+      txt(ctx, s1, 0, 0.5, sz, COL_RED, 'center', 900);
+    } else if (b.kind === 'hintDanger') {
+      s1 = api.t('hintDanger');
+      sz = fitSize(ctx, s1, 420, 13, 900);
+      w = measure(ctx, s1, sz, 900) + 40;
+      pill(ctx, 0, 0, w, 30, COL_RED, null, 0, 15);
+      txt(ctx, s1, 0, 0.5, sz, COL_CREAM, 'center', 900);
+    }
+    ctx.restore();
+  }
+
+  // ---------- ensino (primeiros segundos; some ao 1º arrasto ou 1ª engolida) ----------
+  function fitSize(ctx, s, maxW, size, weight) {
+    var w = measure(ctx, s, size, weight);
+    if (w <= maxW) return size;
+    return Math.max(8, Math.floor(size * maxW / w * 10) / 10);
+  }
+  function dragLayout(ctx, api) {
+    var s = api.t('hintDrag');
+    var size = fitSize(ctx, s, 300, 13.5, 900);
+    var tw = measure(ctx, s, size, 900);
+    return { s: s, size: size, tw: tw, w: 8 + 42 + 2 + tw + 12 };
+  }
+  function drawHintDrag(ctx, api) {
+    var t = S.clock, L = dragLayout(ctx, api);
+    var a = 0.78 + 0.22 * (0.5 - 0.5 * Math.cos(TAU * 1.6 * t));
+    var x0 = 240 - L.w / 2;
+    ctx.save();
+    ctx.globalAlpha = a;
+    pill(ctx, 240, 668, L.w, 24, 'rgba(26,20,35,0.86)', COL_GOLD, 1.5, 12);
+    // seta ↔ animada ±6 px
+    var icx = x0 + 8 + 21 + Math.sin(t * 5.2) * 6, icy = 668;
+    ctx.fillStyle = COL_GOLD; ctx.strokeStyle = COL_GOLD;
+    ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(icx - 5, icy); ctx.lineTo(icx + 5, icy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(icx - 10, icy); ctx.lineTo(icx - 4.5, icy - 4.5); ctx.lineTo(icx - 4.5, icy + 4.5); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(icx + 10, icy); ctx.lineTo(icx + 4.5, icy - 4.5); ctx.lineTo(icx + 4.5, icy + 4.5); ctx.closePath(); ctx.fill();
+    txt(ctx, L.s, x0 + 8 + 42 + 2 + L.tw / 2, 668.5, L.size, COL_CREAM, 'center', 900);
+    ctx.restore();
+    txtOutline(ctx, api.t('hintKeys'), 240, 692, 11, COL_MUTED, 'rgba(255,250,240,0.65)', 2.5, 'center', 800);
+  }
+  function drawRingHint(ctx, api, a) {
+    var hole = S.hole, ringR = hole.R + 6, gap = 4, arw = 7, ph = 22;
+    var s = api.t('hintRing');
+    var size = fitSize(ctx, s, 260, 12, 800);
+    var pw = measure(ctx, s, size, 800) + 24;
+    var dw = dragLayout(ctx, api).w + 12;
+    var dr = { x0: 240 - dw / 2, x1: 240 + dw / 2, y0: 650, y1: 698 };
+    var cands = [
+      { dir: 'below', cx: hole.x, cy: hole.y + ringR + gap + arw + 2 + ph / 2 },
+      { dir: 'above', cx: hole.x, cy: hole.y - ringR - gap - arw - 2 - ph / 2 },
+      { dir: 'right', cx: hole.x + ringR + gap + arw + 2 + pw / 2, cy: hole.y },
+      { dir: 'left', cx: hole.x - ringR - gap - arw - 2 - pw / 2, cy: hole.y }
+    ];
+    var pick = null, i, c, x0, x1, y0, y1;
+    for (i = 0; i < cands.length; i++) {
+      c = cands[i];
+      x0 = c.cx - pw / 2; x1 = c.cx + pw / 2; y0 = c.cy - ph / 2; y1 = c.cy + ph / 2;
+      if (x0 < 6 || x1 > 474 || y0 < 100 || y1 > 796) continue;
+      if (x1 > dr.x0 && x0 < dr.x1 && y1 > dr.y0 && y0 < dr.y1) continue;
+      pick = c; break;
+    }
+    if (!pick) {
+      pick = cands[1];
+      pick.cx = clamp(pick.cx, pw / 2 + 6, 474 - pw / 2);
+      pick.cy = Math.max(pick.cy, 112);
+    }
+    ctx.save(); ctx.globalAlpha = a;
+    pill(ctx, pick.cx, pick.cy, pw, ph, COL_GOLD, COL_DARK, 2, 11);
+    txt(ctx, s, pick.cx, pick.cy + 0.5, size, COL_DARK, 'center', 800);
+    // seta apontando para o anel
+    var ax, ay, tipx, tipy;
+    if (pick.dir === 'below') { ax = clamp(hole.x, pick.cx - pw / 2 + 12, pick.cx + pw / 2 - 12); ay = pick.cy - ph / 2 - 2; tipx = ax; tipy = ay - arw; }
+    else if (pick.dir === 'above') { ax = clamp(hole.x, pick.cx - pw / 2 + 12, pick.cx + pw / 2 - 12); ay = pick.cy + ph / 2 + 2; tipx = ax; tipy = ay + arw; }
+    else if (pick.dir === 'right') { ax = pick.cx - pw / 2 - 2; ay = clamp(hole.y, pick.cy - ph / 2 + 2, pick.cy + ph / 2 - 2); tipx = ax - arw; tipy = ay; }
+    else { ax = pick.cx + pw / 2 + 2; ay = clamp(hole.y, pick.cy - ph / 2 + 2, pick.cy + ph / 2 - 2); tipx = ax + arw; tipy = ay; }
+    ctx.fillStyle = COL_GOLD; ctx.strokeStyle = COL_DARK; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(tipx, tipy); ctx.lineTo(ax + 6, ay); ctx.lineTo(ax - 6, ay);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  function drawTutorialHud(ctx, api) {
+    if (S.floorLvl > 1 || S.firstDrag || S.firstEat) return;
+    var t = S.runT, a, s1, w, sz;
+    if (t >= 0.4 && t < 1.9) {
+      a = clamp(Math.min((t - 0.4) / 0.15, (1.9 - t) / 0.15), 0, 1);
+      s1 = api.t('fltNewFood', { food: api.t('food1') });
+      sz = fitSize(ctx, s1, 420, 15, 900);
+      w = measure(ctx, s1, sz, 900) + 34;
+      ctx.save(); ctx.globalAlpha = a;
+      pill(ctx, 240, 630, w, 30, COL_GOLD, COL_DARK, 2, 15);
+      txt(ctx, s1, 240, 630.5, sz, COL_DARK, 'center', 900);
+      ctx.restore();
+    }
+    if (t >= 2.1 && t < 3.9) {
+      a = clamp(Math.min((t - 2.1) / 0.15, (3.9 - t) / 0.15), 0, 1);
+      s1 = api.t('goalHint');
+      sz = fitSize(ctx, s1, 420, 15, 900);
+      w = measure(ctx, s1, sz, 900) + 34;
+      ctx.save(); ctx.globalAlpha = a;
+      pill(ctx, 240, 630, w, 30, 'rgba(26,20,35,0.86)', null, 0, 15);
+      txt(ctx, s1, 240, 630.5, sz, COL_CREAM, 'center', 900);
+      ctx.restore();
+    }
+    if (t >= 4.1 && t < 5.6 && !S.firstLevel) {
+      a = clamp(Math.min((t - 4.1) / 0.15, (5.6 - t) / 0.15), 0, 1);
+      drawRingHint(ctx, api, a);
+    }
+    drawHintDrag(ctx, api);
+  }
+
+  // ---------- vinheta (topo) ----------
+  function drawVignette(ctx) {
+    var a = 0, col = '225,29,72';
+    if (S.ph === 'play') {
+      if (S.dangerNow) a = 0.06 + 0.10 * (0.5 - 0.5 * Math.cos(TAU * 2.2 * S.clock));
+    } else if (S.ph === 'dying' || S.ph === 'ended') {
+      var u = clamp(S.sceneT / DIE_SCENE_T, 0, 1);
+      if (S.endKind === 'time') a = 0.28 * u;
+      else if (S.endKind === 'boss') { col = '0,0,0'; a = 0.45 * u; }
+    }
+    if (a <= 0.004) return;
+    var g = ctx.createRadialGradient(240, 400, 130, 240, 400, 520);
+    g.addColorStop(0, 'rgba(' + col + ',0)');
+    g.addColorStop(0.55, 'rgba(' + col + ',' + (a * 0.35).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(' + col + ',' + a.toFixed(3) + ')');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function describe(level) {
+    if (!LAST) return null;
+    return {
+      level: LAST.level, need2: LAST.need2, need: LAST.need[6], mass: LAST.mass, M5: LAST.M5, massMul: LAST.massMul,
+      share: LAST.share, time: LAST.time, pace: LAST.pace, bossR: LAST.bossR, bossTrig6: LAST.bossTrig6,
+      objCount: LAST.objCount, t1: LAST.counts[1], t2: LAST.counts[2], t3: LAST.counts[3], t4: LAST.counts[4], t5: LAST.counts[5], t6: LAST.counts[6],
+      sig: LAST.sig, solvable: LAST.solvable, tries: LAST.tries
+    };
+  }
+  function snap() {
+    if (!S) return null;
+    var objs = [], tg = [0], i;
+    for (i = 0; i < OBJ.length; i++) objs.push({ n: OBJ[i].n, t: OBJ[i].t, r: OBJ[i].r, v: OBJ[i].v, x: OBJ[i].x, y: OBJ[i].y, eaten: !!S.eaten[i], zone: OBJ[i].zone });
+    for (i = 0; i < 6; i++) tg.push(LEVEL_R[i] + S.bossR - BOSS.touchMargin);
+    return {
+      t: S.runT, timeLimit: S.timeLimit, timeHalfAt: S.timeHalfAt, ph: S.ph, ended: S.ended, floorLvl: S.floorLvl, D: S.D,
+      hole: { x: S.hole.x, y: S.hole.y, R: S.hole.R, L: S.hole.L, mass: S.hole.mass },
+      need: S.need.slice(), eatenCount: S.eatenCount, score: (API_REF && API_REF.score) || 0,
+      boss: { x: BOSS.x, y: BOSS.y, r: S.bossR, trig: tg }, dangerNow: !!S.dangerNow, objects: objs
+    };
+  }
+  if (typeof window !== 'undefined') {
+    window.__qa = { describe: describe };
+    window.__buraco = { snap: snap };
+  }
+
+  return {
+    id: 'buraco-voraz',
+    day: 4,
+    title: 'Buraco Voraz', tagline: META['pt-BR'].tagline,
+    howto: META['pt-BR'].howto, scoreLabel: 'pontos',
+    winTitle: META['pt-BR'].winTitle, loseTitle: 'FIM DE JOGO!',
+    winEmoji: '\uD83C\uDFC6', loseEmoji: '\uD83D\uDD73\uFE0F',
+    accent: '#ff2d95', bg: '#e7dfcc', outroDelay: 0.55,
+    i18n: META,
+    reset: reset,
+    update: update,
+    draw: draw,
+    endless: true,
+    buildLevel: buildLevel,
+    _debug: {
+      floor: function (idx) { buildLevel(API_REF, Math.max(1, (idx | 0) + 1), null, true); },
+      describe: describe, snap: snap
+    }
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = GAME;
+
+</script>
+<script>Micro.boot(GAME);</script>
+<script>
+/* manifest do PWA só no site (http/https), nunca em file:// nem no app Capacitor */
+if (/^https?:$/.test(location.protocol)) {
+  var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = '../manifest.webmanifest'; document.head.appendChild(ml);
+}
+</script>
+</body>
+</html>
