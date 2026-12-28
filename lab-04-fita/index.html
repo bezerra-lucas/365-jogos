@@ -1,0 +1,2712 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Fita — 365 Jogos</title>
+<meta name="description" content="Maior ou menor numa fita VHS, em andares infinitos: leia a janela que a fita acende e diga se a próxima carta vem maior ou menor — cada andar traz mais rodadas, mais interferência e menos tempo.">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fita">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="365 Jogos">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://bezerra-lucas.github.io/365-jogos/lab-04-fita/">
+<meta property="og:title" content="Fita — 365 Jogos">
+<meta property="og:description" content="Maior ou menor numa fita VHS, em andares infinitos: leia a janela que a fita acende e diga se a próxima carta vem maior ou menor — cada andar traz mais rodadas, mais interferência e menos tempo.">
+<meta property="og:image" content="https://bezerra-lucas.github.io/365-jogos/lab-04-fita/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Fita — 365 Jogos: card com a capa do jogo num celular">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fita — 365 Jogos">
+<meta name="twitter:description" content="Maior ou menor numa fita VHS, em andares infinitos: leia a janela que a fita acende e diga se a próxima carta vem maior ou menor — cada andar traz mais rodadas, mais interferência e menos tempo.">
+<meta name="twitter:image" content="https://bezerra-lucas.github.io/365-jogos/lab-04-fita/og.png">
+<style>
+/* ============================================================
+   365 Jogos — estilo base do micro-jogo (engine)
+   ============================================================ */
+:root { --accent: #ffb347; --bg: #070a16; --ink: #f5f7ff; --muted: #a9b0cc; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #05060c; overflow: hidden; overscroll-behavior: none; }
+body {
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  user-select: none; -webkit-user-select: none;
+}
+#app {
+  position: fixed; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(1200px 800px at 50% 0%, #151b36 0%, #070912 55%, #04050a 100%);
+}
+#stage {
+  position: relative; height: min(100dvh, calc(100vw * 5 / 3)); aspect-ratio: 3 / 5;
+  overflow: hidden; background: var(--bg); box-shadow: 0 30px 80px rgba(0,0,0,.6);
+}
+@media (min-width: 560px) and (min-height: 860px) {
+  #stage { border-radius: 30px; outline: 1px solid rgba(255,255,255,.09); }
+}
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* pós-processamento (PostFX): canvas WebGL por cima do 2D; não intercepta toque; oculto quando off */
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; touch-action: none; }
+/* botões do motor: alvo de toque 44x44 na faixa superior (top 10 + 44 = 54; o jogo reserva api.safeTop = 58) */
+#snd {
+  position: absolute; top: 10px; right: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 20px; cursor: pointer;
+  display: grid; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
+}
+#snd:active { transform: scale(.92); }
+/* pausa visível em qualquer aparelho (toque, mouse e teclado): mesmo alvo 44x44 do som, no canto oposto */
+#pause {
+  position: absolute; top: 10px; left: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(10,12,24,.55); color: #fff; font-size: 17px; cursor: pointer;
+  display: none; place-items: center; padding: 0; line-height: 1; backdrop-filter: blur(6px);
+  touch-action: manipulation;
+}
+#pause.show { display: grid; }
+#pause:active { transform: scale(.92); }
+#ui { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+
+.ov {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 28px 24px; text-align: center; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, rgba(18,22,46,.80) 0%, rgba(6,8,16,.95) 100%);
+  backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  animation: fadeIn .22s ease both;
+}
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.95) } to { opacity: 1; transform: none } }
+.ov .card { display: flex; flex-direction: column; align-items: center; max-width: 390px; animation: pop .38s cubic-bezier(.2,.9,.3,1.25) both; }
+.eyebrow {
+  font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent); padding: 6px 12px; border-radius: 999px; margin-bottom: 14px;
+}
+.ov h1 { margin: 0 0 10px; font-size: clamp(36px, 10vw, 50px); line-height: .98; font-weight: 900; letter-spacing: -.03em; text-wrap: balance; }
+.tagline { margin: 0 0 18px; font-size: 16px; line-height: 1.35; color: var(--muted); text-wrap: balance; }
+.howto { list-style: none; margin: 0 0 24px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.howto li {
+  font-size: 14px; font-weight: 700; color: var(--ink); background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.09); padding: 8px 14px; border-radius: 12px;
+}
+.btn {
+  appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 900; font-size: 21px; color: #10121e;
+  background: var(--accent); padding: 15px 36px; border-radius: 999px; touch-action: manipulation;
+  box-shadow: 0 8px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 14px 30px color-mix(in srgb, var(--accent) 35%, transparent);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.btn:active { transform: translateY(5px); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 55%, #000), 0 6px 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.best { margin-top: 16px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.best b { color: var(--ink); }
+.top-link {
+  position: absolute; top: 12px; left: 12px; z-index: 2; color: var(--muted); text-decoration: none;
+  font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 999px; background: rgba(255,255,255,.06);
+}
+.top-link:hover { color: #fff; }
+
+.ov.end .big { font-size: 58px; line-height: 1; margin-bottom: 10px; filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)); }
+.ov.end h2 { margin: 0 0 8px; font-size: clamp(30px, 8.4vw, 42px); font-weight: 900; letter-spacing: -.02em; line-height: 1.02; }
+.ov.end .msg { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.4; max-width: 310px; }
+.score { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.score .num { font-size: 68px; font-weight: 900; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.score .lbl { font-size: 14px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
+.ov.end .best { margin: 0 0 22px; }
+.ov.end .best.new { color: var(--accent); font-weight: 900; font-size: 15px; animation: pulse .7s ease infinite alternate; }
+@keyframes pulse { from { transform: scale(1) } to { transform: scale(1.1) } }
+.link { margin-top: 14px; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 700; padding: 6px 10px; }
+.link:hover { color: #fff; }
+.ov.paused h2 { margin: 0 0 18px; font-size: 32px; font-weight: 900; }
+.lang-sw {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3;
+  display: flex; gap: 2px; padding: 3px; border-radius: 999px;
+  background: rgba(10,12,24,.62); border: 1px solid rgba(255,255,255,.10);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.lang-sw button {
+  appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .09em; padding: 0 12px; border-radius: 999px;
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  transition: background .12s ease, color .12s ease, transform .08s ease;
+}
+.lang-sw button:hover { color: var(--ink); }
+.lang-sw button:active { transform: scale(.93); }
+.lang-sw button.on { background: var(--accent); color: #10121e; }
+
+/* modo endless: "ANDAR N" em destaque na tela de fim */
+.ov.end .lvl-lbl { font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.ov.end .lvl-big {
+  font-size: clamp(64px, 19vw, 92px); font-weight: 900; line-height: .92; letter-spacing: -.04em; color: var(--accent);
+  text-shadow: 0 0 34px color-mix(in srgb, var(--accent) 55%, transparent); font-variant-numeric: tabular-nums; margin: 2px 0 10px;
+}
+.ov.end.endless .big { font-size: 40px; margin-bottom: 4px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
+
+:root{--accent:#3df5c8;--bg:#05060a}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <button id="snd" type="button" aria-label="Ligar ou desligar o som" aria-pressed="true">🔊</button>
+    <button id="pause" type="button" aria-label="Pausar">⏸</button>
+    <div id="ui"></div>
+  </div>
+</div>
+<script>window.__DAY__ = 0;</script>
+<script>window.__SLUG__ = "lab-04-fita";</script>
+<script>window.__ASSETS__ = {};</script>
+<script>
+/* ============================================================
+   365 Jogos — PostFX (pipeline de pós-processamento AAA)
+   WebGL1 opcional por cima do canvas 2D de qualquer jogo do site.
+   Sem WebGL (ou com --disable-gpu, ou ?fx=off) → off silencioso, o jogo
+   segue idêntico no canvas 2D.
+   Cadeia: bright-pass com soft knee → bloom piramidal (1/4 e 1/8, blur
+   gaussiano separável) → passe final com motion blur temporal, aberração
+   cromática radial, tone mapping ACES filmico, grade (saturação, contraste,
+   split-tone), vinheta e grão de filme.
+   Modos: 'full' | 'lite' (só passe final) | 'off'.
+   URL: ?fx=off|full|lite|auto (auto = padrão; degrada sozinho se o aparelho
+   não acompanhar). API: PostFX.attach(canvas), PostFX.resize(w,h),
+   PostFX.present(srcCanvas, rawMs), PostFX.set(mode), PostFX.mode,
+   PostFX.stats(), PostFX.params.
+   ============================================================ */
+var PostFX = (function () {
+  'use strict';
+
+  var P = {
+    thr: 0.60, knee: 0.28, thrHi: 0.93, kneeHi: 0.05, bloom: 0.52, bloomHi: 0.30,
+    spreadQ: 1.0, spreadE: 1.2, spreadQ2: 1.7,
+    exposure: 0.88, exposureHi: 0.95, sat: 1.10, satHi: 1.16, toneHi: 0.35, contrast: 1.05, vignette: 0.30, vignetteHi: 0.18, grain: 0.024,
+    ca: 0.004, motion: 0.42, cold: 0.008, warm: 0.012, adaptLo: 0.42, adaptHi: 0.70
+  };
+
+  var VS = [
+    'attribute vec2 aPos;',
+    'varying vec2 vUv;',
+    'void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }'
+  ].join('\n');
+
+  var HEAD = ['precision mediump float;', 'varying vec2 vUv;', 'uniform sampler2D uTex;'].join('\n');
+
+  // luminância média do quadro (16x16 amostras → textura 1x1): adapta bloom e exposição a cenas claras
+  var FS_AVG = HEAD + [
+    'void main() {',
+    '  float s = 0.0;',
+    '  for (int y = 0; y < 16; y++) {',
+    '    for (int x = 0; x < 16; x++) {',
+    '      vec3 c = texture2D(uTex, (vec2(float(x), float(y)) + 0.5) / 16.0).rgb;',
+    '      s += dot(c, vec3(0.2126, 0.7152, 0.0722));',
+    '    }',
+    '  }',
+    '  s = s / 256.0;',
+    '  gl_FragColor = vec4(s, s, s, 1.0);',
+    '}'
+  ].join('\n');
+
+  // bright-pass: média 4-tap (downsample) + soft knee na luminância; limiar sobe em cenas claras
+  var FS_BRIGHT = HEAD + [
+    'uniform vec2 uTexel; uniform float uThr; uniform float uKnee; uniform float uThrHi; uniform float uKneeHi; uniform float uAdaptLo; uniform float uAdaptHi;',
+    'uniform sampler2D uAvg;',
+    'void main() {',
+    '  vec3 c = texture2D(uTex, vUv + uTexel * vec2(-1.0, -1.0)).rgb;',
+    '  c += texture2D(uTex, vUv + uTexel * vec2(1.0, -1.0)).rgb;',
+    '  c += texture2D(uTex, vUv + uTexel * vec2(-1.0, 1.0)).rgb;',
+    '  c += texture2D(uTex, vUv + uTexel * vec2(1.0, 1.0)).rgb;',
+    '  c *= 0.25;',
+    '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+    '  float ad = smoothstep(uAdaptLo, uAdaptHi, texture2D(uAvg, vec2(0.5)).r);',
+    '  float thr = mix(uThr, uThrHi, ad);',
+    '  float knee = mix(uKnee, uKneeHi, ad);',
+    '  float w = smoothstep(thr, thr + knee, l);',
+    '  gl_FragColor = vec4(c * w, 1.0);',
+    '}'
+  ].join('\n');
+
+  // blur gaussiano separável (5 taps com peso linear = 9 efetivos)
+  var FS_BLUR = HEAD + [
+    'uniform vec2 uDir;',
+    'void main() {',
+    '  vec3 c = texture2D(uTex, vUv).rgb * 0.227027;',
+    '  c += (texture2D(uTex, vUv + uDir * 1.3846153846).rgb + texture2D(uTex, vUv - uDir * 1.3846153846).rgb) * 0.3162162162;',
+    '  c += (texture2D(uTex, vUv + uDir * 3.2307692308).rgb + texture2D(uTex, vUv - uDir * 3.2307692308).rgb) * 0.0702702703;',
+    '  gl_FragColor = vec4(c, 1.0);',
+    '}'
+  ].join('\n');
+
+  var FS_FINAL = [
+    'precision mediump float;',
+    'varying vec2 vUv;',
+    'uniform sampler2D uScene; uniform sampler2D uPrev; uniform sampler2D uBloomA; uniform sampler2D uBloomB; uniform sampler2D uAvg;',
+    'uniform float uTime, uExposure, uExposureHi, uBloom, uBloomHi, uMotion, uCA, uVig, uVigHi, uGrain, uSat, uSatHi, uToneHi, uContrast, uLite, uAdaptLo, uAdaptHi;',
+    'uniform vec3 uCold, uWarm;',
+    'float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
+    'vec3 srgb2lin(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }',
+    'vec3 lin2srgb(vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)); }',
+    'vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }',
+    'void main() {',
+    '  vec2 uv = vUv;',
+    '  vec2 d = uv - 0.5;',
+    '  float r2 = dot(d, d);',
+    '  vec2 off = d * smoothstep(0.34, 0.60, r2) * uCA * 1.2;',
+    '  vec3 cur;',
+    '  cur.r = texture2D(uScene, uv + off).r;',
+    '  cur.g = texture2D(uScene, uv).g;',
+    '  cur.b = texture2D(uScene, uv - off).b;',
+    '  vec3 prv = texture2D(uPrev, uv).rgb;',
+    '  float dlt = length(cur - prv);',
+    '  float mk = uMotion * smoothstep(0.035, 0.28, dlt);',
+    '  vec3 col = mix(cur, prv, mk);',
+    '  float ad = smoothstep(uAdaptLo, uAdaptHi, texture2D(uAvg, vec2(0.5)).r);',
+    '  if (uLite < 0.5) {',
+    '    vec3 bl = texture2D(uBloomA, uv).rgb * 0.62 + texture2D(uBloomB, uv).rgb * 0.38;',
+    '    col += bl * mix(uBloom, uBloomHi, ad);',
+    '  }',
+    '  vec3 x = srgb2lin(col) * mix(uExposure, uExposureHi, ad);',
+    '  vec3 lin = mix(clamp(x, 0.0, 1.0), aces(x), mix(1.0, uToneHi, ad));',
+    '  vec3 c = lin2srgb(lin);',
+    '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+    '  c = mix(vec3(l), c, mix(uSat, uSatHi, ad));',
+    '  c = (c - 0.5) * uContrast + 0.5;',
+    '  c += uCold * (1.0 - smoothstep(0.0, 0.45, l));',
+    '  c += uWarm * smoothstep(0.6, 1.0, l);',
+    '  float v = smoothstep(1.05, 0.32, sqrt(r2) * 1.45);',
+    '  c *= mix(1.0, v, mix(uVig, uVigHi, ad));',
+    '  float g = hash(uv * vec2(1920.0, 1080.0) + fract(uTime * 61.7) * 97.0) - 0.5;',
+    '  c += g * uGrain * (0.35 + 0.65 * smoothstep(0.0, 0.6, l));',
+    '  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);',
+    '}'
+  ].join('\n');
+
+  var attached = false, src = null, fx = null, gl = null;
+  var want = 'auto', mode = 'off';
+  var progs = null, vbuf = null;
+  var W = 0, H = 0;
+  var scene = [null, null], curIdx = 0, prevIdx = -1;
+  var qA = null, qB = null, eA = null, eB = null, avgT = null;
+  var frameCount = 0, startT = 0;
+  var probeN = 0, probeSum = 0, degraded = '';
+  var lastAvg = 0;
+  var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+  function log() { try { console.log.apply(console, ['[PostFX]'].concat([].slice.call(arguments))); } catch (e) {} }
+
+  function compile(type, srcStr) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, srcStr);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      var msg = gl.getShaderInfoLog(s);
+      gl.deleteShader(s);
+      throw new Error('shader: ' + msg);
+    }
+    return s;
+  }
+
+  function program(fsSrc) {
+    var vs = compile(gl.VERTEX_SHADER, VS);
+    var fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+    var p = gl.createProgram();
+    gl.attachShader(p, vs); gl.attachShader(p, fs);
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.linkProgram(p);
+    gl.deleteShader(vs); gl.deleteShader(fs);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
+    var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS), i;
+    for (i = 0; i < n; i++) {
+      var info = gl.getActiveUniform(p, i);
+      if (info) u[info.name] = gl.getUniformLocation(p, info.name);
+    }
+    return { p: p, u: u };
+  }
+
+  function makeTex(w, h) {
+    var t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    return t;
+  }
+
+  function makeTarget(w, h) {
+    var tex = makeTex(w, h), fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!ok) throw new Error('framebuffer incomplete');
+    return { tex: tex, fbo: fbo, w: w, h: h };
+  }
+
+  function dropTarget(t) {
+    if (!t) return;
+    try { gl.deleteFramebuffer(t.fbo); gl.deleteTexture(t.tex); } catch (e) {}
+  }
+
+  function alloc(w, h) {
+    var i;
+    for (i = 0; i < 2; i++) { if (scene[i]) try { gl.deleteTexture(scene[i]); } catch (e) {} scene[i] = null; }
+    dropTarget(qA); dropTarget(qB); dropTarget(eA); dropTarget(eB); dropTarget(avgT);
+    W = w | 0; H = h | 0;
+    scene[0] = makeTex(W, H); scene[1] = makeTex(W, H);
+    curIdx = 0; prevIdx = -1;
+    var qW = Math.max(1, (W + 3) >> 2), qH = Math.max(1, (H + 3) >> 2);
+    var eW = Math.max(1, (W + 7) >> 3), eH = Math.max(1, (H + 7) >> 3);
+    qA = makeTarget(qW, qH); qB = makeTarget(qW, qH);
+    eA = makeTarget(eW, eH); eB = makeTarget(eW, eH);
+    avgT = makeTarget(1, 1);
+    if (fx) { fx.width = W; fx.height = H; }
+  }
+
+  function bindTex(unit, tex) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+  }
+
+  function drawQuad() {
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function blurPass(from, to, dx, dy) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.fbo);
+    gl.viewport(0, 0, to.w, to.h);
+    gl.useProgram(progs.blur.p);
+    bindTex(0, from.tex);
+    gl.uniform1i(progs.blur.u.uTex, 0);
+    gl.uniform2f(progs.blur.u.uDir, dx, dy);
+    drawQuad();
+  }
+
+  function attach(canvas) {
+    if (attached) return true;
+    src = canvas || document.getElementById('c');
+    if (!src) return false;
+    var m = /[?&]fx=([a-z]+)/i.exec((typeof location !== 'undefined' && location.search) || '');
+    var q = m ? m[1].toLowerCase() : '';
+    want = (q === 'off' || q === 'full' || q === 'lite') ? q : 'auto';
+    fx = document.createElement('canvas');
+    fx.id = 'fx';
+    fx.setAttribute('aria-hidden', 'true');
+    if (src.parentNode) src.parentNode.insertBefore(fx, src.nextSibling);
+    var opts = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' };
+    try { gl = fx.getContext('webgl', opts) || fx.getContext('experimental-webgl', opts); } catch (e) { gl = null; }
+    if (!gl) { fx.style.display = 'none'; fx = null; return false; }
+    try {
+      progs = { avg: program(FS_AVG), bright: program(FS_BRIGHT), blur: program(FS_BLUR), final: program(FS_FINAL) };
+      vbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      attached = true;
+      alloc(src.width > 0 ? src.width : 960, src.height > 0 ? src.height : 1600);
+      setMode(want);
+      t0 = performance.now();
+      var dbg = /[?&]fxlog=1/.test(location.search || '');
+      if (dbg) log('ligado, modo ' + mode + ', ' + W + 'x' + H);
+      return true;
+    } catch (e) {
+      attached = false; gl = null; fx.style.display = 'none';
+      if (/[?&]fxlog=1/.test(location.search || '')) log('falhou: ' + (e && e.message));
+      return false;
+    }
+  }
+
+  function setMode(m) {
+    if (m === 'auto') { want = 'auto'; mode = 'full'; }
+    else if (m === 'full' || m === 'lite' || m === 'off') { want = m; mode = m; }
+    else return mode;
+    if (fx) fx.style.display = (mode === 'off') ? 'none' : 'block';
+    prevIdx = -1; probeN = 0; probeSum = 0;
+    return mode;
+  }
+
+  // troca de modo vinda do auto-degrade: mantém want='auto' para o probe seguir medindo (lite → off)
+  function degrade(m) {
+    mode = m;
+    if (fx) fx.style.display = (mode === 'off') ? 'none' : 'block';
+    prevIdx = -1; probeN = 0; probeSum = 0;
+  }
+
+  function resize(w, h) {
+    if (!attached) return;
+    w = w | 0; h = h | 0;
+    if (w < 2 || h < 2 || (w === W && h === H)) return;
+    try { alloc(w, h); } catch (e) { attached = false; if (fx) fx.style.display = 'none'; }
+  }
+
+  function present(canvas, rawMs) {
+    if (!attached || mode === 'off') return;
+    var sw = canvas.width, sh = canvas.height;
+    if (sw < 2 || sh < 2) return;
+    if (sw !== W || sh !== H) resize(sw, sh);
+    if (!attached) return;
+
+    // auto-degrade: mede o intervalo real entre quadros e cai para lite → off se o aparelho sofrer.
+    // Quadros muito lentos contam (limitados a 400 ms); só pausas de aba/retomada (>=1 s) ou relógio invertido ficam de fora.
+    if (want === 'auto' && rawMs > 0 && rawMs < 1000) {
+      probeN++; probeSum += (rawMs > 400 ? 400 : rawMs);
+      if (probeN >= 34) {
+        lastAvg = probeSum / probeN; probeN = 0; probeSum = 0;
+        if (mode === 'full' && lastAvg > 24) { degraded = 'full→lite (' + lastAvg.toFixed(1) + 'ms)'; degrade('lite'); }
+        else if (mode === 'lite' && lastAvg > 30) { degraded = 'lite→off (' + lastAvg.toFixed(1) + 'ms)'; degrade('off'); return; }
+      }
+    }
+
+    // 1) sobe o quadro do canvas 2D para a textura do quadro atual
+    var cur = scene[curIdx], prv = prevIdx >= 0 ? scene[prevIdx] : cur;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, cur);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+
+    var hasPrev = prevIdx >= 0;
+    frameCount++;
+    var time = (performance.now() - t0) / 1000;
+
+    // luminância média do quadro → 1x1 (adapta bloom/exposição a cenas claras)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, avgT.fbo);
+    gl.viewport(0, 0, 1, 1);
+    gl.useProgram(progs.avg.p);
+    bindTex(0, cur);
+    gl.uniform1i(progs.avg.u.uTex, 0);
+    drawQuad();
+
+    if (mode === 'full') {
+      // 2) bright-pass → 1/4
+      gl.bindFramebuffer(gl.FRAMEBUFFER, qA.fbo);
+      gl.viewport(0, 0, qA.w, qA.h);
+      gl.useProgram(progs.bright.p);
+      bindTex(0, cur);
+      gl.uniform1i(progs.bright.u.uTex, 0);
+      bindTex(1, avgT.tex);
+      gl.uniform1i(progs.bright.u.uAvg, 1);
+      gl.uniform2f(progs.bright.u.uTexel, 1 / W, 1 / H);
+      gl.uniform1f(progs.bright.u.uThr, P.thr);
+      gl.uniform1f(progs.bright.u.uKnee, P.knee);
+      gl.uniform1f(progs.bright.u.uThrHi, P.thrHi);
+      gl.uniform1f(progs.bright.u.uKneeHi, P.kneeHi);
+      gl.uniform1f(progs.bright.u.uAdaptLo, P.adaptLo);
+      gl.uniform1f(progs.bright.u.uAdaptHi, P.adaptHi);
+      drawQuad();
+      // 3) blur em 1/4 (duas passadas: a segunda mais larga)
+      blurPass(qA, qB, P.spreadQ / qA.w, 0);
+      blurPass(qB, qA, 0, P.spreadQ / qA.h);
+      blurPass(qA, qB, P.spreadQ2 / qA.w, 0);
+      blurPass(qB, qA, 0, P.spreadQ2 / qA.h);
+      // 4) downsample → 1/8 (halo largo)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, eA.fbo);
+      gl.viewport(0, 0, eA.w, eA.h);
+      gl.useProgram(progs.bright.p);
+      bindTex(0, qA.tex);
+      gl.uniform1i(progs.bright.u.uTex, 0);
+      bindTex(1, avgT.tex);
+      gl.uniform2f(progs.bright.u.uTexel, 1 / qA.w, 1 / qA.h);
+      gl.uniform1f(progs.bright.u.uThr, -1);
+      gl.uniform1f(progs.bright.u.uKnee, 0.001);
+      drawQuad();
+      blurPass(eA, eB, P.spreadE / eA.w, 0);
+      blurPass(eB, eA, 0, P.spreadE / eA.h);
+      blurPass(eA, eB, P.spreadE * 1.6 / eA.w, 0);
+      blurPass(eB, eA, 0, P.spreadE * 1.6 / eA.h);
+    }
+
+    // 5) passe final na tela
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    var f = progs.final;
+    gl.useProgram(f.p);
+    bindTex(0, cur);
+    bindTex(1, prv);
+    bindTex(2, mode === 'full' ? qA.tex : cur);
+    bindTex(3, mode === 'full' ? eA.tex : cur);
+    bindTex(4, avgT.tex);
+    gl.uniform1i(f.u.uScene, 0);
+    gl.uniform1i(f.u.uPrev, 1);
+    gl.uniform1i(f.u.uBloomA, 2);
+    gl.uniform1i(f.u.uBloomB, 3);
+    gl.uniform1i(f.u.uAvg, 4);
+    gl.uniform1f(f.u.uTime, time);
+    gl.uniform1f(f.u.uExposure, P.exposure);
+    gl.uniform1f(f.u.uExposureHi, P.exposureHi);
+    gl.uniform1f(f.u.uBloom, P.bloom);
+    gl.uniform1f(f.u.uBloomHi, P.bloomHi);
+    gl.uniform1f(f.u.uAdaptLo, P.adaptLo);
+    gl.uniform1f(f.u.uAdaptHi, P.adaptHi);
+    gl.uniform1f(f.u.uMotion, hasPrev ? P.motion : 0);
+    gl.uniform1f(f.u.uCA, P.ca);
+    gl.uniform1f(f.u.uVig, P.vignette);
+    gl.uniform1f(f.u.uVigHi, P.vignetteHi);
+    gl.uniform1f(f.u.uGrain, P.grain);
+    gl.uniform1f(f.u.uSat, P.sat);
+    gl.uniform1f(f.u.uSatHi, P.satHi);
+    gl.uniform1f(f.u.uToneHi, P.toneHi);
+    gl.uniform1f(f.u.uContrast, P.contrast);
+    gl.uniform1f(f.u.uLite, mode === 'full' ? 0 : 1);
+    gl.uniform3f(f.u.uCold, -P.cold, P.cold * 0.4, P.cold * 1.8);
+    gl.uniform3f(f.u.uWarm, P.warm, P.warm * 0.45, -P.warm * 0.9);
+    drawQuad();
+
+    // troca ping-pong: o quadro atual vira o "prev" do próximo
+    prevIdx = curIdx;
+    curIdx = 1 - curIdx;
+  }
+
+  function stats() {
+    return {
+      attached: attached, want: want, mode: mode, degraded: degraded,
+      w: W, h: H, frames: frameCount, avgMs: +lastAvg.toFixed(2),
+      renderer: gl ? (function () { try { var e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (x) { return ''; } })() : ''
+    };
+  }
+
+  return {
+    get attached() { return attached; },
+    get mode() { return mode; },
+    get want() { return want; },
+    params: P,
+    attach: attach, resize: resize, present: present, set: setMode, stats: stats
+  };
+})();
+
+/* 365 Jogos — núcleo da progressão endless + Conta 365.
+   Sem dependências. Roda no navegador (global Endless / Acc) e no Node (module.exports) pros testes. */
+var Endless = (function () {
+  'use strict';
+
+  /* hash(a,b) -> uint32. Determinístico, sem estado. Mesmo (runSeed, andar) = mesmo andar em qualquer aparelho. */
+  function hash(a, b) {
+    var h = ((a >>> 0) ^ Math.imul(((b >>> 0) + 0x9e3779b9) | 0, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  /* rng(seed) -> gerador determinístico (mulberry32). Só ele pode sortear dentro de buildLevel. */
+  function rng(seed) {
+    var a = seed >>> 0;
+    function next() {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    var r = {
+      next: next,
+      /* inteiro em [0, n) */
+      int: function (n) { n = Math.floor(n); return n <= 1 ? 0 : Math.floor(next() * n); },
+      /* float em [a, b) */
+      range: function (lo, hi) { return lo + (hi - lo) * next(); },
+      /* inteiro em [a, b], inclusive nas duas pontas */
+      intRange: function (lo, hi) { lo = Math.ceil(lo); hi = Math.floor(hi); return hi <= lo ? lo : lo + Math.floor(next() * (hi - lo + 1)); },
+      pick: function (arr) { return arr[r.int(arr.length)]; },
+      /* embaralha uma cópia (Fisher-Yates), não mexe no original */
+      shuffle: function (arr) {
+        var out = arr.slice();
+        for (var i = out.length - 1; i > 0; i--) { var j = r.int(i + 1); var t = out[i]; out[i] = out[j]; out[j] = t; }
+        return out;
+      },
+      chance: function (p) { return next() < p; }
+    };
+    return r;
+  }
+
+  /* Dificuldade global D(andar). D(1) = 1, estritamente crescente, sem teto.
+     D(l) = 1 + 0.35(l-1) + 0.06(l-1)^1.35  (refs: l=5 -> 3.26, 10 -> 4.26, 20 -> 12.3, 100 -> 75.3, 1000 -> 1649) */
+  function diff(level) {
+    var l = Math.floor(Number(level)) || 1;
+    if (l < 1) l = 1;
+    var x = l - 1;
+    if (x <= 0) return 1;
+    return 1 + 0.35 * x + 0.06 * Math.pow(x, 1.35);
+  }
+
+  /* Padrões/peças desbloqueiam em degraus triangulares: 1, 2, 4, 7, 11, 16, 22, ... */
+  function unlockAt(i) { i = Math.max(0, Math.floor(i) || 0); return 1 + (i * (i + 1)) / 2; }
+
+  /* Quantos padrões estão liberados no andar: 0..n */
+  function unlocked(level, n) {
+    var l = Math.floor(Number(level)) || 1, c = 0;
+    for (var i = 0; i < n; i++) if (l >= unlockAt(i)) c++;
+    return c;
+  }
+
+  return { hash: hash, rng: rng, diff: diff, unlockAt: unlockAt, unlocked: unlocked };
+})();
+
+/* Conta 365 — primeiro local (localStorage), com código de exportar/importar pra levar o progresso entre aparelhos.
+   Chaves: caio365.account.v1  e  caio365.progress.v1.<accId> */
+var Acc = (function () {
+  'use strict';
+  var ACCOUNT_KEY = 'caio365.account.v1';
+  var PROG_PREFIX = 'caio365.progress.v1.';
+  var AVATARS = ['🎮', '👾', '🕹️', '🚀', '🦊', '🐙', '⭐', '🔥', '🧩', '🌀'];
+  var CODE_PREFIX = 'C365.';
+  var NAME_MAX = 24;
+  var listeners = [];
+
+  function now() { return Date.now(); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function num(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+
+  function randId() {
+    var s = '';
+    for (var i = 0; i < 8; i++) s += Math.floor(Math.random() * 36).toString(36);
+    return s;
+  }
+
+  function b64enc(str) {
+    var bytes = unescape(encodeURIComponent(str));
+    return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64dec(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+
+  function sanitizeName(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX); }
+
+  function blankAccount() {
+    return { id: randId(), name: '', avatar: AVATARS[0], createdAt: now() };
+  }
+
+  function load() {
+    var raw = lsGet(ACCOUNT_KEY), a = null;
+    try { a = raw ? JSON.parse(raw) : null; } catch (e) { a = null; }
+    if (!isObj(a) || typeof a.id !== 'string' || !a.id) { a = blankAccount(); lsSet(ACCOUNT_KEY, JSON.stringify(a)); return a; }
+    a.name = sanitizeName(a.name);
+    if (AVATARS.indexOf(a.avatar) < 0) a.avatar = AVATARS[0];
+    if (!a.createdAt) a.createdAt = now();
+    return a;
+  }
+
+  function save(acc) { lsSet(ACCOUNT_KEY, JSON.stringify(acc)); return acc; }
+
+  function readProgress(accId) {
+    var raw = lsGet(PROG_PREFIX + accId), p = null;
+    try { p = raw ? JSON.parse(raw) : null; } catch (e) { p = null; }
+    return isObj(p) ? p : {};
+  }
+
+  function progress() { return readProgress(load().id); }
+
+  function blankEntry() { return { level: 0, score: 0, runs: 0, totalLevels: 0, totalScore: 0, firstAt: 0, lastAt: 0 }; }
+
+  function normEntry(e) {
+    var o = blankEntry();
+    if (!isObj(e)) return o;
+    o.level = num(e.level); o.score = num(e.score); o.runs = num(e.runs);
+    o.totalLevels = num(e.totalLevels); o.totalScore = num(e.totalScore);
+    o.firstAt = num(e.firstAt); o.lastAt = num(e.lastAt);
+    return o;
+  }
+
+  /* Recorde antigo do motor (caio365.<slug>.best) vira o score da conta quando o progresso ainda está vazio. */
+  function legacyEntry(slug) {
+    var best = num(lsGet('caio365.' + slug + '.best'));
+    if (!best) return null;
+    var e = blankEntry(); e.score = best; e.firstAt = e.lastAt = now();
+    return e;
+  }
+
+  function notify(slug) {
+    var prog = progress();
+    for (var i = 0; i < listeners.length; i++) { try { listeners[i](prog, slug || ''); } catch (e) {} }
+    try {
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'caio365:progress', slug: slug || '' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  /* Progresso de um jogo (migra o recorde antigo na primeira leitura). */
+  function progressFor(slug) {
+    var acc = load(), all = readProgress(acc.id);
+    if (all[slug]) { all[slug] = normEntry(all[slug]); return all[slug]; }
+    var mig = legacyEntry(slug);
+    if (mig) { all[slug] = mig; lsSet(PROG_PREFIX + acc.id, JSON.stringify(all)); return mig; }
+    return null;
+  }
+
+  /* Grava o resultado. level e score são recordes (ficam o maior); run/levels/points são incrementos. */
+  function record(slug, p) {
+    if (!slug) return null;
+    p = p || {};
+    var acc = load(), all = readProgress(acc.id);
+    var cur = all[slug] ? normEntry(all[slug]) : (legacyEntry(slug) || blankEntry());
+    if (p.level != null) cur.level = Math.max(cur.level, num(p.level));
+    if (p.score != null) cur.score = Math.max(cur.score, num(p.score));
+    if (p.run) cur.runs += 1;
+    if (p.levels) cur.totalLevels += num(p.levels);
+    if (p.points) cur.totalScore += num(p.points);
+    cur.lastAt = now(); if (!cur.firstAt) cur.firstAt = cur.lastAt;
+    all[slug] = cur;
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify(slug);
+    return cur;
+  }
+
+  function setName(name) { var a = load(); a.name = sanitizeName(name); save(a); notify(''); return a; }
+  function setAvatar(av) { var a = load(); if (AVATARS.indexOf(av) >= 0) { a.avatar = av; save(a); notify(''); } return a; }
+  function resetAccount() { var a = load(); a.name = ''; a.avatar = AVATARS[0]; save(a); notify(''); return a; }
+
+  function clearProgress() {
+    var acc = load();
+    lsDel(PROG_PREFIX + acc.id);
+    // recordes antigos do motor (caio365.<slug>.best) também saem, senão voltariam na próxima migração
+    try {
+      var kill = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && /^caio365\.(.+)\.best$/.test(k)) kill.push(k);
+      }
+      for (var j = 0; j < kill.length; j++) lsDel(kill[j]);
+    } catch (e) {}
+    notify('');
+  }
+
+  function totals(prog) {
+    prog = prog || progress();
+    var t = { games: 0, runs: 0, levels: 0, best: 0, points: 0 };
+    for (var slug in prog) {
+      if (!Object.prototype.hasOwnProperty.call(prog, slug)) continue;
+      var e = normEntry(prog[slug]);
+      if (!e.runs && !e.level && !e.score && !e.totalLevels) continue;
+      t.games++; t.runs += e.runs; t.levels += e.totalLevels; t.points += e.totalScore;
+      if (e.level > t.best) t.best = e.level;
+    }
+    return t;
+  }
+
+  function tag(acc) { acc = acc || load(); return '#' + acc.id.slice(0, 4).toUpperCase(); }
+
+  function exportCode() {
+    var a = load(), prog = progress(), clean = {};
+    for (var slug in prog) { if (Object.prototype.hasOwnProperty.call(prog, slug)) clean[slug] = normEntry(prog[slug]); }
+    return CODE_PREFIX + b64enc(JSON.stringify({ v: 1, name: a.name, avatar: a.avatar, progress: clean }));
+  }
+
+  /* Importa um código: junta com o progresso atual ficando o maior valor em cada campo (pode repetir sem inflar). */
+  function importCode(code) {
+    code = String(code == null ? '' : code).replace(/\s+/g, '');
+    if (code.indexOf(CODE_PREFIX) !== 0) return { ok: false, err: 'prefix' };
+    var p;
+    try { p = JSON.parse(b64dec(code.slice(CODE_PREFIX.length))); } catch (e) { return { ok: false, err: 'decode' }; }
+    if (!isObj(p) || !isObj(p.progress)) return { ok: false, err: 'format' };
+    var acc = load();
+    if (!acc.name && typeof p.name === 'string') acc.name = sanitizeName(p.name);
+    if ((!acc.avatar || acc.avatar === AVATARS[0]) && AVATARS.indexOf(p.avatar) >= 0) acc.avatar = p.avatar;
+    save(acc);
+    var all = readProgress(acc.id), n = 0;
+    for (var slug in p.progress) {
+      if (!Object.prototype.hasOwnProperty.call(p.progress, slug)) continue;
+      var e = normEntry(p.progress[slug]), cur = all[slug] ? normEntry(all[slug]) : blankEntry();
+      cur.level = Math.max(cur.level, e.level);
+      cur.score = Math.max(cur.score, e.score);
+      cur.runs = Math.max(cur.runs, e.runs);
+      cur.totalLevels = Math.max(cur.totalLevels, e.totalLevels);
+      cur.totalScore = Math.max(cur.totalScore, e.totalScore);
+      cur.firstAt = cur.firstAt && e.firstAt ? Math.min(cur.firstAt, e.firstAt) : (cur.firstAt || e.firstAt);
+      cur.lastAt = Math.max(cur.lastAt, e.lastAt);
+      all[slug] = cur; n++;
+    }
+    lsSet(PROG_PREFIX + acc.id, JSON.stringify(all));
+    notify('');
+    return { ok: true, games: n };
+  }
+
+  function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+
+  return {
+    ACCOUNT_KEY: ACCOUNT_KEY, PROG_PREFIX: PROG_PREFIX, AVATARS: AVATARS, CODE_PREFIX: CODE_PREFIX, NAME_MAX: NAME_MAX,
+    load: load, setName: setName, setAvatar: setAvatar, resetAccount: resetAccount, tag: tag,
+    progress: progress, progressFor: progressFor, record: record, clearProgress: clearProgress, totals: totals,
+    exportCode: exportCode, importCode: importCode, onChange: onChange
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { Endless: Endless, Acc: Acc };
+
+/* ============================================================
+   Micro engine — 365 Jogos (Caio)
+   Um mini-motor para micro-jogos hiper-casuais de 1 a 3 minutos.
+   O jogo define `const GAME = { ... }` e o shell chama Micro.boot(GAME).
+   O motor cuida de: canvas responsivo (480×800 lógicos), loop, input
+   (toque/mouse/teclado), áudio sintetizado (WebAudio), partículas,
+   screen shake, flash, recorde (localStorage), telas de título/fim/pausa.
+   ============================================================ */
+var Micro = (function () {
+  'use strict';
+
+  var W = 480, H = 800;
+  var GAME = null;
+  var canvas, ctx, ui, sndBtn, pauseBtn;
+  var dpr = 1;
+  var state = 'title';            // title | playing | paused | won | lost
+  var elapsed = 0, last = 0, frameNo = 0;
+  var score = 0, best = 0, newBest = false;
+  var endReason = '', endMsg = '', endAt = 0, overlayShown = false;
+  // modo endless (GAME.endless + GAME.buildLevel): andar sem teto, semente por (runSeed, andar), Conta 365
+  var isEndless = false, lvl = 1, runSeed = 0, lvlSeed = 0, lvlRng = null, lvlD = 1;
+  var lvlBest = 0, lvlBestStart = 0, scoreBestStart = 0, levelsCleared = 0;
+  var bannerT = 0, bannerTitle = '', bannerSub = '', BANNER_DUR = 0.9, runCounter = 0;
+  // endMsg normalizado: { key, vars } (texto do jogo, traduzido na hora de mostrar) ou { raw, vars }
+  function normMsg(msg, vars) {
+    if (!msg) return '';
+    if (typeof msg === 'string') {
+      if (hasI18n() && lookup(msg) != null) return { key: msg, vars: vars || null };
+      // rede de segurança: jogo passou o texto JÁ traduzido (api.t('winMsg', {...})) em vez da chave —
+      // recupera chave + variáveis para o overlay continuar traduzindo na troca de idioma ao vivo
+      var rec = hasI18n() ? recoverMsg(msg, vars) : null;
+      if (rec) return rec;
+      return { raw: msg, vars: vars || null };
+    }
+    return msg;
+  }
+  function recoverMsg(str, vars) {
+    var dict = GAME && GAME.i18n, langs = Object.keys(dict), seen = {}, i, k, p;
+    for (i = 0; i < langs.length; i++) {
+      var d = dict[langs[i]];
+      if (!d || typeof d !== 'object') continue;
+      for (k in d) {
+        if (seen[k] || typeof d[k] !== 'string') continue;
+        seen[k] = 1;
+        var tpl = d[k];
+        if (tpl.indexOf('{') < 0) { if (tpl === str) return { key: k, vars: vars || null }; continue; }
+        var parts = tpl.split(/\{(\w+)\}/), names = [], re = '';
+        for (p = 0; p < parts.length; p++) {
+          if (p % 2 === 0) re += parts[p].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          else { names.push(parts[p]); re += '(.+?)'; }
+        }
+        var m = new RegExp('^' + re + '$').exec(str);
+        if (m) {
+          var v = {};
+          for (p = 0; p < names.length; p++) v[names[p]] = m[p + 1];
+          if (vars) for (k in vars) v[k] = vars[k];
+          return { key: k, vars: v };
+        }
+      }
+    }
+    return null;
+  }
+  function fmtMsg(m) { return m.key ? t(m.key, m.vars) : subst(m.raw || '', m.vars); }
+  var prevAct = false;
+
+  // ---------- helpers ----------
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function rand(a, b) { if (b === undefined) { b = a; a = 0; } return a + Math.random() * (b - a); }
+  function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function chance(p) { return Math.random() < p; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  window.clamp = clamp; window.lerp = lerp; window.rand = rand; window.randInt = randInt;
+  window.pick = pick; window.chance = chance;
+  // ponteiro grosso (toque) x fino (mouse/trackpad/caneta): escolhe o texto de controle certo.
+  // Só é "toque" quando (pointer: coarse) casa; navegador sem apontador (headless/desktop sem mouse
+  // detectado) não casa com nada e cai no padrão desktop (fine).
+  function isFinePointer() {
+    try { return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return true; }
+  }
+
+  function storeGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function storeSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* sem storage */ } }
+
+  // ---------- i18n ----------
+  var LANGS = ['pt-BR', 'en', 'es'];
+  var LANG_LABEL = { 'pt-BR': 'PT', en: 'EN', es: 'ES' };
+  var UI = {
+    'pt-BR': {
+      play: '▶ Jogar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jogar de novo',
+      newBest: '★ NOVO RECORDE!', best: '🏆 Recorde:', noBest: '🎯 Sem recorde ainda',
+      dayOf: 'Dia {n} de 365', allGames: '← todos os jogos', seeAll: 'Ver todos os jogos',
+      winTitle: 'Você conseguiu!', loseTitle: 'Fim de jogo', winMsg: 'Missão cumprida!', loseMsg: 'Não foi dessa vez.',
+      scoreLabel: 'pontos', lang: 'Idioma', sound: 'Ligar ou desligar o som',
+      siteName: '365 Jogos', pause: 'Pausar',
+      lvl: 'ANDAR {n}', lvlBest: '🏆 Recorde: Andar {n}', lvlNone: '🎯 Sem recorde ainda',
+      lvlReached: 'Andar {n}', lvlNext: 'Próximo: Andar {n}', lvlRec: 'Recorde: Andar {n} · {pts} pts',
+      lvlShort: 'Andar {n}'
+    },
+    en: {
+      play: '▶ Play', paused: 'Paused', resume: '▶ Resume', again: '↻ Play again',
+      newBest: '★ NEW BEST!', best: '🏆 Best:', noBest: '🎯 No best yet',
+      dayOf: 'Day {n} of 365', allGames: '← all games', seeAll: 'See all games',
+      winTitle: 'You did it!', loseTitle: 'Game over', winMsg: 'Mission accomplished!', loseMsg: 'Not this time.',
+      scoreLabel: 'points', lang: 'Language', sound: 'Turn sound on or off',
+      siteName: '365 Games', pause: 'Pause',
+      lvl: 'LEVEL {n}', lvlBest: '🏆 Best: Level {n}', lvlNone: '🎯 No best yet',
+      lvlReached: 'Level {n}', lvlNext: 'Next: Level {n}', lvlRec: 'Best: Level {n} · {pts} pts',
+      lvlShort: 'Level {n}'
+    },
+    es: {
+      play: '▶ Jugar', paused: 'Pausado', resume: '▶ Continuar', again: '↻ Jugar de nuevo',
+      newBest: '★ ¡NUEVO RÉCORD!', best: '🏆 Récord:', noBest: '🎯 Aún sin récord',
+      dayOf: 'Día {n} de 365', allGames: '← todos los juegos', seeAll: 'Ver todos los juegos',
+      winTitle: '¡Lo lograste!', loseTitle: 'Fin del juego', winMsg: '¡Misión cumplida!', loseMsg: 'No fue esta vez.',
+      scoreLabel: 'puntos', lang: 'Idioma', sound: 'Activar o desactivar el sonido',
+      siteName: '365 Juegos', pause: 'Pausar',
+      lvl: 'NIVEL {n}', lvlBest: '🏆 Récord: Nivel {n}', lvlNone: '🎯 Aún sin récord',
+      lvlReached: 'Nivel {n}', lvlNext: 'Siguiente: Nivel {n}', lvlRec: 'Récord: Nivel {n} · {pts} pts',
+      lvlShort: 'Nivel {n}'
+    }
+  };
+  function normLang(s) {
+    s = String(s || '').toLowerCase();
+    if (s.indexOf('pt') === 0) return 'pt-BR';
+    if (s.indexOf('es') === 0) return 'es';
+    if (s === 'en' || s.indexOf('en-') === 0 || s.indexOf('en_') === 0) return 'en';
+    return '';
+  }
+  function detectLang() {
+    try {
+      var m = /[?&]lang=([^&#]*)/.exec(window.location.search || '');
+      if (m) {
+        var q = normLang(decodeURIComponent(m[1].replace(/\+/g, ' ')));
+        if (q) return q;
+      }
+    } catch (e) {}
+    var st = normLang(storeGet('caio365.lang', ''));
+    if (st) return st;
+    var nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    return normLang(nav) || 'en';
+  }
+  function hasI18n() {
+    return !!(GAME && GAME.i18n && typeof GAME.i18n === 'object' && !Array.isArray(GAME.i18n) && Object.keys(GAME.i18n).length);
+  }
+  // valor traduzido do jogo: GAME.i18n[lang] → en → pt-BR → campo direto de GAME (jogos legados)
+  function lookup(key) {
+    var dict = GAME && GAME.i18n, v;
+    if (dict && typeof dict === 'object') {
+      var l = dict[api.lang], en = dict.en, pt = dict['pt-BR'];
+      if (l && l[key] != null) v = l[key];
+      else if (en && en[key] != null) v = en[key];
+      else if (pt && pt[key] != null) v = pt[key];
+    }
+    if (v == null && GAME && GAME[key] != null) v = GAME[key];
+    return v;
+  }
+  function subst(s, vars) {
+    if (typeof s !== 'string' || !vars) return s;
+    return s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? String(vars[k]) : m; });
+  }
+  function t(key, vars) {
+    var v = lookup(key);
+    if (v == null) v = key;
+    return subst(v, vars);
+  }
+  // texto do shell (botões, pausa, fim) no idioma atual
+  function tr(key, vars) {
+    var d = UI[api.lang], p = UI['pt-BR'];
+    var s = d && d[key] != null ? d[key] : p[key];
+    return subst(s, vars);
+  }
+  function langSwitchHtml() {
+    if (!hasI18n()) return '';
+    var b = '';
+    for (var i = 0; i < LANGS.length; i++) {
+      var l = LANGS[i], on = l === api.lang;
+      b += '<button type="button" data-lang="' + l + '"' + (on ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + LANG_LABEL[l] + '</button>';
+    }
+    return '<div class="lang-sw" role="group" aria-label="' + esc(tr('lang')) + '">' + b + '</div>';
+  }
+  function applyDocLang() {
+    try {
+      document.documentElement.lang = api.lang;
+      var tt = lookup('title');
+      if (tt) {
+        document.title = tt + ' — ' + tr('siteName');
+        var md = document.querySelector('meta[name="description"]');
+        var tg = lookup('tagline');
+        if (md && tg) md.setAttribute('content', tg);
+      }
+      if (sndBtn) sndBtn.setAttribute('aria-label', tr('sound'));
+      if (pauseBtn) pauseBtn.setAttribute('aria-label', tr('pause'));
+    } catch (e) {}
+  }
+
+  // ---------- áudio sintetizado ----------
+  var Sfx = {
+    ctx: null, master: null, on: true,
+    init: function () {
+      if (this.ctx) return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.85;
+        this.master.connect(this.ctx.destination);
+      } catch (e) { this.ctx = null; }
+    },
+    resume: function () {
+      this.init();
+      if (this.ctx && this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) {} }
+    },
+    tone: function (freq, dur, opt) {
+      if (!this.on) return; this.resume(); if (!this.ctx) return;
+      opt = opt || {};
+      var c = this.ctx, t0 = c.currentTime + (opt.delay || 0);
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = opt.type || 'square';
+      o.frequency.setValueAtTime(freq, t0);
+      if (opt.slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * opt.slide), t0 + dur);
+      var vol = opt.vol == null ? 0.12 : opt.vol;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(this.master);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    },
+    noise: function (dur, opt) {
+      if (!this.on) return; this.resume(); if (!this.ctx) return;
+      opt = opt || {};
+      var c = this.ctx, t0 = c.currentTime + (opt.delay || 0);
+      var len = Math.max(1, Math.floor(c.sampleRate * dur));
+      var buf = c.createBuffer(1, len, c.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var src = c.createBufferSource(); src.buffer = buf;
+      var f = c.createBiquadFilter(); f.type = opt.filterType || 'lowpass'; f.frequency.value = opt.filter || 1200;
+      var g = c.createGain();
+      var vol = opt.vol == null ? 0.15 : opt.vol;
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(f); f.connect(g); g.connect(this.master);
+      src.start(t0); src.stop(t0 + dur + 0.03);
+    },
+    // sons prontos
+    click: function () { this.tone(560, 0.06, { type: 'triangle', vol: 0.1 }); },
+    pick: function () { this.tone(880, 0.07, { type: 'triangle', vol: 0.13 }); this.tone(1320, 0.11, { type: 'triangle', vol: 0.11, delay: 0.055 }); },
+    jump: function () { this.tone(300, 0.12, { type: 'square', vol: 0.09, slide: 2.4 }); },
+    hit: function () { this.noise(0.22, { vol: 0.22, filter: 700 }); this.tone(150, 0.22, { type: 'sawtooth', vol: 0.14, slide: 0.4 }); },
+    win: function () {
+      var n = [523, 659, 784, 1047];
+      for (var i = 0; i < n.length; i++) this.tone(n[i], 0.2, { type: 'triangle', vol: 0.14, delay: i * 0.09 });
+      this.tone(1319, 0.4, { type: 'triangle', vol: 0.12, delay: 0.38 });
+    },
+    levelUp: function () {
+      this.tone(659, 0.1, { type: 'triangle', vol: 0.13 });
+      this.tone(988, 0.16, { type: 'triangle', vol: 0.13, delay: 0.08 });
+      this.tone(1319, 0.14, { type: 'triangle', vol: 0.09, delay: 0.16 });
+    },
+    lose: function () {
+      var n = [392, 330, 262, 196];
+      for (var i = 0; i < n.length; i++) this.tone(n[i], 0.22, { type: 'sawtooth', vol: 0.08, delay: i * 0.1 });
+    }
+  };
+
+  // ---------- partículas / efeitos ----------
+  var particles = [], floats = [];
+  var fx = {
+    shakeAmt: 0, flashColor: '#fff', flashAlpha: 0,
+    shake: function (a) { this.shakeAmt = Math.max(this.shakeAmt, a); },
+    flash: function (color, alpha) { this.flashColor = color || '#fff'; this.flashAlpha = Math.max(this.flashAlpha, alpha == null ? 0.5 : alpha); },
+    burst: function (x, y, o) {
+      o = o || {};
+      var n = o.count == null ? 12 : o.count;
+      // cor: aceita `color` ou o alias `colors` (array ou string); nunca fica sem cor
+      var cIn = o.color != null ? o.color : o.colors;
+      var colors = Array.isArray(cIn) ? cIn : [cIn || '#ffffff'];
+      if (!colors.length) colors = ['#ffffff'];
+      var baseSpeed = o.speed == null ? 80 : o.speed;
+      for (var i = 0; i < n; i++) {
+        var spread = o.spread == null ? Math.PI * 2 : o.spread;
+        var ang = o.angle != null ? o.angle + rand(-spread / 2, spread / 2) : rand(0, Math.PI * 2);
+        var sp = rand(o.speedMin == null ? baseSpeed : o.speedMin, o.speedMax == null ? baseSpeed * 1.6 : o.speedMax);
+        var life = rand(o.lifeMin == null ? (o.life == null ? 0.5 : o.life) * 0.6 : o.lifeMin, o.lifeMax == null ? (o.life == null ? 0.5 : o.life) * 1.2 : o.lifeMax);
+        particles.push({
+          x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+          life: life, maxLife: life, size: o.size == null ? 4 : o.size,
+          color: pick(colors), grav: o.gravity == null ? 0 : o.gravity, drag: o.drag == null ? 0.97 : o.drag,
+          shape: o.shape || 'circle', rot: rand(0, 6.28), vr: rand(-8, 8)
+        });
+      }
+      if (particles.length > 700) particles.splice(0, particles.length - 700);
+    },
+    float: function (x, y, text, opt) {
+      opt = opt || {};
+      floats.push({
+        x: x, y: y, text: String(text), color: opt.color || '#ffffff', size: opt.size || 24,
+        life: opt.life || 0.8, maxLife: opt.life || 0.8, vy: opt.vy == null ? -70 : opt.vy
+      });
+    },
+    clear: function () { particles.length = 0; floats.length = 0; this.shakeAmt = 0; this.flashAlpha = 0; }
+  };
+
+  function updateFx(dt) {
+    fx.shakeAmt *= Math.exp(-9 * dt);
+    if (fx.shakeAmt < 0.15) fx.shakeAmt = 0;
+    fx.flashAlpha = Math.max(0, fx.flashAlpha - dt * 2.2);
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.vy += p.grav * dt;
+      var drag = Math.pow(p.drag, dt * 60);
+      p.vx *= drag; p.vy *= drag;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    }
+    for (var j = floats.length - 1; j >= 0; j--) {
+      var f = floats[j];
+      f.life -= dt;
+      if (f.life <= 0) { floats.splice(j, 1); continue; }
+      f.y += f.vy * dt;
+      f.vy *= Math.pow(0.9, dt * 60);
+    }
+  }
+
+  function drawFx(c) {
+    var i, p, f, a;
+    for (i = 0; i < particles.length; i++) {
+      p = particles[i];
+      a = clamp(p.life / p.maxLife, 0, 1);
+      c.globalAlpha = a;
+      c.fillStyle = p.color;
+      if (p.shape === 'square') {
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillRect(-p.size / 2, -p.size / 2, p.size, p.size); c.restore();
+      } else if (p.shape === 'spark') {
+        c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+        c.fillRect(-p.size * 1.4, -p.size * 0.25, p.size * 2.8, p.size * 0.5); c.restore();
+      } else {
+        c.beginPath(); c.arc(p.x, p.y, Math.max(0.5, p.size * (0.4 + 0.6 * a)), 0, 6.2832); c.fill();
+      }
+    }
+    c.globalAlpha = 1;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (i = 0; i < floats.length; i++) {
+      f = floats[i];
+      a = Math.min(1, f.life / (f.maxLife * 0.45));
+      var pop = 1 + Math.max(0, (f.life - f.maxLife + 0.12) / 0.12) * 0.5;
+      c.globalAlpha = a;
+      c.font = '900 ' + Math.round(f.size * pop) + 'px ui-rounded, system-ui, sans-serif';
+      c.lineWidth = Math.max(3, f.size * 0.18); c.strokeStyle = 'rgba(5,8,20,0.85)'; c.lineJoin = 'round';
+      c.strokeText(f.text, f.x, f.y);
+      c.fillStyle = f.color; c.fillText(f.text, f.x, f.y);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // ---------- input ----------
+  var keysDown = Object.create(null);
+  var keysJust = Object.create(null);
+  var ptr = { held: false, id: null, x: W / 2, y: H / 2, sx: W / 2, sy: H / 2, downJust: false, upJust: false, swipe: null };
+  var input = {
+    held: false, pressed: false, confirm: false, released: false, tap: null,
+    down: { left: false, right: false, up: false, down: false },
+    dirPressed: { left: false, right: false, up: false, down: false },
+    pointer: { x: W / 2, y: H / 2, px: W / 2, py: H / 2, dx: 0, dy: 0, held: false, startX: W / 2, startY: H / 2 },
+    swipe: null, keys: keysDown
+  };
+  var DIR_KEYS = {
+    left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
+    up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS']
+  };
+  var ACTION_KEYS = ['Space', 'Enter', 'NumpadEnter'];
+  var GAME_CODES = { Space: 1, Enter: 1, NumpadEnter: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1 };
+
+  function mapPointer(e) {
+    var r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / Math.max(1, r.width) * W, y: (e.clientY - r.top) / Math.max(1, r.height) * H };
+  }
+  function onPointerDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    Sfx.resume();
+    var p = mapPointer(e);
+    ptr.held = true; ptr.id = e.pointerId;
+    ptr.x = p.x; ptr.y = p.y; ptr.sx = p.x; ptr.sy = p.y;
+    ptr.downJust = true;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    if (e.cancelable) e.preventDefault();
+  }
+  function onPointerMove(e) {
+    if (ptr.held) {
+      if (e.pointerId !== ptr.id) return;
+      var p = mapPointer(e);
+      ptr.x = p.x; ptr.y = p.y;
+      return;
+    }
+    // hover sem clique (mouse/caneta): atualiza a posição do ponteiro para menus e cartas
+    if (e.pointerType === 'touch') return;
+    var q = mapPointer(e);
+    ptr.x = clamp(q.x, 0, W); ptr.y = clamp(q.y, 0, H);
+    ptr.sx = ptr.x; ptr.sy = ptr.y;
+  }
+  function onPointerUp(e) {
+    if (!ptr.held || (e.pointerId !== undefined && ptr.id !== null && e.pointerId !== ptr.id)) return;
+    ptr.held = false; ptr.id = null; ptr.upJust = true;
+    var dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy;
+    if (Math.abs(dx) > 28 || Math.abs(dy) > 28) {
+      ptr.swipe = { x: dx > 28 ? 1 : dx < -28 ? -1 : 0, y: dy > 28 ? 1 : dy < -28 ? -1 : 0 };
+    }
+  }
+  function onKeyDown(e) {
+    if (GAME_CODES[e.code] && e.cancelable) e.preventDefault();
+    if (e.repeat) return;
+    keysDown[e.code] = true; keysJust[e.code] = true;
+    Sfx.resume();
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.cancelable) e.preventDefault();
+      if (state === 'playing') pause();
+      else if (state === 'paused') resume();
+      return;
+    }
+    if (ACTION_KEYS.indexOf(e.code) >= 0) {
+      if (state === 'title') { e.preventDefault(); startRun(); }
+      else if ((state === 'won' || state === 'lost') && overlayShown) { e.preventDefault(); startRun(); }
+      else if (state === 'paused' && overlayShown) { e.preventDefault(); resume(); }
+    }
+  }
+  function onKeyUp(e) { keysDown[e.code] = false; }
+
+  function beginFrame() {
+    var k = keysDown;
+    var pdown = ptr.held;
+    var actNow = pdown || !!k.Space || !!k.ArrowUp || !!k.KeyW || !!k.Enter || !!k.NumpadEnter;
+    input.held = pdown || !!k.Space || !!k.ArrowUp || !!k.KeyW;
+    input.pressed = ptr.downJust || !!keysJust.Space || !!keysJust.ArrowUp || !!keysJust.KeyW || !!keysJust.Enter || !!keysJust.NumpadEnter;
+    // confirmação de menu/carta: só Espaço/Enter/clique — W e ↑ são direção de movimento
+    input.confirm = ptr.downJust || !!keysJust.Space || !!keysJust.Enter || !!keysJust.NumpadEnter;
+    input.released = prevAct && !actNow;
+    prevAct = actNow;
+    input.tap = ptr.downJust ? { x: ptr.x, y: ptr.y } : null;
+
+    var dirs = { left: false, right: false, up: false, down: false };
+    for (var d in DIR_KEYS) {
+      for (var i = 0; i < DIR_KEYS[d].length; i++) if (k[DIR_KEYS[d][i]]) dirs[d] = true;
+    }
+    if (ptr.held) {
+      var dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy;
+      if (dx < -22) dirs.left = true; else if (dx > 22) dirs.right = true;
+      if (dy < -22) dirs.up = true; else if (dy > 22) dirs.down = true;
+    }
+    for (var dd in dirs) {
+      input.dirPressed[dd] = dirs[dd] && !input.down[dd];
+      input.down[dd] = dirs[dd];
+    }
+    var p = input.pointer;
+    p.px = p.x; p.py = p.y;
+    p.x = ptr.x; p.y = ptr.y;
+    p.dx = p.x - p.px; p.dy = p.y - p.py;
+    p.held = ptr.held; p.startX = ptr.sx; p.startY = ptr.sy;
+    input.swipe = ptr.swipe ? { x: ptr.swipe.x, y: ptr.swipe.y } : null;
+  }
+
+  function clearEdges() {
+    keysJust = Object.create(null);
+    ptr.downJust = false; ptr.upJust = false; ptr.swipe = null;
+  }
+
+  // ---------- API exposta para o jogo ----------
+  var api = {
+    W: W, H: H, w: W, h: H,
+    id: 'jogo', state: 'title', score: 0, best: 0, lang: 'pt-BR', time: 0, frame: 0,
+    t: t,
+    input: input, sfx: Sfx, fx: fx,
+    rand: rand, randInt: randInt, pick: pick, chance: chance, clamp: clamp, lerp: lerp,
+    storage: { get: storeGet, set: storeSet },
+    // faixa superior (px lógicos) ocupada por #pause e #snd (44px em top:10 + 4px de folga):
+    // o HUD do jogo desenha a partir daqui (nada de HUD por baixo dos botões do motor)
+    safeTop: 58,
+    pointer: isFinePointer() ? 'fine' : 'coarse',
+    // placar só muda durante a partida: depois de win/lose o resultado e o recorde ficam congelados
+    setScore: function (n) { if (state !== 'playing') return; score = Math.max(0, Math.round(n) || 0); api.score = score; },
+    addScore: function (n) { if (state !== 'playing') return; var d = Math.round(n) || 0; if (!d) return; score = Math.max(0, score + d); api.score = score; },
+    // endless: win() = andar limpo (avança para o próximo); lose() encerra a partida. Legado: win() encerra como vitória.
+    win: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; if (isEndless) doNextLevel(msg, vars); else doEnd(true, msg, vars); },
+    lose: function (msg, vars) { if (state !== 'playing' || bannerT > 0) return; doEnd(false, msg, vars); },
+    pause: pause,
+    endless: null,
+    img: imgRec,
+    spr: drawSpr,
+    assetsReady: true
+  };
+
+  // ---------- sprites (assets embutidos pelo build como data URI) ----------
+  // O jogo guarda PNGs em <pasta>/assets/*.png; o build vira { nome: 'data:image/png;base64,...' }
+  // em window.__ASSETS__. O jogo desenha com api.spr('nome', x, y, { s, flip, rot, a, frame, cols, ... }).
+  var ASSETS = {};
+  var assetsLeft = 0;
+  (function () {
+    var src = (typeof window !== 'undefined' && window.__ASSETS__) || {};
+    for (var k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      (function (name, uri) {
+        var rec = { img: new Image(), w: 0, h: 0, ok: false };
+        ASSETS[name] = rec;
+        assetsLeft++;
+        rec.img.onload = function () {
+          rec.w = rec.img.naturalWidth; rec.h = rec.img.naturalHeight; rec.ok = rec.w > 0;
+          assetsLeft--; api.assetsReady = assetsLeft <= 0;
+        };
+        rec.img.onerror = function () { assetsLeft--; api.assetsReady = assetsLeft <= 0; };
+        rec.img.src = uri;
+      })(k, src[k]);
+    }
+    api.assetsReady = assetsLeft <= 0;
+  })();
+
+  function imgRec(name) {
+    var a = ASSETS[name];
+    return a && a.ok ? a : null;
+  }
+
+  // silhueta branca do asset (flash de dano), montada uma vez e reaproveitada
+  function whiteSheet(a) {
+    if (a.white) return a.white;
+    var c = document.createElement('canvas');
+    c.width = a.w; c.height = a.h;
+    var g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(a.img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, a.w, a.h);
+    a.white = c;
+    return c;
+  }
+
+  // Desenha um sprite (ou um quadro de uma folha) com nearest-neighbor.
+  // o: s (escala), w/h (tamanho final), flip (espelha), rot (radianos), a (alpha 0..1),
+  //    ax/ay (âncora 0..1, padrão centro), frame (índice), cols/rows (grade da folha), sx/sy/sw/sh (recorte),
+  //    white (0..1: flash de dano; 1 = silhueta branca pura).
+  // Devolve false enquanto a imagem não carregou (o jogo pode desenhar um substituto).
+  function drawSpr(name, x, y, o) {
+    var a = ASSETS[name];
+    if (!a || !a.ok || !ctx) return false;
+    o = o || {};
+    var cols = o.cols || 1, rows = o.rows || 1;
+    var sw = o.sw != null ? o.sw : Math.floor(a.w / cols);
+    var sh = o.sh != null ? o.sh : Math.floor(a.h / rows);
+    var fi = o.frame || 0;
+    var fx = fi % cols, fy = Math.floor(fi / cols) % rows;
+    var sx = (o.sx != null ? o.sx : 0) + fx * sw;
+    var sy = (o.sy != null ? o.sy : 0) + fy * sh;
+    var s = o.s != null ? o.s : 1;
+    var dw = o.w != null ? o.w : sw * s, dh = o.h != null ? o.h : sh * s;
+    var ax = o.ax != null ? o.ax : 0.5, ay = o.ay != null ? o.ay : 0.5;
+    // pixel-snap: em escala inteira e sem rotação, encosta o canto no pixel do aparelho
+    var px = x, py = y;
+    if (!o.rot) { px = Math.round(x * dpr) / dpr; py = Math.round(y * dpr) / dpr; }
+    var wf = o.white || 0;
+    function blit(src, wa) {
+      ctx.save();
+      // Sprite HD (2x): quando o destino no aparelho é menor que o recorte (tela DPR < 2),
+      // o nearest comeria metade das linhas — aí reduz com filtro suave. Em DPR 2 é 1:1 e fica nítido.
+      var down = dw * dpr < sw - 0.01 || dh * dpr < sh - 0.01;
+      ctx.imageSmoothingEnabled = down;
+      if (down && 'imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+      if (o.a != null) ctx.globalAlpha *= o.a;
+      if (wa != null) ctx.globalAlpha *= wa;
+      ctx.translate(px, py);
+      if (o.rot) ctx.rotate(o.rot);
+      if (o.flip) ctx.scale(-1, 1);
+      ctx.drawImage(src, sx, sy, sw, sh, -dw * ax, -dh * ay, dw, dh);
+      ctx.restore();
+    }
+    if (wf < 1) blit(a.img, null);
+    if (wf > 0) blit(whiteSheet(a), wf >= 1 ? null : Math.min(1, wf));
+    return true;
+  }
+
+  // ---------- estados ----------
+  function setLang(l) {
+    if (LANGS.indexOf(l) < 0 || l === api.lang) return;
+    api.lang = l;
+    storeSet('caio365.lang', l);
+    applyDocLang();
+    Sfx.click();
+    if (state === 'title') showTitle();
+    else if ((state === 'won' || state === 'lost') && overlayShown) showEnd();
+    else if (state === 'paused' && overlayShown) showPause();
+  }
+
+  // ---------- endless + Conta 365 ----------
+  function strHash(str) {
+    var h = 2166136261 >>> 0, i;
+    str = String(str == null ? '' : str);
+    for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function accId() { try { return (typeof Acc !== 'undefined') ? Acc.load().id : 'anon'; } catch (e) { return 'anon'; } }
+  // endereço do jogo na Conta 365 = pasta do jogo no site (slug), igual ao que o hub usa nos cards
+  function slug() { return api.slug || api.id || 'jogo'; }
+  function acctProg() { try { return (typeof Acc !== 'undefined') ? Acc.progressFor(slug()) : null; } catch (e) { return null; } }
+  function acctRecord(p) {
+    try { if (typeof Acc !== 'undefined') return Acc.record(slug(), p); } catch (e) {}
+    return null;
+  }
+  // prepara o andar `n`: semente determinística a partir de (runSeed, n), rng do andar e dificuldade D
+  function prepLevel(n) {
+    lvl = n;
+    lvlSeed = Endless.hash(runSeed, lvl);
+    lvlRng = Endless.rng(lvlSeed);
+    lvlD = Endless.diff(lvl);
+    if (api.endless) {
+      api.endless.level = lvl; api.endless.runSeed = runSeed; api.endless.seed = lvlSeed;
+      api.endless.rng = lvlRng; api.endless.D = lvlD; api.endless.best = lvlBest;
+    }
+  }
+  // andar limpo: avança o andar, sorteia a semente do próximo, grava o recorde e mostra o banner
+  function doNextLevel(msg, vars) {
+    levelsCleared++;
+    var next = lvl + 1;
+    prepLevel(next);
+    var rec = acctRecord({ level: next, score: score });
+    if (rec) { if (rec.level > lvlBest) lvlBest = rec.level; }
+    if (api.endless) api.endless.best = lvlBest;
+    if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, next, lvlRng);
+    bannerTitle = tr('lvl', { n: next });
+    bannerSub = msg ? fmtMsg(normMsg(msg, vars)) : '';
+    bannerT = BANNER_DUR;
+    Sfx.levelUp();
+  }
+  function drawBanner(c) {
+    if (bannerT <= 0) return;
+    var p = 1 - bannerT / BANNER_DUR;
+    var a = Math.min(1, p / 0.14, bannerT / 0.22);
+    if (a <= 0) return;
+    var ease = 1 - Math.pow(1 - Math.min(1, p / 0.32), 3);
+    var acc = GAME.accent || '#ffb347';
+    var cy = H * 0.4, bh = 140;
+    c.save();
+    var g = c.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+    g.addColorStop(0, 'rgba(4,6,14,0)'); g.addColorStop(0.2, 'rgba(4,6,14,.88)');
+    g.addColorStop(0.8, 'rgba(4,6,14,.88)'); g.addColorStop(1, 'rgba(4,6,14,0)');
+    c.globalAlpha = a; c.fillStyle = g; c.fillRect(0, cy - bh / 2, W, bh);
+    c.fillStyle = acc; c.globalAlpha = a * 0.95;
+    var lw = W * (0.2 + 0.6 * ease);
+    c.fillRect(W / 2 - lw / 2, cy - 46, lw, 3);
+    c.fillRect(W / 2 - lw / 2, cy + 43, lw, 3);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 50px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    try { c.letterSpacing = '2px'; } catch (e) {}
+    var tw = c.measureText(bannerTitle).width || 1;
+    var sc = Math.min(1, (W - 64) / tw) * (1.16 - 0.16 * ease);
+    c.save(); c.translate(W / 2, cy - (bannerSub ? 13 : 0)); c.scale(sc, sc);
+    c.globalAlpha = a; c.shadowColor = acc; c.shadowBlur = 24;
+    c.fillStyle = '#ffffff'; c.fillText(bannerTitle, 0, 0);
+    c.restore();
+    if (bannerSub) {
+      c.globalAlpha = a; c.fillStyle = acc;
+      c.font = '800 18px ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      try { c.letterSpacing = '1.5px'; } catch (e) {}
+      var sub = String(bannerSub).toUpperCase();
+      var tw2 = c.measureText(sub).width || 1;
+      var sc2 = Math.min(1, (W - 56) / tw2);
+      c.save(); c.translate(W / 2, cy + 30); c.scale(sc2, sc2); c.fillText(sub, 0, 0); c.restore();
+    }
+    c.restore();
+  }
+
+  function showTitle() {
+    state = 'title'; api.state = 'title'; overlayShown = true;
+    syncPauseBtn();
+    // tutorial por dispositivo: howtoFine (opcional) em mouse/teclado; howto em toque (e como padrão)
+    var howtoRaw = isFinePointer() ? lookup('howtoFine') : null;
+    if (howtoRaw == null) howtoRaw = lookup('howto');
+    if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
+    var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
+    var day = GAME.day || window.__DAY__ || 0;
+    var eyebrow = GAME.eyebrow || (day > 0 ? tr('dayOf', { n: day }) : '');
+    var bestHtml = isEndless
+      ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
+      : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
+    var title = lookup('title'), tagline = lookup('tagline');
+    ui.innerHTML =
+      '<div class="ov title">' +
+        '<a class="top-link" href="../">' + esc(tr('allGames')) + '</a>' +
+        '<div class="card">' +
+          (eyebrow ? '<div class="eyebrow">' + esc(eyebrow) + '</div>' : '') +
+          '<h1>' + esc(title || 'Jogo') + '</h1>' +
+          '<p class="tagline">' + esc(tagline || '') + '</p>' +
+          (howto ? '<ul class="howto">' + howto + '</ul>' : '') +
+          '<button class="btn" type="button" data-act="play">' + esc(tr('play')) + '</button>' +
+          '<div class="best">' + bestHtml + '</div>' +
+        '</div>' +
+        langSwitchHtml() +
+      '</div>';
+  }
+
+  function showEnd() {
+    overlayShown = true;
+    var won = endReason === 'won';
+    var label = lookup('scoreLabel') || tr('scoreLabel');
+    if (isEndless) {
+      // fim de partida endless: andar alcançado em destaque, recorde de andar/pontos, botão de jogar de novo
+      var eBest = newBest
+        ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+        : '<div class="best">' + esc(tr('lvlRec', { n: lvlBest, pts: best })) + '</div>';
+      var eMsg = endMsg ? fmtMsg(endMsg) : tr('loseMsg');
+      ui.innerHTML =
+        '<div class="ov end lose endless">' +
+          '<div class="card">' +
+            '<div class="big">' + (GAME.loseEmoji || '💥') + '</div>' +
+            '<div class="lvl-lbl">' + esc(tr('lvlReached', { n: '' }).trim()) + '</div>' +
+            '<div class="lvl-big">' + lvl + '</div>' +
+            '<p class="msg">' + esc(eMsg) + '</p>' +
+            '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+            eBest +
+            '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+            '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+          '</div>' +
+          langSwitchHtml() +
+        '</div>';
+      return;
+    }
+    var bestHtml = newBest
+      ? '<div class="best new">' + esc(tr('newBest')) + '</div>'
+      : '<div class="best">' + esc(tr('best')) + ' <b>' + best + '</b></div>';
+    var emoji = won ? (GAME.winEmoji || '🏆') : (GAME.loseEmoji || '💥');
+    var h2 = won ? (lookup('winTitle') || tr('winTitle')) : (lookup('loseTitle') || tr('loseTitle'));
+    var msg = endMsg ? fmtMsg(endMsg) : (won ? tr('winMsg') : tr('loseMsg'));
+    ui.innerHTML =
+      '<div class="ov end ' + (won ? 'win' : 'lose') + '">' +
+        '<div class="card">' +
+          '<div class="big">' + emoji + '</div>' +
+          '<h2>' + esc(h2) + '</h2>' +
+          '<p class="msg">' + esc(msg) + '</p>' +
+          '<div class="score"><span class="num">' + score + '</span><span class="lbl">' + esc(label) + '</span></div>' +
+          bestHtml +
+          '<button class="btn" type="button" data-act="again">' + esc(tr('again')) + '</button>' +
+          '<a class="link" href="../">' + esc(tr('seeAll')) + '</a>' +
+        '</div>' +
+        langSwitchHtml() +
+      '</div>';
+  }
+
+  function startRun() {
+    if (!GAME) return;
+    Sfx.resume(); Sfx.click();
+    elapsed = 0; score = 0; api.score = 0; api.time = 0;
+    newBest = false; overlayShown = false; endReason = ''; endMsg = '';
+    keysJust = Object.create(null);
+    ptr.downJust = false; ptr.upJust = false; ptr.swipe = null;
+    prevAct = false;
+    fx.clear();
+    if (ui) ui.innerHTML = '';
+    state = 'playing'; api.state = 'playing';
+    if (isEndless) {
+      // semente da partida: nova a cada run, misturada com a conta (mesma conta + mesmo contador = mesma sequência)
+      runCounter++;
+      runSeed = Endless.hash(((Date.now() & 0x7fffffff) ^ strHash(accId())) >>> 0, (runCounter * 2654435761) >>> 0);
+      levelsCleared = 0; bannerT = 0; bannerTitle = ''; bannerSub = '';
+      lvlBestStart = lvlBest; scoreBestStart = best;
+      prepLevel(1);
+      if (typeof GAME.reset === 'function') GAME.reset(api);
+      if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, 1, lvlRng);
+      var rec0 = acctRecord({ level: 1, score: 0 });
+      if (rec0 && rec0.level > lvlBest) lvlBest = rec0.level;
+      if (api.endless) api.endless.best = lvlBest;
+    } else if (typeof GAME.reset === 'function') GAME.reset(api);
+    syncPauseBtn();
+    last = performance.now();
+  }
+
+  function showPause() {
+    overlayShown = true;
+    ui.innerHTML = '<div class="ov paused"><div class="card"><h2>' + esc(tr('paused')) + '</h2><button class="btn" type="button" data-act="resume">' + esc(tr('resume')) + '</button></div></div>';
+  }
+  function pause() {
+    if (state !== 'playing') return;
+    state = 'paused'; api.state = 'paused';
+    showPause();
+    syncPauseBtn();
+  }
+  function resume() {
+    if (state !== 'paused') return;
+    if (ui) ui.innerHTML = '';
+    overlayShown = false;
+    state = 'playing'; api.state = 'playing';
+    syncPauseBtn();
+    last = performance.now();
+    Sfx.click();
+  }
+  function syncPauseBtn() {
+    if (pauseBtn) pauseBtn.classList.toggle('show', state === 'playing');
+  }
+
+  function doEnd(won, msg, vars) {
+    state = won ? 'won' : 'lost'; api.state = state;
+    endReason = state;
+    endMsg = normMsg(msg, vars);
+    syncPauseBtn();
+    if (isEndless) {
+      // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
+      var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
+      if (rec && rec.level > lvlBest) lvlBest = rec.level;
+      var newLvlRec = lvl > lvlBestStart;
+      var newPtsRec = score > scoreBestStart && score > 0;
+      newBest = newLvlRec || newPtsRec;
+      if (score > best) { best = score; api.best = best; }
+      storeSet('caio365.' + slug() + '.best', best);
+      if (api.endless) api.endless.best = lvlBest;
+    } else {
+      newBest = score > best;
+      if (newBest) { best = score; api.best = best; storeSet('caio365.' + slug() + '.best', best); }
+      acctRecord({ score: score, run: 1, points: score });
+    }
+    overlayShown = false;
+    var delay = GAME.outroDelay == null ? 0.55 : GAME.outroDelay;
+    endAt = performance.now() + delay * 1000;
+    if (won) Sfx.win(); else Sfx.lose();
+    if (navigator.vibrate) { try { navigator.vibrate(won ? [25, 40, 35] : 120); } catch (e) {} }
+  }
+
+  function onUiClick(e) {
+    var tgEl = e.target && e.target.closest ? e.target.closest('[data-lang]') : null;
+    if (tgEl) { setLang(tgEl.getAttribute('data-lang')); return; }
+    var el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+    if (el) {
+      var a = el.getAttribute('data-act');
+      if (a === 'play' || a === 'again') startRun();
+      else if (a === 'resume') resume();
+      return;
+    }
+    if (e.target && e.target.closest && e.target.closest('a')) return;
+    if (state === 'title' || ((state === 'won' || state === 'lost') && overlayShown)) startRun();
+  }
+
+  function updateSndBtn() {
+    if (!sndBtn) return;
+    sndBtn.textContent = Sfx.on ? '🔊' : '🔇';
+    sndBtn.setAttribute('aria-pressed', Sfx.on ? 'true' : 'false');
+  }
+
+  // ---------- loop ----------
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    if (typeof PostFX !== 'undefined' && PostFX.attached) PostFX.resize(canvas.width, canvas.height);
+  }
+
+  function render() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = GAME.bg || '#070912';
+    ctx.fillRect(0, 0, W, H);
+    var sx = 0, sy = 0;
+    if (fx.shakeAmt > 0.15) { sx = rand(-fx.shakeAmt, fx.shakeAmt); sy = rand(-fx.shakeAmt, fx.shakeAmt); }
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (typeof GAME.draw === 'function') GAME.draw(ctx, api);
+    drawFx(ctx);
+    ctx.restore();
+    if (fx.flashAlpha > 0.01) {
+      ctx.globalAlpha = Math.min(1, fx.flashAlpha);
+      ctx.fillStyle = fx.flashColor || '#fff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+    drawBanner(ctx);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var rawMs = last ? (now - last) : 16.7;
+    if (!last) last = now;
+    var dt = Math.min(0.05, Math.max(0, rawMs / 1000));
+    last = now;
+    frameNo++; api.frame = frameNo;
+    beginFrame();
+    if (state === 'playing') {
+      elapsed += dt; api.time = elapsed;
+      if (bannerT > 0) bannerT = Math.max(0, bannerT - dt);   // banner do andar novo congela a update; o draw continua
+      else if (typeof GAME.update === 'function') GAME.update(dt, api);
+    }
+    if (state === 'paused' && bannerT > 0) bannerT = Math.max(0, bannerT - dt);
+    if (state !== 'paused') updateFx(dt);
+    render();
+    if (typeof PostFX !== 'undefined' && PostFX.attached) PostFX.present(canvas, rawMs);
+    if ((state === 'won' || state === 'lost') && !overlayShown && performance.now() >= endAt) showEnd();
+    clearEdges();
+  }
+
+  // ---------- boot ----------
+  function boot(game) {
+    GAME = game || {};
+    canvas = document.getElementById('c');
+    ui = document.getElementById('ui');
+    sndBtn = document.getElementById('snd');
+    pauseBtn = document.getElementById('pause');
+    ctx = canvas.getContext('2d');
+    resize();
+    if (typeof PostFX !== 'undefined') PostFX.attach(canvas);
+    api.id = GAME.id || 'jogo';
+    api.slug = (typeof window !== 'undefined' && window.__SLUG__) || GAME.slug || api.id;   // pasta do jogo no site (chave da Conta 365 e do hub)
+    Sfx.on = storeGet('caio365.sound', '1') !== '0';
+    updateSndBtn();
+    api.lang = hasI18n() ? detectLang() : 'pt-BR';
+    applyDocLang();
+    best = parseInt(storeGet('caio365.' + api.slug + '.best', '0'), 10) || 0;
+    // recorde antigo gravado pelo id do GAME (antes do slug) também conta na migração
+    if (api.id !== api.slug) best = Math.max(best, parseInt(storeGet('caio365.' + api.id + '.best', '0'), 10) || 0);
+    isEndless = !!(GAME.endless === true && typeof GAME.buildLevel === 'function' && typeof Endless !== 'undefined');
+    var pe = acctProg();   // migra o recorde legado para a Conta 365 na primeira leitura
+    if (pe) { if (pe.level > lvlBest) lvlBest = pe.level; if (pe.score > best) best = pe.score; }
+    api.best = best;
+    if (isEndless) {
+      api.endless = {
+        level: 1, runSeed: 0, seed: 0, rng: null, D: 1, best: lvlBest, diff: Endless.diff,
+        next: function () { if (state === 'playing' && bannerT <= 0) doNextLevel(null, null); },
+        fail: function () { if (state === 'playing' && bannerT <= 0) doEnd(false, '', null); }
+      };
+      runSeed = Endless.hash(strHash(accId()), 0x365);   // semente decorativa do título (determinística)
+      prepLevel(1);
+    }
+
+    window.addEventListener('resize', resize);
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    ui.addEventListener('click', onUiClick);
+    sndBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      Sfx.on = !Sfx.on;
+      storeSet('caio365.sound', Sfx.on ? '1' : '0');
+      updateSndBtn();
+      if (Sfx.on) Sfx.click();
+    });
+    if (pauseBtn) pauseBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (state === 'playing') pause();
+      else if (state === 'paused') resume();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && state === 'playing') pause();
+    });
+
+    window.__micro = {
+      api: api, GAME: GAME,
+      get state() { return state; },
+      get score() { return score; },
+      get best() { return best; },
+      get level() { return lvl; },
+      get endless() { return api.endless; },
+      get banner() { return bannerT; },
+      get bannerTitle() { return bannerTitle; },
+      get bannerSub() { return bannerSub; },
+      get fx() { return (typeof PostFX !== 'undefined' && PostFX.attached) ? PostFX : null; }
+    };
+
+    try { if (typeof GAME.reset === 'function') GAME.reset(api); } catch (e) { console.error(e); }
+    if (isEndless) { try { GAME.buildLevel(api, 1, lvlRng); } catch (e) { console.error(e); } }
+    showTitle();
+    requestAnimationFrame(frame);
+  }
+
+  return { boot: boot, api: api, Sfx: Sfx, fx: fx };
+})();
+
+</script>
+<script>
+/* FITA — Laboratório de estilos #4: VHS / CRT (scanlines, RGB split, OSD ● REC, tracking) × jogo de uma carta só.
+   Maior/menor numa fita: cada carta mostra um número e a fita acende a JANELA de onde sai a próxima
+   (casas abaixo ▼ e acima ▲). O jogador escolhe MAIOR (▲) ou MENOR (▼) antes do tempo acabar.
+   - A janela é sorteada com vantagem mínima pMin (o lado maior tem pelo menos pMin da janela), então
+     cada rodada tem solução óbvia e nunca vira sorteio puro.
+   - Endless desde o nascimento: dois parâmetros crescem sem teto — rodadas por andar e interferências
+     por andar. Os secundários (tempo, pMin, cobertura, janela máxima) saturam com piso/teto documentado.
+   - Tipos de rodada desbloqueiam com Endless.unlocked: normal (1), interferência (2), ×2 (4), corrida (7).
+   - Tudo é gerado com o rng do andar (nunca Math.random). */
+var GAME = (function () {
+  'use strict';
+
+  var W = 480, H = 800, TAU = Math.PI * 2;
+  var FONT = "'Trebuchet MS', 'Segoe UI', system-ui, sans-serif";
+  var MONO = "'Consolas', 'DejaVu Sans Mono', 'Menlo', 'Liberation Mono', monospace";
+
+  var LIVES = 3, SPAN = 99, W_MAX = 12;
+  var ROUNDS_BASE = 10, ROUNDS_STEP = 0.75;
+  var PRE_T = 0.75, REVEAL_OK = 0.62, REVEAL_BAD = 0.95, END_T = 0.9, SCRAMBLE_T = 0.17;
+  var TIME_BASE = 6.0, TIME_MIN = 2.2;
+  var P_MIN_TOP = 0.88, P_MIN_FLOOR = 0.64;
+  var MASK_BASE = 0.75, MASK_STEP = 0.06;
+  var RUSH_MUL = 0.55, RUSH_MIN = 1.6;
+
+  var C_CYAN = '#4df5d0', C_MAG = '#ff4fc8', C_AMB = '#ffcf4a', C_RED = '#ff5566';
+  var C_WHITE = '#f2fbff', C_DIM = '#8a97b8';
+
+  var CARD = { x: 82, y: 142, w: 316, h: 424, r: 20 };
+  var STRIP = { x: 110, y: 448, w: 260, h: 26 };
+  var NUM_Y = 292;
+  var BTN = {
+    lo: { x: 18, y: 626, w: 210, h: 130, side: 'lo', col: C_MAG, colTxt: '#ffe2f8', g0: '#3a1236', g1: '#170815' },
+    hi: { x: 252, y: 626, w: 210, h: 130, side: 'hi', col: C_CYAN, colTxt: '#d9fff7', g0: '#0e3a44', g1: '#06161d' }
+  };
+
+  // tipos de rodada na ordem de desbloqueio (andares 1, 2, 4, 7)
+  var KINDS = ['normal', 'static', 'x2', 'rush'];
+  var TAG_KEY = { normal: 'tagNormal', static: 'tagStatic', x2: 'tagX2', rush: 'tagRush' };
+  var TAG_COL = { normal: C_DIM, static: C_AMB, x2: C_AMB, rush: C_MAG };
+
+  var META = {
+    'pt-BR': {
+      title: 'Fita',
+      tagline: 'Maior ou menor numa fita VHS, em andares infinitos: leia a janela que a fita acende e diga se a próxima carta vem maior ou menor — cada andar traz mais rodadas, mais interferência e menos tempo.',
+      howto: [
+        '📼 A carta mostra um número e a fita acende a janela de onde sai a próxima: compare as casas abaixo (▼) e acima (▲) do número.',
+        '🔀 Escolha MAIOR ou MENOR — setas ↑ → e ↓ ←, deslize ou toque nos botões — antes que o tempo acabe.',
+        '⚡ Cada erro queima uma das 3 fitas. Complete as rodadas para limpar o andar; os próximos trazem mais rodadas, interferência, ×2, corrida e janelas mais equilibradas.'
+      ],
+      scoreLabel: 'pontos', floor: 'ANDAR', cardLabel: 'CARTA',
+      hi: 'MAIOR', lo: 'MENOR',
+      winTitle: 'FITA LIMPA', clearTitle: 'ANDAR LIMPO', loseTitle: 'FITA ARREBENTOU',
+      winMsg: 'Andar {n} limpo: {h} acertos, {s} pontos.',
+      loseMsg: 'A fita arrebentou no andar {n}, na carta {r} de {t}.',
+      incoming: 'SINCRONIZANDO…',
+      tagNormal: 'NORMAL', tagStatic: 'INTERFERÊNCIA', tagX2: '×2', tagRush: 'CORRIDA',
+      descStatic: 'NÚMERO ENCOBERTO', descX2: 'VALE O DOBRO', descRush: 'METADE DO TEMPO',
+      tune: 'SINTONIZANDO…',
+      ok: 'ACERTO!', miss: 'ERROU!', time: 'TEMPO!',
+      hintFine: 'SETAS ↑ → MAIOR · ↓ ← MENOR',
+      hintCoarse: 'TOQUE NO BOTÃO OU DESLIZE'
+    },
+    en: {
+      title: 'Tape',
+      tagline: 'Higher or lower on a VHS tape, floor after floor: read the window the tape lights up and call whether the next card comes higher or lower — every floor brings more rounds, more static and less time.',
+      howto: [
+        '📼 The card shows a number and the tape lights up the window the next one comes from: compare the slots below (▼) and above (▲) it.',
+        '🔀 Call HIGHER or LOWER — keys ↑ → and ↓ ←, swipe or tap the buttons — before time runs out.',
+        '⚡ Every miss burns one of your 3 tapes. Finish the rounds to clear the floor; later floors bring more rounds, static, ×2, rush and tighter windows.'
+      ],
+      scoreLabel: 'points', floor: 'FLOOR', cardLabel: 'CARD',
+      hi: 'HIGHER', lo: 'LOWER',
+      winTitle: 'TAPE CLEARED', clearTitle: 'FLOOR CLEARED', loseTitle: 'TAPE SNAPPED',
+      winMsg: 'Floor {n} cleared: {h} hits, {s} points.',
+      loseMsg: 'The tape snapped on floor {n}, card {r} of {t}.',
+      incoming: 'SYNCING…',
+      tagNormal: 'NORMAL', tagStatic: 'STATIC', tagX2: '×2', tagRush: 'RUSH',
+      descStatic: 'NUMBER COVERED', descX2: 'WORTH DOUBLE', descRush: 'HALF THE TIME',
+      tune: 'TUNING IN…',
+      ok: 'HIT!', miss: 'MISS!', time: 'TIME!',
+      hintFine: 'KEYS ↑ → HIGHER · ↓ ← LOWER',
+      hintCoarse: 'TAP A BUTTON OR SWIPE'
+    },
+    es: {
+      title: 'Cinta',
+      tagline: 'Mayor o menor en una cinta VHS, piso tras piso: lee la ventana que la cinta enciende y di si la próxima carta sale mayor o menor — cada piso trae más rondas, más interferencia y menos tiempo.',
+      howto: [
+        '📼 La carta muestra un número y la cinta enciende la ventana de donde sale la próxima: compara las casas debajo (▼) y encima (▲) del número.',
+        '🔀 Elige MAYOR o MENOR — flechas ↑ → y ↓ ←, desliza o toca los botones — antes de que se acabe el tiempo.',
+        '⚡ Cada fallo quema una de tus 3 cintas. Completa las rondas para limpiar el piso; los siguientes traen más rondas, interferencia, ×2, prisa y ventanas más parejas.'
+      ],
+      scoreLabel: 'puntos', floor: 'PISO', cardLabel: 'CARTA',
+      hi: 'MAYOR', lo: 'MENOR',
+      winTitle: 'CINTA LIMPIA', clearTitle: 'PISO LIMPIO', loseTitle: 'CINTA ROTA',
+      winMsg: 'Piso {n} limpio: {h} aciertos, {s} puntos.',
+      loseMsg: 'La cinta se rompió en el piso {n}, en la carta {r} de {t}.',
+      incoming: 'SINCRONIZANDO…',
+      tagNormal: 'NORMAL', tagStatic: 'INTERFERENCIA', tagX2: '×2', tagRush: 'PRISA',
+      descStatic: 'NÚMERO CUBIERTO', descX2: 'VALE DOBLE', descRush: 'MITAD DEL TIEMPO',
+      tune: 'SINTONIZANDO…',
+      ok: '¡ACIERTO!', miss: '¡FALLO!', time: '¡TIEMPO!',
+      hintFine: 'FLECHAS ↑ → MAYOR · ↓ ← MENOR',
+      hintCoarse: 'TOCA UN BOTÓN O DESLIZA'
+    }
+  };
+
+  var S = null, API = null;
+  var buf = null, bc = null, scanCv = null, scanPat = null;
+
+  function langKey() { return API && META[API.lang] ? API.lang : 'en'; }
+  function pad(n, w) { var s = String(Math.max(0, Math.round(n))); while (s.length < w) s = '0' + s; return s; }
+  function timecode(t) { var s = Math.floor(t); return Math.floor(s / 3600) + ':' + pad(Math.floor(s / 60) % 60, 2) + ':' + pad(s % 60, 2); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  function lcg(seed) {
+    var s = seed >>> 0;
+    return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  function rrect(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+  }
+  function radial(c, x, y, r0, r1, stops) {
+    var g = c.createRadialGradient(x, y, r0, x, y, r1);
+    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    return g;
+  }
+  function spaced(c, text, x, y, gap, align) {
+    var i, total = 0, ws = [];
+    c.textAlign = 'left';
+    for (i = 0; i < text.length; i++) { var w = c.measureText(text.charAt(i)).width; ws.push(w); total += w + (i < text.length - 1 ? gap : 0); }
+    var px = align === 'center' ? x - total / 2 : (align === 'right' ? x - total : x);
+    for (i = 0; i < text.length; i++) { c.fillText(text.charAt(i), px, y); px += ws[i] + gap; }
+    return total;
+  }
+  function tri(c, cx, cy, r, dir) {
+    c.beginPath();
+    if (dir === 'up') { c.moveTo(cx, cy - r); c.lineTo(cx + r * 0.92, cy + r * 0.72); c.lineTo(cx - r * 0.92, cy + r * 0.72); }
+    else if (dir === 'down') { c.moveTo(cx, cy + r); c.lineTo(cx + r * 0.92, cy - r * 0.72); c.lineTo(cx - r * 0.92, cy - r * 0.72); }
+    else if (dir === 'right') { c.moveTo(cx + r, cy); c.lineTo(cx - r * 0.72, cy - r * 0.92); c.lineTo(cx - r * 0.72, cy + r * 0.92); }
+    else { c.moveTo(cx - r, cy); c.lineTo(cx + r * 0.72, cy - r * 0.92); c.lineTo(cx + r * 0.72, cy + r * 0.92); }
+    c.closePath();
+  }
+
+  // ---------- regras / geração ----------
+
+  // Parâmetros do andar. Endless: rodadas e interferências crescem sem teto.
+  function floorParams(level) {
+    var kinds = 1;
+    if (typeof Endless !== 'undefined' && Endless.unlocked) kinds = Endless.unlocked(level, KINDS.length);
+    kinds = clamp(Math.floor(kinds), 1, KINDS.length);
+    var rounds = ROUNDS_BASE + Math.ceil((level - 1) * ROUNDS_STEP);                       // sem teto
+    var masks = level >= 2 ? Math.floor((level - 1) * 0.6) + 1 : 0;                        // sem teto (sempre ≤ rounds)
+    var rTime = Math.max(TIME_MIN, TIME_BASE * Math.pow(0.985, level - 1));                // satura — permitido: piso de reação humana
+    var pMin = Math.max(P_MIN_FLOOR, P_MIN_TOP - 0.26 * (1 - Math.pow(0.975, level - 1))); // satura — permitido: parâmetro secundário (vantagem mínima da janela; abaixo do piso a rodada viraria sorteio)
+    var maskT = Math.min(0.55 * rTime, MASK_BASE + MASK_STEP * (level - 1));               // satura — permitido: parâmetro secundário (nunca cobre mais de 55% do tempo da rodada)
+    var rushT = Math.max(RUSH_MIN, rTime * RUSH_MUL);                                      // satura — permitido: piso de reação humana
+    return { rounds: rounds, masks: Math.min(masks, rounds), rTime: rTime, pMin: pMin, maskT: maskT, rushT: rushT, kinds: kinds };
+  }
+
+  // Janela [cb casas abaixo, ca casas acima] com vantagem mínima pMin e largura ≤ W_MAX.
+  function pickWindow(v, pMin, rng) {
+    var availB = v - 1, availA = SPAN - v, list = [], t, cb, ca;
+    for (t = 1; t <= Math.min(W_MAX, availB + availA); t++) {
+      for (cb = Math.max(0, t - availA); cb <= Math.min(t, availB); cb++) {
+        ca = t - cb;
+        if (Math.max(cb, ca) / t >= pMin - 1e-9) list.push([cb, ca]);
+      }
+    }
+    if (!list.length) return availA > 0 ? [0, 1] : [1, 0];
+    return list[rng.int(list.length)];
+  }
+
+  // A fita inteira do andar: determinística para (level, rng).
+  function buildTape(level, rng) {
+    var P = floorParams(level), tape = [], v = rng.intRange(1, SPAN), prevType = '', i;
+    var maskIdx = {}, n = P.rounds;
+    if (P.masks > 0) {
+      var idxs = [];
+      for (i = 0; i < n; i++) idxs.push(i);
+      for (i = 0; i < P.masks; i++) {
+        var j = i + rng.int(n - i), tmp = idxs[i]; idxs[i] = idxs[j]; idxs[j] = tmp;
+        maskIdx[idxs[i]] = true;
+      }
+    }
+    for (i = 0; i < n; i++) {
+      var type;
+      if (maskIdx[i]) type = 'static';
+      else {
+        type = 'normal';
+        if (P.kinds >= 3) {
+          var roll = rng.next();
+          if (P.kinds >= 4) type = roll < 0.46 ? 'normal' : (roll < 0.70 ? 'x2' : 'rush');
+          else type = roll < 0.68 ? 'normal' : 'x2';
+          if (type !== 'normal' && type === prevType) type = 'normal';
+        }
+        prevType = type;
+      }
+      var win = pickWindow(v, P.pMin, rng), cb = win[0], ca = win[1];
+      var nIdx = rng.int(cb + ca);                       // 0..cb-1 → abaixo; cb..cb+ca-1 → acima
+      var next = nIdx < cb ? v - cb + nIdx : v + 1 + (nIdx - cb);
+      tape.push({ type: type, v: v, next: next, cb: cb, ca: ca });
+      v = next;
+    }
+    return tape;
+  }
+
+  function reset(api) {
+    API = api || API;
+    S = {
+      score: 0, lives: LIVES, hits: 0, misses: 0, combo: 0, bestCombo: 0,
+      phase: 'pre', t: 0, time: 0, frame: 0,
+      tape: [], ri: 0, cur: null, choice: '', ok: false, timeout: false,
+      roundT: TIME_BASE, rTime: TIME_BASE, maskLeft: 0, maskT: MASK_BASE, rushT: TIME_BASE * RUSH_MUL,
+      pMin: P_MIN_TOP, lvl: 1, rounds: ROUNDS_BASE, masks: 0, kinds: 1, rng: null,
+      glitch: 0, pressed: null, lastPts: 0,
+      coarse: !!(api && api.pointer === 'coarse')
+    };
+  }
+
+  function buildLevel(api, level, rng) {
+    if (api) API = api;
+    if (!S) reset(api);
+    var P = floorParams(level);
+    S.lvl = level; S.rounds = P.rounds; S.masks = P.masks; S.rTime = P.rTime; S.pMin = P.pMin;
+    S.maskT = P.maskT; S.rushT = P.rushT; S.kinds = P.kinds; S.rng = rng;
+    S.tape = buildTape(level, rng);
+    S.ri = 0; S.lives = LIVES; S.hits = 0; S.misses = 0; S.combo = 0; S.bestCombo = 0;
+    S.cur = null; S.phase = 'pre'; S.t = 0; S.maskLeft = 0; S.choice = ''; S.ok = false; S.timeout = false;
+    S.roundT = S.rTime; S.glitch = 0.28; S.pressed = null; S.lastPts = 0;
+    if (api && api.fx) api.fx.clear();
+  }
+
+  function startRound() {
+    var cur = S.tape[S.ri];
+    S.cur = cur; S.phase = 'play'; S.t = 0; S.choice = ''; S.ok = false; S.timeout = false;
+    S.roundT = cur.type === 'rush' ? S.rushT : S.rTime;
+    S.maskLeft = cur.type === 'static' ? Math.min(S.maskT, S.roundT * 0.55) : 0;
+    S.pressed = null;
+    if (S.maskLeft > 0 && API && API.sfx) API.sfx.noise(0.4, { vol: 0.05, filter: 3000, filterType: 'highpass' });
+  }
+
+  function onUnmask() {
+    S.glitch = Math.max(S.glitch, 0.18);
+    if (API && API.sfx) {
+      API.sfx.tone(520, 0.05, { type: 'square', vol: 0.08 });
+      API.sfx.tone(880, 0.09, { type: 'triangle', vol: 0.12, delay: 0.05 });
+    }
+  }
+
+  function resolve(side) {
+    if (!S || S.phase !== 'play' || !S.cur) return;
+    var cur = S.cur, elapsed = S.t;
+    var timedOut = side !== 'hi' && side !== 'lo';
+    if (!timedOut && S.maskLeft > 0) return;             // ainda coberto de chuvisco: botões travados
+    var ok = !timedOut && (side === 'hi' ? cur.next > cur.v : cur.next < cur.v);
+    S.choice = timedOut ? '' : side;
+    S.ok = ok; S.timeout = timedOut;
+    S.phase = 'reveal'; S.t = 0;
+    S.glitch = ok ? 0.18 : 0.34;                        // erro: rasgo visível, mas número/selo/seguem legíveis
+    S.pressed = timedOut ? null : { side: S.choice, t: 0.24 };
+    var sfx = API && API.sfx, fx = API && API.fx;
+    if (ok) {
+      var mul = (cur.type === 'x2' || cur.type === 'rush') ? 2 : 1;
+      var comboMul = 1 + Math.min(S.combo, 10) * 0.1;
+      var speed = Math.max(0, 1 - elapsed / S.roundT);
+      var pts = Math.round((50 + 10 * S.lvl + Math.round(20 * speed)) * comboMul * mul);
+      S.combo++; if (S.combo > S.bestCombo) S.bestCombo = S.combo;
+      S.hits++; S.lastPts = pts;
+      S.score += pts;
+      if (API) API.addScore(pts);
+      if (fx) {
+        fx.burst(240, NUM_Y, { count: 16, colors: [C_CYAN, '#ffffff', C_MAG], speed: 190, life: 0.55, size: 4 });
+        fx.float(240, 208, '+' + pts, { color: '#bffcf0', size: 28 });
+      }
+      if (sfx) {
+        sfx.tone(660, 0.07, { type: 'triangle', vol: 0.13 });
+        sfx.tone(990, 0.1, { type: 'triangle', vol: 0.13, delay: 0.06 });
+        if (mul > 1) sfx.tone(1320, 0.14, { type: 'triangle', vol: 0.12, delay: 0.13 });
+      }
+    } else {
+      S.combo = 0; S.misses++; S.lives = Math.max(0, S.lives - 1);
+      if (fx) { fx.shake(8); fx.flash(C_RED, 0.16); }
+      if (sfx) {
+        sfx.noise(0.32, { vol: 0.16, filter: 900, filterType: 'lowpass' });
+        sfx.tone(170, 0.3, { type: 'sawtooth', vol: 0.16, slide: 0.45 });
+      }
+    }
+  }
+
+  function afterRound() {
+    S.cur = null;
+    if (S.lives <= 0) { S.phase = 'losePending'; S.t = 0; return; }
+    S.ri++;
+    if (S.ri >= S.tape.length) { S.phase = 'wonPending'; S.t = 0; if (API && API.sfx) API.sfx.win(); return; }
+    S.phase = 'pre'; S.t = 0;
+  }
+
+  function btnAt(x, y) {
+    if (x >= BTN.lo.x && x <= BTN.lo.x + BTN.lo.w && y >= BTN.lo.y && y <= BTN.lo.y + BTN.lo.h) return 'lo';
+    if (x >= BTN.hi.x && x <= BTN.hi.x + BTN.hi.w && y >= BTN.hi.y && y <= BTN.hi.y + BTN.hi.h) return 'hi';
+    return '';
+  }
+
+  function update(dt, api) {
+    API = api;
+    S.coarse = api.pointer === 'coarse';
+    S.time += dt;
+    if (S.glitch > 0) S.glitch = Math.max(0, S.glitch - dt);
+    if (S.pressed) { S.pressed.t -= dt; if (S.pressed.t <= 0) S.pressed = null; }
+    if (api.state !== 'playing') return;
+
+    if (S.phase === 'play') {
+      var inp = api.input;
+      if (inp.tap) {
+        var b = btnAt(inp.tap.x, inp.tap.y);
+        if (b) resolve(b);
+      }
+      if (S.phase === 'play' && inp.dirPressed) {
+        if (inp.dirPressed.up || inp.dirPressed.right) resolve('hi');
+        else if (inp.dirPressed.down || inp.dirPressed.left) resolve('lo');
+      }
+    }
+
+    S.t += dt;
+    switch (S.phase) {
+      case 'pre':
+        if (S.t >= PRE_T) startRound();
+        break;
+      case 'play':
+        if (S.maskLeft > 0) {
+          S.maskLeft -= dt;
+          if (S.maskLeft <= 0) { S.maskLeft = 0; onUnmask(); }
+        }
+        if (S.phase === 'play' && S.maskLeft <= 0 && S.t >= S.roundT) resolve('');
+        break;
+      case 'reveal':
+        if (S.t >= (S.ok ? REVEAL_OK : REVEAL_BAD)) afterRound();
+        break;
+      case 'wonPending':
+        if (S.t >= END_T) { S.phase = 'done'; S.cur = null; api.win(api.t('winMsg', { n: S.lvl, h: S.hits, s: S.score })); }
+        break;
+      case 'losePending':
+        if (S.t >= END_T) { S.phase = 'done'; S.cur = null; api.lose(api.t('loseMsg', { n: S.lvl, r: Math.min(S.ri + 1, S.rounds), t: S.rounds })); }
+        break;
+    }
+  }
+
+  // ---------- desenho ----------
+
+  function ensureBuf(c) {
+    var cw = c.canvas.width, ch = c.canvas.height, dpr = cw / W;
+    if (!buf) { buf = document.createElement('canvas'); bc = buf.getContext('2d'); }
+    if (buf.width !== cw || buf.height !== ch) { buf.width = cw; buf.height = ch; }
+    return dpr;
+  }
+
+  function scanlines(c) {
+    if (!scanCv) {
+      scanCv = document.createElement('canvas'); scanCv.width = 4; scanCv.height = 3;
+      var p = scanCv.getContext('2d');
+      p.fillStyle = 'rgba(0,0,0,0.22)'; p.fillRect(0, 2, 4, 1);
+    }
+    if (!scanPat) scanPat = c.createPattern(scanCv, 'repeat');
+    return scanPat;
+  }
+
+  function drawBack(g, tt) {
+    var bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#04050a'); bg.addColorStop(0.45, '#0b1228'); bg.addColorStop(1, '#04050a');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = radial(g, 240, 330, 20, 400, [[0, 'rgba(70,120,230,0.22)'], [0.6, 'rgba(90,60,180,0.08)'], [1, 'rgba(0,0,0,0)']]);
+    g.fillRect(0, 0, W, H);
+    for (var k = 0; k < 3; k++) {
+      var y = ((tt * (18 + k * 9) + k * 290) % (H + 80)) - 40;
+      g.fillStyle = 'rgba(120,180,255,' + (0.035 + k * 0.012) + ')';
+      g.fillRect(0, y, W, 3 + k * 2);
+    }
+  }
+
+  function drawOsd(g, api, tt) {
+    g.save();
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = C_WHITE; tri(g, 25, 67, 6.5, 'right'); g.fill();
+    g.font = '700 15px ' + MONO; g.textAlign = 'left';
+    g.fillText('PLAY', 37, 73);
+    g.fillStyle = 'rgba(200,220,240,0.55)'; g.fillText('SP', 100, 73);
+    var tc = timecode(S.time);
+    g.textAlign = 'right'; g.fillStyle = C_WHITE; g.fillText(tc, W - 16, 73);
+    var tw = g.measureText(tc).width;
+    if ((tt % 1.0) < 0.62) {
+      g.fillStyle = C_AMB; g.beginPath(); g.arc(W - 16 - tw - 16, 68, 5, 0, TAU); g.fill();
+    }
+    g.restore();
+  }
+
+  function drawCassette(g, x, y, alive, tt, idx) {
+    var w = 30, h = 19;
+    g.save();
+    g.globalAlpha = alive ? 1 : 0.28;
+    rrect(g, x, y, w, h, 4);
+    g.fillStyle = alive ? '#182a52' : '#141a2a'; g.fill();
+    g.lineWidth = 1.5; g.strokeStyle = alive ? C_CYAN : 'rgba(150,170,200,0.5)'; g.stroke();
+    // rótulo
+    g.fillStyle = alive ? 'rgba(77,245,208,0.35)' : 'rgba(140,150,170,0.25)';
+    g.fillRect(x + 4, y + 3, w - 8, 4);
+    // janela
+    rrect(g, x + 6, y + 9, w - 12, 7, 2); g.fillStyle = 'rgba(3,5,10,0.85)'; g.fill();
+    // carretéis
+    var rot = alive ? tt * 5 + idx : 0;
+    for (var k = 0; k < 2; k++) {
+      var rx = x + 10.5 + k * 9, ry = y + 12.5;
+      g.fillStyle = alive ? '#cfe8ff' : '#8a94a8';
+      g.beginPath(); g.arc(rx, ry, 2.3, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(4,6,14,0.9)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(rx + Math.cos(rot) * 1.8, ry + Math.sin(rot) * 1.8); g.lineTo(rx - Math.cos(rot) * 1.8, ry - Math.sin(rot) * 1.8); g.stroke();
+    }
+    if (!alive) {
+      g.globalAlpha = 0.85; g.strokeStyle = C_RED; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x + 4, y + h - 3); g.lineTo(x + w - 4, y + 3); g.stroke();
+    }
+    g.restore();
+  }
+
+  function drawHud(g, api, tt) {
+    g.save();
+    g.textBaseline = 'alphabetic';
+    g.font = '700 13px ' + MONO; g.textAlign = 'left';
+    g.fillStyle = C_CYAN; g.fillText(api.t('floor') + ' ' + pad(S.lvl, 2), 16, 98);
+    g.textAlign = 'right'; g.fillStyle = 'rgba(230,242,255,0.82)';
+    var len = S.tape.length || S.rounds, rr = Math.min(S.ri + 1, len);
+    g.fillText(api.t('cardLabel') + ' ' + pad(rr, 2) + '/' + pad(len, 2), W - 16, 98);
+    for (var i = 0; i < LIVES; i++) drawCassette(g, 16 + i * 35, 108, i < S.lives, tt, i);
+    g.font = '700 20px ' + MONO; g.textAlign = 'right';
+    var sc = pad(S.score, 6);
+    g.fillStyle = C_CYAN; g.fillText(sc, W - 16, 128);
+    var sw = g.measureText(sc).width;
+    g.font = '700 11px ' + MONO; g.fillStyle = 'rgba(170,190,220,0.7)';
+    g.fillText(api.t('scoreLabel').toUpperCase(), W - 16 - sw - 8, 127);
+    g.restore();
+  }
+
+  function drawStaticBars(g, x, y, w, h, salt) {
+    var rr = lcg((((S.frame || 0) * 2654435761) ^ (salt * 977)) >>> 0);
+    var rows = Math.max(2, Math.floor(h / 9)), rh = h / rows;
+    for (var r = 0; r < rows; r++) {
+      var yy = y + r * rh, px = x;
+      while (px < x + w) {
+        var bw = 5 + Math.floor(rr() * 30), s = rr();
+        if (s < 0.42) g.fillStyle = 'rgba(200,220,255,' + (0.05 + rr() * 0.28).toFixed(2) + ')';
+        else if (s < 0.68) g.fillStyle = 'rgba(77,245,208,' + (0.06 + rr() * 0.22).toFixed(2) + ')';
+        else if (s < 0.82) g.fillStyle = 'rgba(255,79,200,' + (0.06 + rr() * 0.2).toFixed(2) + ')';
+        else if (s < 0.92) g.fillStyle = 'rgba(255,207,74,' + (0.06 + rr() * 0.18).toFixed(2) + ')';
+        else g.fillStyle = 'rgba(0,0,0,0.55)';
+        g.fillRect(px, yy, Math.min(bw, x + w - px), Math.max(2, rh - 1));
+        px += bw + 1 + Math.floor(rr() * 3);
+      }
+    }
+  }
+
+  function drawStaticMask(g, x, y, w, h) {
+    g.save();
+    g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.fillStyle = 'rgba(5,8,18,0.94)'; g.fillRect(x, y, w, h);
+    drawStaticBars(g, x, y, w, h, 1);
+    var rr = lcg(((S.frame * 40503 + 7) >>> 0));
+    for (var k = 0; k < 3; k++) {
+      g.fillStyle = 'rgba(255,255,255,' + (0.1 + rr() * 0.22).toFixed(2) + ')';
+      g.fillRect(x, y + rr() * h, w, 2);
+    }
+    g.restore();
+  }
+
+  function drawBigNumber(g, text, cx, cy, size, split, alpha) {
+    g.save();
+    g.font = '700 ' + size + 'px ' + MONO;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.globalAlpha = alpha == null ? 1 : alpha;
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = 'rgba(50,120,255,0.16)';
+    g.fillText(text, cx, cy + 4);
+    if (split > 0.3) {
+      g.fillStyle = 'rgba(255,40,110,0.72)'; g.fillText(text, cx - split, cy);
+      g.fillStyle = 'rgba(40,230,255,0.72)'; g.fillText(text, cx + split, cy);
+    }
+    g.globalCompositeOperation = 'source-over';
+    g.shadowColor = 'rgba(140,240,255,0.8)'; g.shadowBlur = 20;
+    g.fillStyle = '#f4fbff';
+    g.fillText(text, cx, cy);
+    g.restore();
+  }
+
+  function vx(v) { return STRIP.x + (v - 1) / SPAN * STRIP.w; }
+
+  function drawStrip(g, api, tt, view) {
+    var x = STRIP.x, y = STRIP.y, w = STRIP.w, h = STRIP.h;
+    g.save();
+    rrect(g, x, y, w, h, 7);
+    g.fillStyle = '#04070f'; g.fill();
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(150,190,255,0.28)'; g.stroke();
+    g.save();
+    rrect(g, x + 1, y + 1, w - 2, h - 2, 6); g.clip();
+    if (view.masked) {
+      g.fillStyle = 'rgba(5,8,18,0.9)'; g.fillRect(x, y, w, h);
+      drawStaticBars(g, x, y, w, h, 2);
+    } else {
+      var v = view.v, cb = view.cb, ca = view.ca;
+      if (cb > 0) {
+        g.fillStyle = 'rgba(255,79,200,0.8)'; g.fillRect(vx(v - cb), y + 4, vx(v) - vx(v - cb), h - 8);
+        g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(vx(v - cb), y + 4, vx(v) - vx(v - cb), 3);
+      }
+      if (ca > 0) {
+        g.fillStyle = 'rgba(77,245,208,0.8)'; g.fillRect(vx(v + 1), y + 4, vx(v + ca + 1) - vx(v + 1), h - 8);
+        g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(vx(v + 1), y + 4, vx(v + ca + 1) - vx(v + 1), 3);
+      }
+      g.fillStyle = 'rgba(255,255,255,0.14)';
+      for (var tv = 10; tv < SPAN; tv += 10) g.fillRect(vx(tv) - 0.5, y + 3, 1, h - 6);
+      if (view.oldV != null && view.oldV !== v) {
+        var ox = (vx(view.oldV) + vx(view.oldV + 1)) / 2;
+        g.strokeStyle = 'rgba(255,255,255,0.78)'; g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(ox, y + 2); g.lineTo(ox, y + h - 2); g.stroke();
+      }
+      var x0 = vx(v), x1 = vx(v + 1);
+      g.shadowColor = C_WHITE; g.shadowBlur = 10; g.fillStyle = '#ffffff';
+      g.fillRect(x0 - 1, y + 2, Math.max(4, x1 - x0 + 2), h - 4);
+      g.shadowBlur = 0;
+    }
+    g.restore();
+    if (!view.masked) {
+      var mx = (vx(view.v) + vx(view.v + 1)) / 2;
+      g.fillStyle = '#ffffff'; g.shadowColor = C_CYAN; g.shadowBlur = 10;
+      tri(g, mx, y - 9, 7, 'down'); g.fill();
+      g.shadowBlur = 0;
+    }
+    g.restore();
+    // contagens ▼ / ▲
+    var by = y + h + 28;
+    g.save();
+    g.font = '700 21px ' + MONO; g.textBaseline = 'middle';
+    if (view.masked) {
+      g.globalAlpha = 0.6;
+      g.fillStyle = C_MAG; tri(g, x + 9, by, 8, 'down'); g.fill();
+      g.fillStyle = C_CYAN; tri(g, x + w - 9, by, 8, 'up'); g.fill();
+      g.fillStyle = 'rgba(230,240,255,0.8)';
+      g.textAlign = 'left'; g.fillText('?', x + 24, by);
+      g.textAlign = 'right'; g.fillText('?', x + w - 24, by);
+    } else {
+      g.fillStyle = C_MAG; tri(g, x + 9, by, 8, 'down'); g.fill();
+      g.fillStyle = '#ffd6f3'; g.textAlign = 'left'; g.fillText(String(view.cb), x + 24, by);
+      g.fillStyle = '#d6fff7'; g.textAlign = 'right'; g.fillText(String(view.ca), x + w - 24, by);
+      g.fillStyle = C_CYAN; tri(g, x + w - 9, by, 8, 'up'); g.fill();
+    }
+    g.restore();
+  }
+
+  function drawStamp(g, text, col, cx, cy, scale, alpha) {
+    g.save();
+    g.translate(cx, cy); g.rotate(-0.13); g.scale(scale, scale);
+    g.globalAlpha = alpha;
+    g.font = '800 44px ' + FONT;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    var tw = g.measureText(text).width + 44;
+    rrect(g, -tw / 2, -36, tw, 72, 12);
+    g.fillStyle = 'rgba(4,6,14,0.82)'; g.fill();
+    g.lineWidth = 4; g.strokeStyle = col; g.stroke();
+    g.fillStyle = col; g.shadowColor = col; g.shadowBlur = 18;
+    g.fillText(text, 0, 3);
+    g.restore();
+  }
+
+  function drawCardBody(g, api, tt, view) {
+    var x = CARD.x, y = CARD.y, w = CARD.w, h = CARD.h, r = CARD.r;
+    g.save();
+    g.shadowColor = 'rgba(77,245,208,0.35)'; g.shadowBlur = 34;
+    var bg = g.createLinearGradient(0, y, 0, y + h);
+    bg.addColorStop(0, '#16224a'); bg.addColorStop(0.5, '#0c1430'); bg.addColorStop(1, '#070b1c');
+    rrect(g, x, y, w, h, r); g.fillStyle = bg; g.fill();
+    g.restore();
+    g.save();
+    var bd = g.createLinearGradient(x, y, x + w, y + h);
+    bd.addColorStop(0, 'rgba(77,245,208,0.85)'); bd.addColorStop(0.55, 'rgba(120,150,255,0.45)'); bd.addColorStop(1, 'rgba(255,79,200,0.75)');
+    rrect(g, x + 1, y + 1, w - 2, h - 2, r - 1); g.lineWidth = 2; g.strokeStyle = bd; g.stroke();
+    g.restore();
+    // faixa de etiqueta
+    g.save();
+    rrect(g, x, y, w, 46, r); g.clip();
+    g.fillStyle = 'rgba(3,6,14,0.72)'; g.fillRect(x, y, w, 46);
+    g.restore();
+    g.fillStyle = 'rgba(150,190,255,0.18)'; g.fillRect(x + 14, y + 46, w - 28, 1);
+
+    g.save();
+    g.font = '700 12px ' + MONO; g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillStyle = C_DIM;
+    g.fillText(api.t('cardLabel') + ' ' + pad(Math.min(view.ri + 1, view.rounds), 2) + '/' + pad(view.rounds, 2), x + 16, y + 24);
+    g.textAlign = 'right';
+    g.fillStyle = TAG_COL[view.type] || C_DIM;
+    if (view.type === 'static' && view.masked) g.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(tt * 9));
+    g.fillText(api.t(TAG_KEY[view.type] || 'tagNormal'), x + w - 16, y + 24);
+    g.restore();
+
+    // número
+    if (view.masked) {
+      drawStaticMask(g, 240 - 120, NUM_Y - 84, 240, 168);
+    } else {
+      var txt;
+      if (view.scramble) {
+        var rr = lcg(((S.frame * 7919 + 13) >>> 0));
+        txt = pad(1 + Math.floor(rr() * SPAN), 2);
+      } else txt = pad(view.v, 2);
+      var split = 2.5 + Math.min(14, S.glitch * 22) + (view.scramble ? 6 : 0);
+      drawBigNumber(g, txt, 240, NUM_Y, 172, split, view.numAlpha == null ? 1 : view.numAlpha);
+    }
+
+    drawStrip(g, api, tt, view);
+
+    // linha de baixo (descrição do tipo / relação revelada / sintonia)
+    var line = '', lineCol = C_DIM, alpha = 0.92;
+    if (view.masked) { line = api.t('tune'); lineCol = C_AMB; alpha = 0.6 + 0.4 * Math.abs(Math.sin(tt * 8)); }
+    else if (view.verdict) {
+      line = (view.rel > 0 ? '▲ ' : '▼ ') + api.t(view.rel > 0 ? 'hi' : 'lo');
+      lineCol = view.rel > 0 ? C_CYAN : C_MAG;
+    } else if (view.type === 'x2') { line = api.t('descX2'); lineCol = C_AMB; }
+    else if (view.type === 'rush') { line = api.t('descRush'); lineCol = C_MAG; }
+    else if (view.type === 'static') { line = api.t('descStatic'); lineCol = C_AMB; }
+    if (line) {
+      g.save();
+      g.font = '700 14px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.globalAlpha = alpha; g.fillStyle = lineCol;
+      spaced(g, line, 240, y + h - 32, 1.2, 'center');
+      g.restore();
+    }
+
+    // carimbo de veredito
+    if (view.verdict) {
+      var k = Math.min(1, S.t / 0.14), sc = 1.22 - 0.22 * (1 - Math.pow(1 - k, 3));
+      var vtxt = api.t(view.verdict === 'time' ? 'time' : (view.verdict === 'ok' ? 'ok' : 'miss'));
+      var vcol = view.verdict === 'time' ? C_AMB : (view.verdict === 'ok' ? C_CYAN : C_RED);
+      // o carimbo fica entre o número (que precisa continuar legível na revelação) e a fita
+      drawStamp(g, vtxt, vcol, 240, 402, sc, Math.min(1, S.t / 0.07));
+    }
+  }
+
+  function drawTimer(g, api, tt) {
+    if (!S.cur) return;
+    var x = CARD.x, y = 578, w = CARD.w, h = 10;
+    g.save();
+    rrect(g, x, y, w, h, 5); g.fillStyle = 'rgba(255,255,255,0.13)'; g.fill();
+    g.lineWidth = 1; g.strokeStyle = 'rgba(150,190,255,0.28)'; g.stroke();
+    var frac = S.phase === 'play' ? Math.max(0, 1 - S.t / S.roundT) : (S.phase === 'reveal' ? 0 : 1);
+    if (frac > 0) {
+      var col = frac > 0.5 ? C_CYAN : (frac > 0.25 ? C_AMB : C_RED);
+      if (frac <= 0.25 && S.phase === 'play') g.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(tt * 16));
+      rrect(g, x, y, Math.max(h, w * frac), h, 5); g.fillStyle = col; g.fill();
+    }
+    g.restore();
+  }
+
+  function drawButtons(g, api, tt, playing) {
+    var sides = ['lo', 'hi'];
+    for (var i = 0; i < 2; i++) {
+      var b = BTN[sides[i]];
+      var active = playing && S.phase === 'play' && S.maskLeft <= 0;
+      var pressed = S.pressed && S.pressed.side === b.side && S.pressed.t > 0;
+      var pr = pressed ? Math.min(1, S.pressed.t / 0.24) : 0;
+      var oy = pressed ? 5 * pr : 0;
+      g.save();
+      g.globalAlpha = active ? 1 : 0.42;
+      rrect(g, b.x, b.y + 8, b.w, b.h, 18); g.fillStyle = 'rgba(0,0,0,0.55)'; g.fill();
+      var gr = g.createLinearGradient(0, b.y + oy, 0, b.y + oy + b.h);
+      gr.addColorStop(0, pressed ? b.col : b.g0); gr.addColorStop(0.35, b.g0); gr.addColorStop(1, b.g1);
+      rrect(g, b.x, b.y + oy, b.w, b.h, 18); g.fillStyle = gr; g.fill();
+      g.lineWidth = 2.5; g.strokeStyle = b.col; g.globalAlpha = (active ? 0.95 : 0.5) * (pressed ? 1 : 0.85); g.stroke();
+      g.globalAlpha = active ? 1 : 0.42;
+      g.fillStyle = 'rgba(255,255,255,0.10)'; rrect(g, b.x + 8, b.y + oy + 6, b.w - 16, 22, 10); g.fill();
+      var acx = b.x + b.w / 2, acy = b.y + oy + 50;
+      g.fillStyle = pressed ? '#ffffff' : b.col;
+      g.shadowColor = b.col; g.shadowBlur = pressed ? 24 : 12;
+      tri(g, acx, acy, 24, b.side === 'hi' ? 'up' : 'down'); g.fill();
+      g.shadowBlur = 0;
+      g.font = '800 25px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = pressed ? '#ffffff' : b.colTxt;
+      spaced(g, api.t(b.side), acx, b.y + oy + 102, 2.5, 'center');
+      g.restore();
+    }
+  }
+
+  function banner(g, text, alpha, y, col, size, glow) {
+    if (alpha <= 0) return;
+    g.save();
+    g.globalAlpha = alpha;
+    g.font = '900 ' + size + 'px ' + FONT;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = glow || col; g.shadowBlur = 22;
+    g.fillStyle = col; g.fillText(text, 240, y);
+    g.restore();
+  }
+
+  function drawAttract(g, api, tt) {
+    var tape = S.tape || [];
+    if (!tape.length) return;
+    var step = 1.5, idx = Math.floor(tt / step) % tape.length, ph = tt - Math.floor(tt / step) * step;
+    var cur = tape[idx];
+    var view = { v: cur.v, cb: cur.cb, ca: cur.ca, type: cur.type, masked: false, scramble: ph < SCRAMBLE_T, ri: idx, rounds: tape.length, verdict: '', rel: 0, oldV: null };
+    drawCardBody(g, api, tt, view);
+    drawButtons(g, api, tt, false);
+  }
+
+  function drawPlay(g, api, tt, playing) {
+    var cur = S.cur;
+    var upcoming = (!cur && S.tape && S.ri < S.tape.length) ? S.tape[S.ri] : null;
+    var show = cur || upcoming;
+    if (show) {
+      var view;
+      if (S.phase === 'reveal' && cur) {
+        view = { v: cur.next, cb: cur.cb, ca: cur.ca, type: cur.type, masked: false, scramble: S.t < SCRAMBLE_T, ri: S.ri, rounds: S.tape.length, verdict: S.timeout ? 'time' : (S.ok ? 'ok' : 'miss'), rel: cur.next > cur.v ? 1 : -1, oldV: cur.v };
+      } else if (S.phase === 'play' && cur) {
+        view = { v: cur.v, cb: cur.cb, ca: cur.ca, type: cur.type, masked: S.maskLeft > 0, scramble: false, ri: S.ri, rounds: S.tape.length, verdict: '', rel: 0, oldV: null };
+      } else {
+        view = { v: show.v, cb: show.cb, ca: show.ca, type: show.type, masked: false, scramble: S.phase === 'pre' && S.t < 0.14, ri: S.ri, rounds: S.tape.length, verdict: '', rel: 0, oldV: null };
+      }
+      drawCardBody(g, api, tt, view);
+    }
+    drawTimer(g, api, tt);
+    if (playing) {
+      if (S.phase === 'play' || S.phase === 'reveal') {
+        g.save();
+        g.font = '700 12px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = 'rgba(190,210,240,0.62)';
+        spaced(g, api.t(S.coarse ? 'hintCoarse' : 'hintFine'), 240, 612, 1.5, 'center');
+        g.restore();
+      } else if (S.phase === 'pre') {
+        banner(g, api.t('incoming'), Math.min(1, S.t / 0.15) * Math.min(1, Math.max(0, (PRE_T - S.t) / 0.2)), 612, C_AMB, 20, 'rgba(255,207,74,0.8)');
+      } else if (S.phase === 'wonPending') {
+        banner(g, api.t('clearTitle'), Math.min(1, S.t / 0.18), 612, C_CYAN, 30, 'rgba(77,245,208,0.9)');
+      } else if (S.phase === 'losePending') {
+        banner(g, api.t('loseTitle'), Math.min(1, S.t / 0.18), 612, C_RED, 30, 'rgba(255,85,102,0.9)');
+      }
+    }
+    drawButtons(g, api, tt, playing);
+  }
+
+  function slices(c, dpr, y0, y1, sliceH, maxDx, amt, seed) {
+    var rr = lcg((((S.frame || 0) * 2654435761) ^ (Math.floor(seed * 1000) * 40503)) >>> 0);
+    for (var y = y0; y < y1; y += sliceH) {
+      var hh = Math.min(sliceH, y1 - y);
+      var dx = (rr() * 2 - 1) * maxDx * amt;
+      var hot = rr();
+      if (hot < 0.35) dx = 0;
+      if (Math.abs(dx) < 0.9) continue;
+      var sy = Math.round(y * dpr), sh = Math.round(hh * dpr);
+      if (sy < 0 || sy + sh > buf.height) continue;
+      c.drawImage(buf, 0, sy, buf.width, sh, dx, y, W, hh);
+      if (hot > 0.9) { c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(dx, y, W, 1); }
+    }
+  }
+
+  function noise(c, tt, gl, bandY, bandH) {
+    var rr = lcg((((S.frame || 0) * 1103515245 + 12345) >>> 0));
+    var n = 22 + Math.round(gl * 200), i;
+    for (i = 0; i < n; i++) {
+      var x = Math.floor(rr() * W), y = Math.floor(rr() * H), w = 1 + Math.floor(rr() * 3), h = 1 + Math.floor(rr() * 2);
+      var a = 0.04 + rr() * (0.1 + gl * 0.28), t = rr();
+      c.fillStyle = t < 0.2 ? 'rgba(120,240,255,' + a.toFixed(3) + ')' : (t < 0.3 ? 'rgba(255,120,220,' + a.toFixed(3) + ')' : 'rgba(255,255,255,' + a.toFixed(3) + ')');
+      c.fillRect(x, y, w, h);
+    }
+    if (bandH > 0) {
+      var by = Math.round(bandY + bandH);
+      for (var k = 0; k < 14; k++) {
+        var yy = bandY + rr() * bandH;
+        if (yy < 0 || yy > H) continue;
+        c.fillStyle = 'rgba(230,245,255,' + (0.05 + rr() * 0.16).toFixed(3) + ')';
+        c.fillRect(rr() * W - 30, yy, 20 + rr() * 90, 1);
+      }
+      if (by > 0 && by < H) { c.fillStyle = 'rgba(180,220,255,0.07)'; c.fillRect(0, by - 2, W, 2); }
+    }
+    if (gl > 0.1) {
+      for (var j = 0; j < 4; j++) {
+        c.fillStyle = 'rgba(255,255,255,' + (0.05 + rr() * 0.14 * gl).toFixed(3) + ')';
+        c.fillRect(0, rr() * H, W, 1 + rr() * 2);
+      }
+    }
+  }
+
+  function composite(c, dpr, tt) {
+    c.drawImage(buf, 0, 0, buf.width, buf.height, 0, 0, W, H);
+    var gl = S.glitch > 0 ? Math.min(1, S.glitch / 0.4) : 0;
+    var bandY = Math.round(((tt * 44 + 170) % (H + 180)) - 90);
+    var bandH = Math.round(40 + gl * 56);
+    // faixa de tracking descendo devagar
+    if (bandY + bandH > 0 && bandY < H) {
+      var by0 = Math.max(0, bandY), by1 = Math.min(H, bandY + bandH);
+      slices(c, dpr, by0, by1, 4, 6 + gl * 10, 1, 1);
+    }
+    // glitch forte (erro / revelação) — deslocamento curto para não virar sopa ilegível
+    if (gl > 0.04) slices(c, dpr, 0, H, 16, 3 + gl * 12, gl, tt + 3.7);
+    noise(c, tt, gl, bandY, bandH);
+    // scanlines
+    c.save(); c.fillStyle = scanlines(c); c.fillRect(0, 0, W, H); c.restore();
+    // vinheta
+    c.fillStyle = radial(c, 240, 390, 200, 520, [[0, 'rgba(0,0,0,0)'], [0.7, 'rgba(0,0,0,0.22)'], [1, 'rgba(0,0,0,0.62)']]);
+    c.fillRect(0, 0, W, H);
+    // reflexo de vidro
+    var gg = c.createLinearGradient(0, 0, 260, 320);
+    gg.addColorStop(0, 'rgba(255,255,255,0.055)'); gg.addColorStop(0.5, 'rgba(255,255,255,0.012)'); gg.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = gg; c.fillRect(0, 0, W, H);
+  }
+
+  function draw(c, api) {
+    API = api;
+    if (!S) reset(api);
+    var dpr = ensureBuf(c);
+    var g = bc;
+    S.frame = (S.frame || 0) + 1;
+    var tt = S.time;
+    var title = api.state === 'title';
+    var playing = api.state === 'playing';
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, W, H);
+
+    drawBack(g, tt);
+    drawOsd(g, api, tt);
+    if (title) {
+      drawAttract(g, api, tt);
+    } else {
+      drawHud(g, api, tt);
+      drawPlay(g, api, tt, playing);
+    }
+    composite(c, dpr, tt);
+  }
+
+  // ---------- QA ----------
+
+  function describe() {
+    if (!S) return null;
+    var tape = S.tape || [];
+    return {
+      lvl: S.lvl, rounds: S.rounds, masks: S.masks, kinds: S.kinds,
+      rTime: +S.rTime.toFixed(2), maskT: +S.maskT.toFixed(2), maskFrac: +(S.maskT / S.rTime).toFixed(3),
+      rushT: +S.rushT.toFixed(2), pMin: +S.pMin.toFixed(3), lives: LIVES, windowMax: W_MAX,
+      types: tape.map(function (r) { return r.type; }),
+      sig: tape.map(function (r) { return r.type.charAt(0) + r.v + '>' + r.next + '[' + r.cb + ',' + r.ca + ']'; }).join(',')
+    };
+  }
+
+  if (typeof window !== 'undefined') {
+    window.__qa = { describe: describe };
+    window.__fita = {
+      snap: function () {
+        if (!S) return null;
+        var cur = S.cur, up = (!cur && S.tape && S.ri < S.tape.length) ? S.tape[S.ri] : null, sh = cur || up;
+        return {
+          state: API ? API.state : '', phase: S.phase, t: +S.t.toFixed(3), score: S.score, lives: S.lives,
+          combo: S.combo, hits: S.hits, misses: S.misses, lvl: S.lvl, ri: S.ri, rounds: S.rounds, rTime: S.rTime,
+          roundT: S.roundT, maskLeft: +S.maskLeft.toFixed(3), maskT: S.maskT, rushT: S.rushT, pMin: S.pMin,
+          v: sh ? sh.v : 0, cb: sh ? sh.cb : 0, ca: sh ? sh.ca : 0, type: sh ? sh.type : '', next: cur ? cur.next : 0,
+          choice: S.choice, ok: S.ok, timeout: S.timeout, coarse: S.coarse, lang: API ? API.lang : '',
+          tapeLen: S.tape ? S.tape.length : 0, kinds: S.kinds, masks: S.masks, glitch: S.glitch, frame: S.frame, time: S.time
+        };
+      },
+      answer: function (side) { resolve(side); },
+      btn: BTN, card: CARD, strip: STRIP
+    };
+  }
+
+  return {
+    id: 'fita', title: META['pt-BR'].title, tagline: META['pt-BR'].tagline, howto: META['pt-BR'].howto,
+    accent: '#3df5c8', bg: '#05060a', scoreLabel: META['pt-BR'].scoreLabel,
+    winEmoji: '📼', loseEmoji: '📺', outroDelay: 0.55,
+    i18n: META, endless: true,
+    reset: reset, buildLevel: buildLevel, update: update, draw: draw
+  };
+})();
+
+</script>
+<script>Micro.boot(GAME);</script>
+<script>
+/* manifest do PWA só no site (http/https), nunca em file:// nem no app Capacitor */
+if (/^https?:$/.test(location.protocol)) {
+  var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = '../manifest.webmanifest'; document.head.appendChild(ml);
+}
+</script>
+</body>
+</html>
