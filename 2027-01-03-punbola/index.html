@@ -956,7 +956,7 @@ var GAME = (function () {
   var LEFT = 12, RIGHT = 468, CEIL = 76, DANGER_Y = 632;
   var COL0 = 16, COLW = 56, ROW0 = 100, ROWH = 38, BR_W = 52, BR_H = 34;
   var PIVOT_X = 240, PIVOT_Y = 716, HERO_Y = 712, PED_Y = 742;
-  var BALL_R = 7, BALL_SPEED = 640, CAP = 40, MAX_ANGLE = 78 * D2R;
+  var BALL_R = 7, BALL_SPEED = 590, CAP = 40, MAX_ANGLE = 78 * D2R;
   var START_BALLS = [3,6,8,11];
   var CORE_C = 3, CORE_X = 184, CORE_TOP_R = 2, CORE_W = 108, CORE_H = 72, CORE_HP = 80;
   var RAYS = [26, 41, 56, 71], RING_BALLS = 8;
@@ -1023,7 +1023,7 @@ var GAME = (function () {
     title: 'PunBola',
     tagline: 'Apunta, suelta la ráfaga y llena tu anillo de bolas hasta derribar al Golem de Cristal.',
     howto: ['👆 Arrastra para apuntar y suelta para disparar tu anillo de bolas.', '🧱 Rompe todos los ladrillos antes de que la formación cruce la línea roja.', '🃏 Elige 1 de 3 mejoras en cada piso y vence al Golem de Cristal en el piso 4.'],
-    howtoFine: ['🖱️ Haz clic y arrastra con el ratón para apuntar y suelta para disparar.', '🧱 Rompe todos los ladrillos antes de que la formación cruce la línea roja.', '🃏 Elige 1 de 3 mejoras en cada piso y vence al Golem de Cristal en el piso 4.'],
+    howtoFine: ['🖱️ Haz clic y arrastra con el ratón para apuntar y suelta para disparar tu anillo de bolas.', '🧱 Rompe todos los ladrillos antes de que la formación cruce la línea roja.', '🃏 Elige 1 de 3 mejoras en cada piso y vence al Golem de Cristal en el piso 4.'],
     scoreLabel: 'puntos', winTitle: '¡GOLEM DESTRUIDO!', loseTitle: '¡LA FORMACIÓN CRUZÓ LA LÍNEA!', winEmoji: '🏆', loseEmoji: '💀',
     winMsg: '¡Jefe derrotado con {balls} bolas en el anillo! (+{bonus} de bonus)',
     loseMsg: 'Caíste en el Piso {floor}/4 — ¡apunta a las esquinas para rebotar más!',
@@ -1068,7 +1068,7 @@ var GAME = (function () {
 
   // ---- formações (SPEC §4): linhas do topo (FORM_START) para baixo; 8 colunas ----
   var FORMS = [
-    { rows: ['22111122', '23222232', '23322332', '22C..C22'] },
+    { rows: ['22111122', '23222232', '12211221', '11C..C11'] },
     { rows: ['44....44', '4.4444.4', '4.5665.4', '4C4444C4', '44444444', '..5555..'] },
     { rows: ['4.4..4.4', '44.55.44', '45688654', '44588544', '4C4664C4', '44455444', '5.5555.5'] },
     { rows: ['.5....5.', '.4.BB.4.', '44.BB.44', '45577554', '4C4554C4', '44444444', '5.5555.5'] }
