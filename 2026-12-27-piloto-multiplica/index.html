@@ -1526,7 +1526,7 @@ var Micro = (function () {
     if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
     var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
     var day = GAME.day || window.__DAY__ || 0;
-    var eyebrow = GAME.eyebrow || (day > 0 ? tr('dayOf', { n: day }) : '');
+    var eyebrow = lookup('eyebrow') || (day > 0 ? tr('dayOf', { n: day }) : '');
     var bestHtml = isEndless
       ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
       : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
@@ -1613,8 +1613,6 @@ var Micro = (function () {
       prepLevel(1);
       if (typeof GAME.reset === 'function') GAME.reset(api);
       if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, 1, lvlRng);
-      var rec0 = acctRecord({ level: 1, score: 0 });
-      if (rec0 && rec0.level > lvlBest) lvlBest = rec0.level;
       if (api.endless) api.endless.best = lvlBest;
     } else if (typeof GAME.reset === 'function') GAME.reset(api);
     syncPauseBtn();
@@ -1653,9 +1651,11 @@ var Micro = (function () {
       // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
       var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
       if (rec && rec.level > lvlBest) lvlBest = rec.level;
-      var newLvlRec = lvl > lvlBestStart;
+      // recorde de andar só vale se subiu além do recorde anterior (ou além do Andar 1) e se ao menos limpou um andar;
+      // e nada com 0 pts celebra (morrer no Andar 1 ou 2 zerado não é "NOVO RECORDE")
+      var newLvlRec = lvl > Math.max(lvlBestStart, 1) && levelsCleared > 0;
       var newPtsRec = score > scoreBestStart && score > 0;
-      newBest = newLvlRec || newPtsRec;
+      newBest = (newLvlRec || newPtsRec) && score > 0;
       if (score > best) { best = score; api.best = best; }
       storeSet('caio365.' + slug() + '.best', best);
       if (api.endless) api.endless.best = lvlBest;
@@ -1825,6 +1825,73 @@ var Micro = (function () {
 /* MULTIPLICA — piloto dos 365 Jogos (estilo Mob Control), modo endless.
    Arraste a tropa pelos portais (×, +, −, ÷) e derrube a torre de cada andar.
    Cada andar é gerado pela seed da partida: mais fileiras, contas maiores, torre mais forte, menos tempo. */
+/* Textos de interface em PT/EN/ES: o motor aplica GAME.i18n (lookup/t) e troca ?lang=. */
+const META = {
+  'pt-BR': {
+    title: 'Multiplica',
+    tagline: 'Guie sua tropa pelos portais, multiplique os soldados e derrube a torre. Os andares não têm fim.',
+    howto: [
+      '👆 Arraste o dedo (ou o mouse) para o lado, ou use ← →',
+      '✖️ Passe pelo portal da esquerda ou da direita — cada um faz uma conta com sua tropa',
+      '🏰 Derrube a torre para avançar de andar: cada um vem maior e mais difícil'
+    ],
+    eyebrow: 'Piloto · Dia 0 de 365',
+    scoreLabel: 'tropas',
+    winTitle: 'Torre destruída!',
+    loseTitle: 'Fim de linha',
+    winMsg: 'Torre derrubada!',
+    loseMsgTroops: 'Sua tropa acabou antes de chegar à torre. Da próxima vez, fuja dos portais vermelhos!',
+    loseMsgBoss: 'A torre dizimou sua tropa. Junte mais soldados nos portais e tente de novo!',
+    loseMsgTime: 'A torre resistiu ao ataque. Junte mais soldados nos portais e tente de novo!',
+    max: 'MÁXIMO!',
+    hudPath: 'ANDAR {n} · CAMINHO ATÉ A TORRE',
+    hudBoss: 'ANDAR {n} · TORRE {s}s',
+    troops: 'TROPAS'
+  },
+  en: {
+    title: 'Multiplica',
+    tagline: 'Guide your troop through the gates, multiply your soldiers and take down the tower. The levels never end.',
+    howto: [
+      '👆 Drag your finger (or mouse) sideways, or use ← →',
+      '✖️ Pass through the left or right gate — each one does a math op with your troop',
+      '🏰 Take down the tower to advance a level: each one gets bigger and harder'
+    ],
+    eyebrow: 'Pilot · Day 0 of 365',
+    scoreLabel: 'troops',
+    winTitle: 'Tower destroyed!',
+    loseTitle: 'End of the line',
+    winMsg: 'Tower down!',
+    loseMsgTroops: 'Your troop ran out before reaching the tower. Next time, dodge the red gates!',
+    loseMsgBoss: 'The tower wiped out your troop. Gather more soldiers at the gates and try again!',
+    loseMsgTime: 'The tower withstood the attack. Gather more soldiers at the gates and try again!',
+    max: 'MAX!',
+    hudPath: 'LEVEL {n} · PATH TO THE TOWER',
+    hudBoss: 'LEVEL {n} · TOWER {s}s',
+    troops: 'TROOPS'
+  },
+  es: {
+    title: 'Multiplica',
+    tagline: 'Guía tu tropa por los portales, multiplica los soldados y derriba la torre. Los niveles no tienen fin.',
+    howto: [
+      '👆 Arrastra el dedo (o el ratón) hacia los lados, o usa ← →',
+      '✖️ Pasa por el portal de la izquierda o de la derecha — cada uno hace una cuenta con tu tropa',
+      '🏰 Derriba la torre para avanzar de nivel: cada uno viene más grande y más difícil'
+    ],
+    eyebrow: 'Piloto · Día 0 de 365',
+    scoreLabel: 'tropas',
+    winTitle: '¡Torre destruida!',
+    loseTitle: 'Fin de la línea',
+    winMsg: '¡Torre derribada!',
+    loseMsgTroops: 'Tu tropa se acabó antes de llegar a la torre. ¡La próxima vez, esquiva los portales rojos!',
+    loseMsgBoss: 'La torre diezmó tu tropa. ¡Junta más soldados en los portales e inténtalo de nuevo!',
+    loseMsgTime: 'La torre resistió el ataque. ¡Junta más soldados en los portales e inténtalo de nuevo!',
+    max: '¡MÁXIMO!',
+    hudPath: 'NIVEL {n} · CAMINO A LA TORRE',
+    hudBoss: 'NIVEL {n} · TORRE {s}s',
+    troops: 'TROPAS'
+  }
+};
+
 const GAME = {
   id: 'multiplica',
   endless: true,
@@ -1836,9 +1903,10 @@ const GAME = {
     '✖️ Passe pelo portal da esquerda ou da direita — cada um faz uma conta com sua tropa',
     '🏰 Derrube a torre para avançar de andar: cada um vem maior e mais difícil'
   ],
+  i18n: META,
   accent: '#ffb347',
   bg: '#080b1c',
-  eyebrow: 'Piloto · 365 Jogos',
+  eyebrow: 'Piloto · Dia 0 de 365',
   day: 0,
   scoreLabel: 'tropas',
   winTitle: 'Torre destruída!',
@@ -2020,7 +2088,7 @@ function applyOp(op, gate, side) {
   }
   if (n >= S.cap && before < S.cap) {
     S.maxFlash = 1;
-    api.fx.float(S.cx, CY - 110, 'MÁXIMO!', { color: '#ffd166', size: 28, life: 0.9, vy: -60 });
+    api.fx.float(S.cx, CY - 110, api.t('max'), { color: '#ffd166', size: 28, life: 0.9, vy: -60 });
   }
   setCount(n, api);
   // pontos por portal atravessado (cresce com o andar)
@@ -2068,7 +2136,7 @@ function update(dt, api) {
         const side = S.cx < W / 2 ? 'l' : 'r';
         const op = side === 'l' ? g.l : g.r;
         const n = applyOp(op, g, side);
-        if (n <= 0) { blowUp(api, 'Sua tropa acabou antes de chegar à torre. Da próxima vez, fuja dos portais vermelhos!'); return; }
+        if (n <= 0) { blowUp(api, api.t('loseMsgTroops')); return; }
       }
     }
     if (S.done >= S.total) {
@@ -2116,7 +2184,7 @@ function update(dt, api) {
         api.fx.float(S.cx, CY - Rc - 16, '−30%', { color: '#ff6b81', size: 30, life: 0.8, vy: -80 });
         api.sfx.hit();
         setCount(n, api);
-        if (n <= 0) { blowUp(api, 'A torre dizimou sua tropa. Junte mais soldados nos portais e tente de novo!'); return; }
+        if (n <= 0) { blowUp(api, api.t('loseMsgBoss')); return; }
       } else {
         api.fx.burst(o.x, CY + 6, { count: 12, colors: ['#ff8f6b', '#ffd166'], speed: 180, life: 0.4, gravity: 300, size: 4 });
         api.sfx.noise(0.12, { vol: 0.08, filter: 900 });
@@ -2162,14 +2230,14 @@ function update(dt, api) {
     api.fx.flash('#ffffff', 0.6);
     api.sfx.hit();
     api.addScore(50 * S.level + Math.round(S.count * 0.5));
-    api.win('Torre derrubada!');
+    api.win(api.t('winMsg'));
     return;
   }
   // tempo esgotado?
   if (b.t >= S.bossTime) {
     api.fx.shake(10);
     api.fx.flash('#ff2d55', 0.25);
-    api.lose('A torre resistiu ao ataque. Junte mais soldados nos portais e tente de novo!');
+    api.lose(api.t('loseMsgTime'));
     return;
   }
 }
@@ -2383,7 +2451,7 @@ function drawHud(c, api) {
       rr(c, bx, by, Math.max(bh, bw * p), bh, 7); c.fill();
     }
     c.font = '800 12px ui-rounded, system-ui, sans-serif';
-    const lbl1 = 'ANDAR ' + S.level + ' · CAMINHO ATÉ A TORRE';
+    const lbl1 = api.t('hudPath', { n: S.level });
     const w1 = c.measureText(lbl1).width + 18;
     c.fillStyle = 'rgba(6,9,24,0.78)';
     rr(c, W / 2 - w1 / 2, by - 20, w1, 18, 9); c.fill();
@@ -2397,7 +2465,7 @@ function drawHud(c, api) {
     rr(c, bx, by, Math.max(bh, bw * p), bh, 7); c.fill();
     c.font = '800 12px ui-rounded, system-ui, sans-serif';
     const left = Math.max(0, S.bossTime - S.boss.t).toFixed(1);
-    const lbl2 = 'ANDAR ' + S.level + ' · TORRE ' + left + 's';
+    const lbl2 = api.t('hudBoss', { n: S.level, s: left });
     const w2 = c.measureText(lbl2).width + 18;
     c.fillStyle = 'rgba(6,9,24,0.78)';
     rr(c, W / 2 - w2 / 2, by - 20, w2, 18, 9); c.fill();
@@ -2429,7 +2497,7 @@ function drawHud(c, api) {
   c.fillText(txt, 2, -3);
   c.font = '800 11px ui-rounded, system-ui, sans-serif';
   c.fillStyle = 'rgba(255,179,71,0.9)';
-  c.fillText('TROPAS', 2, 17);
+  c.fillText(api.t('troops'), 2, 17);
   c.restore();
 }
 

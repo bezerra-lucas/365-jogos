@@ -1526,7 +1526,7 @@ var Micro = (function () {
     if (typeof howtoRaw === 'string') howtoRaw = [howtoRaw];
     var howto = (howtoRaw || []).map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('');
     var day = GAME.day || window.__DAY__ || 0;
-    var eyebrow = GAME.eyebrow || (day > 0 ? tr('dayOf', { n: day }) : '');
+    var eyebrow = lookup('eyebrow') || (day > 0 ? tr('dayOf', { n: day }) : '');
     var bestHtml = isEndless
       ? (lvlBest > 0 ? '<b>' + esc(tr('lvlBest', { n: lvlBest })) + '</b>' + (best > 0 ? ' · <b>' + best + '</b> ' + esc(tr('scoreLabel')) : '') : esc(tr('lvlNone')))
       : (best > 0 ? esc(tr('best')) + ' <b>' + best + '</b>' : esc(tr('noBest')));
@@ -1613,8 +1613,6 @@ var Micro = (function () {
       prepLevel(1);
       if (typeof GAME.reset === 'function') GAME.reset(api);
       if (typeof GAME.buildLevel === 'function') GAME.buildLevel(api, 1, lvlRng);
-      var rec0 = acctRecord({ level: 1, score: 0 });
-      if (rec0 && rec0.level > lvlBest) lvlBest = rec0.level;
       if (api.endless) api.endless.best = lvlBest;
     } else if (typeof GAME.reset === 'function') GAME.reset(api);
     syncPauseBtn();
@@ -1653,9 +1651,11 @@ var Micro = (function () {
       // registra na Conta 365: andar alcançado, recorde de pontos, partida concluída, andares limpos e pontos totais
       var rec = acctRecord({ level: lvl, score: score, run: 1, levels: levelsCleared, points: score });
       if (rec && rec.level > lvlBest) lvlBest = rec.level;
-      var newLvlRec = lvl > lvlBestStart;
+      // recorde de andar só vale se subiu além do recorde anterior (ou além do Andar 1) e se ao menos limpou um andar;
+      // e nada com 0 pts celebra (morrer no Andar 1 ou 2 zerado não é "NOVO RECORDE")
+      var newLvlRec = lvl > Math.max(lvlBestStart, 1) && levelsCleared > 0;
       var newPtsRec = score > scoreBestStart && score > 0;
-      newBest = newLvlRec || newPtsRec;
+      newBest = (newLvlRec || newPtsRec) && score > 0;
       if (score > best) { best = score; api.best = best; }
       storeSet('caio365.' + slug() + '.best', best);
       if (api.endless) api.endless.best = lvlBest;
