@@ -50,6 +50,8 @@ body {
   #stage { border-radius: 30px; outline: 1px solid rgba(255,255,255,.09); }
 }
 #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* pós-processamento (PostFX): canvas WebGL por cima do 2D; não intercepta toque; oculto quando off */
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; touch-action: none; }
 /* botões do motor: alvo de toque 44x44 na faixa superior (top 10 + 44 = 54; o jogo reserva api.safeTop = 58) */
 #snd {
   position: absolute; top: 10px; right: 10px; z-index: 30; width: 44px; height: 44px; border-radius: 50%;
@@ -158,6 +160,424 @@ body {
 <script>window.__SLUG__ = "lab-02-mira";</script>
 <script>window.__ASSETS__ = {};</script>
 <script>
+/* ============================================================
+   365 Jogos — PostFX (pipeline de pós-processamento AAA)
+   WebGL1 opcional por cima do canvas 2D de qualquer jogo do site.
+   Sem WebGL (ou com --disable-gpu, ou ?fx=off) → off silencioso, o jogo
+   segue idêntico no canvas 2D.
+   Cadeia: bright-pass com soft knee → bloom piramidal (1/4 e 1/8, blur
+   gaussiano separável) → passe final com motion blur temporal, aberração
+   cromática radial, tone mapping ACES filmico, grade (saturação, contraste,
+   split-tone), vinheta e grão de filme.
+   Modos: 'full' | 'lite' (só passe final) | 'off'.
+   URL: ?fx=off|full|lite|auto (auto = padrão; degrada sozinho se o aparelho
+   não acompanhar). API: PostFX.attach(canvas), PostFX.resize(w,h),
+   PostFX.present(srcCanvas, rawMs), PostFX.set(mode), PostFX.mode,
+   PostFX.stats(), PostFX.params.
+   ============================================================ */
+var PostFX = (function () {
+  'use strict';
+
+  var P = {
+    thr: 0.60, knee: 0.28, thrHi: 0.93, kneeHi: 0.05, bloom: 0.52, bloomHi: 0.30,
+    spreadQ: 1.0, spreadE: 1.2, spreadQ2: 1.7,
+    exposure: 0.88, exposureHi: 0.95, sat: 1.10, satHi: 1.16, toneHi: 0.35, contrast: 1.05, vignette: 0.30, vignetteHi: 0.18, grain: 0.024,
+    ca: 0.004, motion: 0.42, cold: 0.008, warm: 0.012, adaptLo: 0.42, adaptHi: 0.70
+  };
+
+  var VS = [
+    'attribute vec2 aPos;',
+    'varying vec2 vUv;',
+    'void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }'
+  ].join('\n');
+
+  var HEAD = ['precision mediump float;', 'varying vec2 vUv;', 'uniform sampler2D uTex;'].join('\n');
+
+  // luminância média do quadro (16x16 amostras → textura 1x1): adapta bloom e exposição a cenas claras
+  var FS_AVG = HEAD + [
+    'void main() {',
+    '  float s = 0.0;',
+    '  for (int y = 0; y < 16; y++) {',
+    '    for (int x = 0; x < 16; x++) {',
+    '      vec3 c = texture2D(uTex, (vec2(float(x), float(y)) + 0.5) / 16.0).rgb;',
+    '      s += dot(c, vec3(0.2126, 0.7152, 0.0722));',
+    '    }',
+    '  }',
+    '  s = s / 256.0;',
+    '  gl_FragColor = vec4(s, s, s, 1.0);',
+    '}'
+  ].join('\n');
+
+  // bright-pass: média 4-tap (downsample) + soft knee na luminância; limiar sobe em cenas claras
+  var FS_BRIGHT = HEAD + [
+    'uniform vec2 uTexel; uniform float uThr; uniform float uKnee; uniform float uThrHi; uniform float uKneeHi; uniform float uAdaptLo; uniform float uAdaptHi;',
+    'uniform sampler2D uAvg;',
+    'void main() {',
+    '  vec3 c = texture2D(uTex, vUv + uTexel * vec2(-1.0, -1.0)).rgb;',
+    '  c += texture2D(uTex, vUv + uTexel * vec2(1.0, -1.0)).rgb;',
+    '  c += texture2D(uTex, vUv + uTexel * vec2(-1.0, 1.0)).rgb;',
+    '  c += texture2D(uTex, vUv + uTexel * vec2(1.0, 1.0)).rgb;',
+    '  c *= 0.25;',
+    '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+    '  float ad = smoothstep(uAdaptLo, uAdaptHi, texture2D(uAvg, vec2(0.5)).r);',
+    '  float thr = mix(uThr, uThrHi, ad);',
+    '  float knee = mix(uKnee, uKneeHi, ad);',
+    '  float w = smoothstep(thr, thr + knee, l);',
+    '  gl_FragColor = vec4(c * w, 1.0);',
+    '}'
+  ].join('\n');
+
+  // blur gaussiano separável (5 taps com peso linear = 9 efetivos)
+  var FS_BLUR = HEAD + [
+    'uniform vec2 uDir;',
+    'void main() {',
+    '  vec3 c = texture2D(uTex, vUv).rgb * 0.227027;',
+    '  c += (texture2D(uTex, vUv + uDir * 1.3846153846).rgb + texture2D(uTex, vUv - uDir * 1.3846153846).rgb) * 0.3162162162;',
+    '  c += (texture2D(uTex, vUv + uDir * 3.2307692308).rgb + texture2D(uTex, vUv - uDir * 3.2307692308).rgb) * 0.0702702703;',
+    '  gl_FragColor = vec4(c, 1.0);',
+    '}'
+  ].join('\n');
+
+  var FS_FINAL = [
+    'precision mediump float;',
+    'varying vec2 vUv;',
+    'uniform sampler2D uScene; uniform sampler2D uPrev; uniform sampler2D uBloomA; uniform sampler2D uBloomB; uniform sampler2D uAvg;',
+    'uniform float uTime, uExposure, uExposureHi, uBloom, uBloomHi, uMotion, uCA, uVig, uVigHi, uGrain, uSat, uSatHi, uToneHi, uContrast, uLite, uAdaptLo, uAdaptHi;',
+    'uniform vec3 uCold, uWarm;',
+    'float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
+    'vec3 srgb2lin(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }',
+    'vec3 lin2srgb(vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)); }',
+    'vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }',
+    'void main() {',
+    '  vec2 uv = vUv;',
+    '  vec2 d = uv - 0.5;',
+    '  float r2 = dot(d, d);',
+    '  vec2 off = d * smoothstep(0.34, 0.60, r2) * uCA * 1.2;',
+    '  vec3 cur;',
+    '  cur.r = texture2D(uScene, uv + off).r;',
+    '  cur.g = texture2D(uScene, uv).g;',
+    '  cur.b = texture2D(uScene, uv - off).b;',
+    '  vec3 prv = texture2D(uPrev, uv).rgb;',
+    '  float dlt = length(cur - prv);',
+    '  float mk = uMotion * smoothstep(0.035, 0.28, dlt);',
+    '  vec3 col = mix(cur, prv, mk);',
+    '  float ad = smoothstep(uAdaptLo, uAdaptHi, texture2D(uAvg, vec2(0.5)).r);',
+    '  if (uLite < 0.5) {',
+    '    vec3 bl = texture2D(uBloomA, uv).rgb * 0.62 + texture2D(uBloomB, uv).rgb * 0.38;',
+    '    col += bl * mix(uBloom, uBloomHi, ad);',
+    '  }',
+    '  vec3 x = srgb2lin(col) * mix(uExposure, uExposureHi, ad);',
+    '  vec3 lin = mix(clamp(x, 0.0, 1.0), aces(x), mix(1.0, uToneHi, ad));',
+    '  vec3 c = lin2srgb(lin);',
+    '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+    '  c = mix(vec3(l), c, mix(uSat, uSatHi, ad));',
+    '  c = (c - 0.5) * uContrast + 0.5;',
+    '  c += uCold * (1.0 - smoothstep(0.0, 0.45, l));',
+    '  c += uWarm * smoothstep(0.6, 1.0, l);',
+    '  float v = smoothstep(1.05, 0.32, sqrt(r2) * 1.45);',
+    '  c *= mix(1.0, v, mix(uVig, uVigHi, ad));',
+    '  float g = hash(uv * vec2(1920.0, 1080.0) + fract(uTime * 61.7) * 97.0) - 0.5;',
+    '  c += g * uGrain * (0.35 + 0.65 * smoothstep(0.0, 0.6, l));',
+    '  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);',
+    '}'
+  ].join('\n');
+
+  var attached = false, src = null, fx = null, gl = null;
+  var want = 'auto', mode = 'off';
+  var progs = null, vbuf = null;
+  var W = 0, H = 0;
+  var scene = [null, null], curIdx = 0, prevIdx = -1;
+  var qA = null, qB = null, eA = null, eB = null, avgT = null;
+  var frameCount = 0, startT = 0;
+  var probeN = 0, probeSum = 0, degraded = '';
+  var lastAvg = 0;
+  var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+  function log() { try { console.log.apply(console, ['[PostFX]'].concat([].slice.call(arguments))); } catch (e) {} }
+
+  function compile(type, srcStr) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, srcStr);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      var msg = gl.getShaderInfoLog(s);
+      gl.deleteShader(s);
+      throw new Error('shader: ' + msg);
+    }
+    return s;
+  }
+
+  function program(fsSrc) {
+    var vs = compile(gl.VERTEX_SHADER, VS);
+    var fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+    var p = gl.createProgram();
+    gl.attachShader(p, vs); gl.attachShader(p, fs);
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.linkProgram(p);
+    gl.deleteShader(vs); gl.deleteShader(fs);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
+    var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS), i;
+    for (i = 0; i < n; i++) {
+      var info = gl.getActiveUniform(p, i);
+      if (info) u[info.name] = gl.getUniformLocation(p, info.name);
+    }
+    return { p: p, u: u };
+  }
+
+  function makeTex(w, h) {
+    var t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    return t;
+  }
+
+  function makeTarget(w, h) {
+    var tex = makeTex(w, h), fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!ok) throw new Error('framebuffer incomplete');
+    return { tex: tex, fbo: fbo, w: w, h: h };
+  }
+
+  function dropTarget(t) {
+    if (!t) return;
+    try { gl.deleteFramebuffer(t.fbo); gl.deleteTexture(t.tex); } catch (e) {}
+  }
+
+  function alloc(w, h) {
+    var i;
+    for (i = 0; i < 2; i++) { if (scene[i]) try { gl.deleteTexture(scene[i]); } catch (e) {} scene[i] = null; }
+    dropTarget(qA); dropTarget(qB); dropTarget(eA); dropTarget(eB); dropTarget(avgT);
+    W = w | 0; H = h | 0;
+    scene[0] = makeTex(W, H); scene[1] = makeTex(W, H);
+    curIdx = 0; prevIdx = -1;
+    var qW = Math.max(1, (W + 3) >> 2), qH = Math.max(1, (H + 3) >> 2);
+    var eW = Math.max(1, (W + 7) >> 3), eH = Math.max(1, (H + 7) >> 3);
+    qA = makeTarget(qW, qH); qB = makeTarget(qW, qH);
+    eA = makeTarget(eW, eH); eB = makeTarget(eW, eH);
+    avgT = makeTarget(1, 1);
+    if (fx) { fx.width = W; fx.height = H; }
+  }
+
+  function bindTex(unit, tex) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+  }
+
+  function drawQuad() {
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function blurPass(from, to, dx, dy) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.fbo);
+    gl.viewport(0, 0, to.w, to.h);
+    gl.useProgram(progs.blur.p);
+    bindTex(0, from.tex);
+    gl.uniform1i(progs.blur.u.uTex, 0);
+    gl.uniform2f(progs.blur.u.uDir, dx, dy);
+    drawQuad();
+  }
+
+  function attach(canvas) {
+    if (attached) return true;
+    src = canvas || document.getElementById('c');
+    if (!src) return false;
+    var m = /[?&]fx=([a-z]+)/i.exec((typeof location !== 'undefined' && location.search) || '');
+    var q = m ? m[1].toLowerCase() : '';
+    want = (q === 'off' || q === 'full' || q === 'lite') ? q : 'auto';
+    fx = document.createElement('canvas');
+    fx.id = 'fx';
+    fx.setAttribute('aria-hidden', 'true');
+    if (src.parentNode) src.parentNode.insertBefore(fx, src.nextSibling);
+    var opts = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' };
+    try { gl = fx.getContext('webgl', opts) || fx.getContext('experimental-webgl', opts); } catch (e) { gl = null; }
+    if (!gl) { fx.style.display = 'none'; fx = null; return false; }
+    try {
+      progs = { avg: program(FS_AVG), bright: program(FS_BRIGHT), blur: program(FS_BLUR), final: program(FS_FINAL) };
+      vbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      attached = true;
+      alloc(src.width > 0 ? src.width : 960, src.height > 0 ? src.height : 1600);
+      setMode(want);
+      t0 = performance.now();
+      var dbg = /[?&]fxlog=1/.test(location.search || '');
+      if (dbg) log('ligado, modo ' + mode + ', ' + W + 'x' + H);
+      return true;
+    } catch (e) {
+      attached = false; gl = null; fx.style.display = 'none';
+      if (/[?&]fxlog=1/.test(location.search || '')) log('falhou: ' + (e && e.message));
+      return false;
+    }
+  }
+
+  function setMode(m) {
+    if (m === 'auto') { want = 'auto'; mode = 'full'; }
+    else if (m === 'full' || m === 'lite' || m === 'off') { want = m; mode = m; }
+    else return mode;
+    if (fx) fx.style.display = (mode === 'off') ? 'none' : 'block';
+    prevIdx = -1; probeN = 0; probeSum = 0;
+    return mode;
+  }
+
+  // troca de modo vinda do auto-degrade: mantém want='auto' para o probe seguir medindo (lite → off)
+  function degrade(m) {
+    mode = m;
+    if (fx) fx.style.display = (mode === 'off') ? 'none' : 'block';
+    prevIdx = -1; probeN = 0; probeSum = 0;
+  }
+
+  function resize(w, h) {
+    if (!attached) return;
+    w = w | 0; h = h | 0;
+    if (w < 2 || h < 2 || (w === W && h === H)) return;
+    try { alloc(w, h); } catch (e) { attached = false; if (fx) fx.style.display = 'none'; }
+  }
+
+  function present(canvas, rawMs) {
+    if (!attached || mode === 'off') return;
+    var sw = canvas.width, sh = canvas.height;
+    if (sw < 2 || sh < 2) return;
+    if (sw !== W || sh !== H) resize(sw, sh);
+    if (!attached) return;
+
+    // auto-degrade: mede o intervalo real entre quadros e cai para lite → off se o aparelho sofrer.
+    // Quadros muito lentos contam (limitados a 400 ms); só pausas de aba/retomada (>=1 s) ou relógio invertido ficam de fora.
+    if (want === 'auto' && rawMs > 0 && rawMs < 1000) {
+      probeN++; probeSum += (rawMs > 400 ? 400 : rawMs);
+      if (probeN >= 34) {
+        lastAvg = probeSum / probeN; probeN = 0; probeSum = 0;
+        if (mode === 'full' && lastAvg > 24) { degraded = 'full→lite (' + lastAvg.toFixed(1) + 'ms)'; degrade('lite'); }
+        else if (mode === 'lite' && lastAvg > 30) { degraded = 'lite→off (' + lastAvg.toFixed(1) + 'ms)'; degrade('off'); return; }
+      }
+    }
+
+    // 1) sobe o quadro do canvas 2D para a textura do quadro atual
+    var cur = scene[curIdx], prv = prevIdx >= 0 ? scene[prevIdx] : cur;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, cur);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+
+    var hasPrev = prevIdx >= 0;
+    frameCount++;
+    var time = (performance.now() - t0) / 1000;
+
+    // luminância média do quadro → 1x1 (adapta bloom/exposição a cenas claras)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, avgT.fbo);
+    gl.viewport(0, 0, 1, 1);
+    gl.useProgram(progs.avg.p);
+    bindTex(0, cur);
+    gl.uniform1i(progs.avg.u.uTex, 0);
+    drawQuad();
+
+    if (mode === 'full') {
+      // 2) bright-pass → 1/4
+      gl.bindFramebuffer(gl.FRAMEBUFFER, qA.fbo);
+      gl.viewport(0, 0, qA.w, qA.h);
+      gl.useProgram(progs.bright.p);
+      bindTex(0, cur);
+      gl.uniform1i(progs.bright.u.uTex, 0);
+      bindTex(1, avgT.tex);
+      gl.uniform1i(progs.bright.u.uAvg, 1);
+      gl.uniform2f(progs.bright.u.uTexel, 1 / W, 1 / H);
+      gl.uniform1f(progs.bright.u.uThr, P.thr);
+      gl.uniform1f(progs.bright.u.uKnee, P.knee);
+      gl.uniform1f(progs.bright.u.uThrHi, P.thrHi);
+      gl.uniform1f(progs.bright.u.uKneeHi, P.kneeHi);
+      gl.uniform1f(progs.bright.u.uAdaptLo, P.adaptLo);
+      gl.uniform1f(progs.bright.u.uAdaptHi, P.adaptHi);
+      drawQuad();
+      // 3) blur em 1/4 (duas passadas: a segunda mais larga)
+      blurPass(qA, qB, P.spreadQ / qA.w, 0);
+      blurPass(qB, qA, 0, P.spreadQ / qA.h);
+      blurPass(qA, qB, P.spreadQ2 / qA.w, 0);
+      blurPass(qB, qA, 0, P.spreadQ2 / qA.h);
+      // 4) downsample → 1/8 (halo largo)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, eA.fbo);
+      gl.viewport(0, 0, eA.w, eA.h);
+      gl.useProgram(progs.bright.p);
+      bindTex(0, qA.tex);
+      gl.uniform1i(progs.bright.u.uTex, 0);
+      bindTex(1, avgT.tex);
+      gl.uniform2f(progs.bright.u.uTexel, 1 / qA.w, 1 / qA.h);
+      gl.uniform1f(progs.bright.u.uThr, -1);
+      gl.uniform1f(progs.bright.u.uKnee, 0.001);
+      drawQuad();
+      blurPass(eA, eB, P.spreadE / eA.w, 0);
+      blurPass(eB, eA, 0, P.spreadE / eA.h);
+      blurPass(eA, eB, P.spreadE * 1.6 / eA.w, 0);
+      blurPass(eB, eA, 0, P.spreadE * 1.6 / eA.h);
+    }
+
+    // 5) passe final na tela
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    var f = progs.final;
+    gl.useProgram(f.p);
+    bindTex(0, cur);
+    bindTex(1, prv);
+    bindTex(2, mode === 'full' ? qA.tex : cur);
+    bindTex(3, mode === 'full' ? eA.tex : cur);
+    bindTex(4, avgT.tex);
+    gl.uniform1i(f.u.uScene, 0);
+    gl.uniform1i(f.u.uPrev, 1);
+    gl.uniform1i(f.u.uBloomA, 2);
+    gl.uniform1i(f.u.uBloomB, 3);
+    gl.uniform1i(f.u.uAvg, 4);
+    gl.uniform1f(f.u.uTime, time);
+    gl.uniform1f(f.u.uExposure, P.exposure);
+    gl.uniform1f(f.u.uExposureHi, P.exposureHi);
+    gl.uniform1f(f.u.uBloom, P.bloom);
+    gl.uniform1f(f.u.uBloomHi, P.bloomHi);
+    gl.uniform1f(f.u.uAdaptLo, P.adaptLo);
+    gl.uniform1f(f.u.uAdaptHi, P.adaptHi);
+    gl.uniform1f(f.u.uMotion, hasPrev ? P.motion : 0);
+    gl.uniform1f(f.u.uCA, P.ca);
+    gl.uniform1f(f.u.uVig, P.vignette);
+    gl.uniform1f(f.u.uVigHi, P.vignetteHi);
+    gl.uniform1f(f.u.uGrain, P.grain);
+    gl.uniform1f(f.u.uSat, P.sat);
+    gl.uniform1f(f.u.uSatHi, P.satHi);
+    gl.uniform1f(f.u.uToneHi, P.toneHi);
+    gl.uniform1f(f.u.uContrast, P.contrast);
+    gl.uniform1f(f.u.uLite, mode === 'full' ? 0 : 1);
+    gl.uniform3f(f.u.uCold, -P.cold, P.cold * 0.4, P.cold * 1.8);
+    gl.uniform3f(f.u.uWarm, P.warm, P.warm * 0.45, -P.warm * 0.9);
+    drawQuad();
+
+    // troca ping-pong: o quadro atual vira o "prev" do próximo
+    prevIdx = curIdx;
+    curIdx = 1 - curIdx;
+  }
+
+  function stats() {
+    return {
+      attached: attached, want: want, mode: mode, degraded: degraded,
+      w: W, h: H, frames: frameCount, avgMs: +lastAvg.toFixed(2),
+      renderer: gl ? (function () { try { var e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (x) { return ''; } })() : ''
+    };
+  }
+
+  return {
+    get attached() { return attached; },
+    get mode() { return mode; },
+    get want() { return want; },
+    params: P,
+    attach: attach, resize: resize, present: present, set: setMode, stats: stats
+  };
+})();
+
 /* 365 Jogos — núcleo da progressão endless + Conta 365.
    Sem dependências. Roda no navegador (global Endless / Acc) e no Node (module.exports) pros testes. */
 var Endless = (function () {
@@ -989,7 +1409,11 @@ var Micro = (function () {
     var wf = o.white || 0;
     function blit(src, wa) {
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
+      // Sprite HD (2x): quando o destino no aparelho é menor que o recorte (tela DPR < 2),
+      // o nearest comeria metade das linhas — aí reduz com filtro suave. Em DPR 2 é 1:1 e fica nítido.
+      var down = dw * dpr < sw - 0.01 || dh * dpr < sh - 0.01;
+      ctx.imageSmoothingEnabled = down;
+      if (down && 'imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
       if (o.a != null) ctx.globalAlpha *= o.a;
       if (wa != null) ctx.globalAlpha *= wa;
       ctx.translate(px, py);
@@ -1272,6 +1696,7 @@ var Micro = (function () {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
+    if (typeof PostFX !== 'undefined' && PostFX.attached) PostFX.resize(canvas.width, canvas.height);
   }
 
   function render() {
@@ -1297,8 +1722,9 @@ var Micro = (function () {
 
   function frame(now) {
     requestAnimationFrame(frame);
+    var rawMs = last ? (now - last) : 16.7;
     if (!last) last = now;
-    var dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    var dt = Math.min(0.05, Math.max(0, rawMs / 1000));
     last = now;
     frameNo++; api.frame = frameNo;
     beginFrame();
@@ -1310,6 +1736,7 @@ var Micro = (function () {
     if (state === 'paused' && bannerT > 0) bannerT = Math.max(0, bannerT - dt);
     if (state !== 'paused') updateFx(dt);
     render();
+    if (typeof PostFX !== 'undefined' && PostFX.attached) PostFX.present(canvas, rawMs);
     if ((state === 'won' || state === 'lost') && !overlayShown && performance.now() >= endAt) showEnd();
     clearEdges();
   }
@@ -1323,6 +1750,7 @@ var Micro = (function () {
     pauseBtn = document.getElementById('pause');
     ctx = canvas.getContext('2d');
     resize();
+    if (typeof PostFX !== 'undefined') PostFX.attach(canvas);
     api.id = GAME.id || 'jogo';
     api.slug = (typeof window !== 'undefined' && window.__SLUG__) || GAME.slug || api.id;   // pasta do jogo no site (chave da Conta 365 e do hub)
     Sfx.on = storeGet('caio365.sound', '1') !== '0';
@@ -1379,7 +1807,8 @@ var Micro = (function () {
       get endless() { return api.endless; },
       get banner() { return bannerT; },
       get bannerTitle() { return bannerTitle; },
-      get bannerSub() { return bannerSub; }
+      get bannerSub() { return bannerSub; },
+      get fx() { return (typeof PostFX !== 'undefined' && PostFX.attached) ? PostFX : null; }
     };
 
     try { if (typeof GAME.reset === 'function') GAME.reset(api); } catch (e) { console.error(e); }
