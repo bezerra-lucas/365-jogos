@@ -2243,7 +2243,7 @@ var GAME = (function () {
       tok: { x: HOME.x, y: HOME.y, r: 41 },
       dragOX: 0, dragOY: 0, wasHeld: false, tokSpin: 0,
       coarse: !!(api && api.pointer === 'coarse'),
-      sndN: 0, bonus: 0, timeUp: false
+      sndN: 0, bonus: 0, bonusWait: 0, bonusShown: false, timeUp: false
     };
   }
 
@@ -2263,7 +2263,7 @@ var GAME = (function () {
     S.size = P.size;
     S.tok.x = HOME.x; S.tok.y = HOME.y; S.tok.r = P.size * 0.41;
     S.wasHeld = false; S.tokSpin = 0; S.dragOX = 0; S.dragOY = 0;
-    S.bonus = 0; S.timeUp = false; S.sndN = 0;
+    S.bonus = 0; S.bonusWait = 0; S.bonusShown = false; S.timeUp = false; S.sndN = 0;
     if (API && typeof API.pointer === 'string') S.coarse = API.pointer === 'coarse';
     S.letters = genLayout(rng, P);
     if (api && api.fx) api.fx.clear();
@@ -2363,6 +2363,83 @@ var GAME = (function () {
     tok.x = clamp(tok.x, minX, maxX); tok.y = clamp(tok.y, minY, maxY);
   }
 
+  // ---------------------------------------------------------------- números flutuantes
+  // cada número é uma caixa de tinta (largura medida no ZeroSerif + altura de tinta real)
+  // que sobe e aparece com um "pop". Antes de nascer, a caixa procura um lugar livre no
+  // quadro contra as caixas que ainda estão na tela em qualquer instante da vida comum aos
+  // dois — assim uma cadeia inteira (e o bônus) não empilha números um em cima do outro.
+  var FL_ASC = 0.74, FL_DESC = 0.20, FL_PADX = 0.14, FL_PADY = 0.12;
+  function floatPx(f) { return S.size * (f.big ? 0.46 : 0.34); }
+  function floatW(f) {
+    var px = floatPx(f), w = px * (0.57 + 0.55 * (f.txt.length - 1));
+    if (f.sub) {
+      var em = 0;
+      for (var i = 0; i < f.sub.length; i++) { var ch = f.sub.charAt(i); em += (ch >= '0' && ch <= '9') || ch === '×' ? 0.50 : 0.74; }
+      w += px * (0.18 + 0.72 * em);
+    }
+    return w * 1.04;
+  }
+  function floatTop(f) { return BOARD.t + 10 + floatPx(f) * 1.35 * FL_ASC; }
+  function floatBase(f) { return BOARD.b - 10 - floatPx(f) * 1.35 * FL_DESC; }
+  function floatPop(f, u) { return 1 + (f.big ? 0.35 : 0.18) * Math.max(0, 1 - u * 6); }
+  function floatYAtY(f, y0, at) {
+    var u = clamp((at - f.born) / f.life, 0, 1);
+    return Math.max(floatTop(f), y0 - (1 - (1 - u) * (1 - u)) * S.size * 0.85);
+  }
+  function floatYAt(f, at) { return floatYAtY(f, f.y, at); }
+  // quanto a caixa candidata (x, y) invade as caixas já na tela ao longo da vida comum
+  // (0 = livre). Soma área × folga invadida em 5 instantes entre agora e o fim de uma delas.
+  function floatHits(x, y, f) {
+    var s = S.size, now = S.t, hits = 0;
+    var pxN = floatPx(f), wN = floatW(f) * 0.5;
+    for (var fi = 0; fi < S.floats.length; fi++) {
+      var o = S.floats[fi];
+      if (o === f) continue;
+      var a0 = Math.max(now + f.life * 0.05, o.born), a1 = Math.min(now + f.life, o.born + o.life);
+      if (a1 < a0) continue;
+      var pxO = floatPx(o), wO = floatW(o) * 0.5;
+      for (var k = 0; k <= 4; k++) {
+        var at = a0 + (a1 - a0) * k / 4;
+        var uO = (at - o.born) / o.life, uN = (at - now) / f.life;
+        if (uO > 0.80) continue; // já quase sumiu: não conta
+        var scO = floatPop(o, uO), scN = floatPop(f, uN);
+        var ovx = (wN * scN + wO * scO) + s * FL_PADX - Math.abs(x - o.x);
+        if (ovx <= 0) continue;
+        var yN = floatYAtY(f, y, at), yO = floatYAt(o, at);
+        var gap = Math.max((yO - pxO * scO * FL_ASC) - (yN + pxN * scN * FL_DESC), (yN - pxN * scN * FL_ASC) - (yO + pxO * scO * FL_DESC));
+        var ovy = s * FL_PADY - gap;
+        if (ovy > 0) hits += ovx * ovy;
+      }
+    }
+    return hits;
+  }
+  // candidatos em grade em volta do ponto preferido, do mais perto para o mais longe:
+  // o primeiro livre vence; se o quadro lotar, fica o de menor invasão
+  function placeFloat(f, prefX, prefY, step) {
+    var s = S.size;
+    f.born = S.t;
+    var hw = floatW(f) * 0.5 * floatPop(f, 0), top = floatTop(f), base = floatBase(f);
+    var xMin = BOARD.l + 8 + hw, xMax = BOARD.r - 8 - hw, freeX = xMax > xMin;
+    if (!freeX) { xMin = xMax = W / 2; }
+    var yy = clamp(prefY, top, base), xx = clamp(prefX, xMin, xMax);
+    var dx = (f.big ? 0.6 : 0.5) * s, nRows = Math.ceil((base - top) / step) + 1;
+    var list = [];
+    for (var ky = -nRows; ky <= nRows; ky++) {
+      for (var kx = -6; kx <= 6; kx++) {
+        var x = clamp(xx + kx * dx, xMin, xMax), y = clamp(yy + ky * step, top, base);
+        list.push({ x: x, y: y, c: Math.abs(y - yy) + Math.abs(x - xx) * 0.7 });
+      }
+    }
+    list.sort(function (a, b) { return a.c - b.c; });
+    var bx = xx, by = yy, best = Infinity;
+    for (var i = 0; i < list.length; i++) {
+      var h = floatHits(list[i].x, list[i].y, f);
+      if (h <= 0) { f.x = list[i].x; f.y = list[i].y; return; }
+      if (h < best) { best = h; bx = list[i].x; by = list[i].y; }
+    }
+    f.x = bx; f.y = by;
+  }
+
   function convert(l, depth, api) {
     if (!l.raw) return;
     l.raw = false; l.depth = depth; l.age = 0; l.convT = S.t;
@@ -2375,27 +2452,13 @@ var GAME = (function () {
     if (S.t - S.chainT < CHAIN_WIN) { if (depth > S.chainLive) S.chainLive = depth; }
     else S.chainLive = depth;
     S.chainT = S.t;
-    // número subindo (empilhado em degraus: uma cadeia converte vizinhos quase juntos e os
-    // números não podem se atropelar)
+    // número subindo, empurrado para o lugar livre mais próximo (cadeias convertem vizinhos
+    // quase juntos e os números não podem se atropelar nem empilhar no topo do quadro)
     var fxC = Math.max(58, Math.min(104, S.size * 0.78));
     var fx0 = clamp(l.x + ((S.converted % 3) - 1) * S.size * 0.16, fxC, W - fxC);
     var fy0 = clamp(l.y - S.size * 0.20, BOARD.t + 14, BOARD.b - 12);
     var fl = { x: fx0, y: fy0, txt: '+' + pts, sub: depth >= 2 ? '×' + depth : '', t: 0, life: depth >= 4 ? 1.0 : 0.8, big: depth >= 3 };
-    (function () {
-      var step = Math.max(20, S.size * 0.36), guard = 0;
-      for (; guard < 6; guard++) {
-        var hitY = null;
-        for (var fi = 0; fi < S.floats.length; fi++) {
-          var o = S.floats[fi], ou = o.t / o.life;
-          if (ou > 0.55) continue;
-          var oy = o.y - (1 - (1 - ou) * (1 - ou)) * S.size * 0.85;
-          if (Math.abs(o.x - fl.x) < S.size * 1.05 && Math.abs(oy - fl.y) < step * 0.9) { hitY = oy; break; }
-        }
-        if (hitY === null) break;
-        fl.y = hitY - step;
-      }
-      fl.y = Math.max(BOARD.t + 10, fl.y);
-    })();
+    placeFloat(fl, fx0, fy0, Math.max(18, S.size * 0.30));
     if (S.floats.length >= MAX_FLOATS) { if (fl.big) S.floats.shift(); else fl = null; }
     if (fl) S.floats.push(fl);
     // tinta espirrando + tremor
@@ -2464,7 +2527,10 @@ var GAME = (function () {
         if (S.bonus > 0) {
           S.score += S.bonus;
           api.addScore(S.bonus);
-          S.floats.push({ x: 240, y: HOME.y - S.size * 0.9, txt: '+' + S.bonus, sub: api.t ? api.t('bonus') : META['pt-BR'].bonus, t: 0, life: 1.4, big: true });
+          // o bônus entra depois de um compasso: os números da cadeia saem rápido de cena
+          // e ele fica sozinho no quadro, sem disputar espaço com eles
+          S.bonusWait = 0.18; S.bonusShown = false;
+          for (var fq = 0; fq < S.floats.length; fq++) S.floats[fq].life = Math.min(S.floats[fq].life, S.floats[fq].t + 0.12);
         }
         if (api.fx) api.fx.flash(PAPER, 0.5);
         if (api.sfx) {
@@ -2482,6 +2548,15 @@ var GAME = (function () {
     } else if (S.phase === 'wonPending') {
       animateLetters(dt);
       S.pendT += dt;
+      if (S.bonus > 0 && !S.bonusShown) {
+        S.bonusWait -= dt;
+        if (S.bonusWait <= 0) {
+          S.bonusShown = true;
+          var bf = { x: 240, y: HOME.y - S.size * 0.9, txt: '+' + S.bonus, sub: api.t ? api.t('bonus') : META['pt-BR'].bonus, t: 0, life: 1.4, big: true };
+          placeFloat(bf, 240, HOME.y - S.size * 0.9, Math.max(22, S.size * 0.36));
+          S.floats.push(bf);
+        }
+      }
       if (S.pendT >= WIN_HOLD) {
         S.phase = 'done';
         api.win(S.maxChain >= 2 ? 'winMsg' : 'winMsg1', { n: S.lvl, c: S.maxChain, s: S.score });
@@ -2610,17 +2685,15 @@ var GAME = (function () {
   }
 
   function drawFloats(c) {
-    var s = S.size;
     for (var i = 0; i < S.floats.length; i++) {
       var f = S.floats[i];
       var u = f.t / f.life;
       var a = u < 0.1 ? u / 0.1 : (u > 0.62 ? Math.max(0, 1 - (u - 0.62) / 0.38) : 1);
-      var rise = (1 - (1 - u) * (1 - u)) * s * 0.85;
-      var px = s * (f.big ? 0.46 : 0.34);
-      var sc = 1 + (f.big ? 0.35 : 0.18) * Math.max(0, 1 - u * 6);
+      var px = floatPx(f);
+      var sc = floatPop(f, u);
       c.save();
       c.globalAlpha = a;
-      c.translate(f.x, Math.max(206 + px * 1.15, f.y - rise));
+      c.translate(f.x, floatYAt(f, f.born + f.t));
       c.scale(sc, sc);
       c.textBaseline = 'alphabetic';
       c.lineJoin = 'round';
